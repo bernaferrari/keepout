@@ -2,12 +2,12 @@
 // on the emulator's Play image, with a seeded week of traffic; it has no VPN service and no INTERNET permission, and
 // never touches real data. `npx screenshot-studio recapture` installs it, runs this for every language and device
 // size, and exports. Alone: npx screenshot-studio tour [--profile phone] [--locale de-DE].
+import type {Tour, TourDevice} from 'screenshot-studio';
 import fs from 'node:fs';
 
 /** A bottom-bar (or rail) tab: Home, Apps, Activity, Settings, by its text (Home's "Activity" card is described alike). */
-const tab = (d, label) => d.tap(label, {textOnly: true});
+const tab = (d: TourDevice, label: string) => d.tap(label, {textOnly: true});
 
-/** @type {import('screenshot-studio').Tour} */
 export default {
   app: 'com.bernaferrari.keepout.storecapture',
   activity: 'com.bernaferrari.bravedns.ui.activity.LauncherAliasAppLock',
@@ -55,4 +55,4 @@ export default {
     // README only: a 7" tablet in landscape (960dp, list beside details) shows the log at a readable size.
     slate7: {light: {async '02-logs'(d) { await tab(d, 'Activity'); await d.tap('Log'); }}},
   },
-};
+} satisfies Tour;

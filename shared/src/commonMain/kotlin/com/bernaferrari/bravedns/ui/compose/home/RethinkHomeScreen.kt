@@ -106,11 +106,13 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -211,9 +213,7 @@ data class RethinkHomeStrings(
     val notActive: String,
     val start: String,
     val stop: String,
-    val protectedSubtitle: String,
     val inactiveSubtitle: String,
-    val failingSubtitle: String,
     val connections: String,
     val dnsQueries: String,
     val networkProtection: String,
@@ -419,15 +419,17 @@ private fun ProtectionHero(
     val colors = heroColors(state)
     val expanded = widthClass.isExpanded
     val status = uiState.heroStatus(strings)
-    val subtitle = uiState.heroSubtitle(state, strings)
+    val subtitle = when (state) {
+        ProtectionVisualState.Protected, ProtectionVisualState.Recovering -> ""
+        ProtectionVisualState.Paused -> uiState.pausedDetail
+        ProtectionVisualState.Off -> strings.inactiveSubtitle
+    }
     Surface(modifier = modifier, shape = RoundedCornerShape(HeroCorner), color = colors.container, contentColor = colors.content) {
         Column(
             Modifier.padding(if (expanded) SharedDimensions.spacing2xl else SharedDimensions.spacingXl),
         ) {
             HeroHead(status, state, colors, expanded)
-            // "Protected" needs no second line; the other states carry news (when a pause ends,
-            // what's failing, how to turn it on).
-            if (subtitle.isNotBlank() && state != ProtectionVisualState.Protected) {
+            if (subtitle.isNotBlank()) {
                 Spacer(Modifier.height(SharedDimensions.spacingMd))
                 Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = colors.content.copy(alpha = 0.82f))
             }
@@ -450,28 +452,24 @@ private fun ProtectionHero(
 private fun RethinkHomeUiState.heroStatus(strings: RethinkHomeStrings): String = protectionStatus.ifBlank {
     when {
         isVpnActive && isPaused -> strings.paused
+        isVpnActive && isProtectionFailing -> strings.reconnecting
         isVpnActive -> strings.protected
         else -> strings.notActive
     }
 }
 
-private fun RethinkHomeUiState.heroSubtitle(state: ProtectionVisualState, strings: RethinkHomeStrings): String = when (state) {
-    ProtectionVisualState.Protected -> strings.protectedSubtitle
-    ProtectionVisualState.Recovering -> strings.failingSubtitle
-    ProtectionVisualState.Paused -> pausedDetail
-    ProtectionVisualState.Off -> strings.inactiveSubtitle
-}
-
 /** The mark and the state: stacked in a wide pane, side by side on a phone so the hero stays a summary. */
 @Composable
 private fun ColumnScope.HeroHead(status: String, state: ProtectionVisualState, colors: HeroColors, expanded: Boolean) {
+    val titleStyle = (if (expanded) MaterialTheme.typography.displayLarge else MaterialTheme.typography.headlineLarge).copy(
+        fontWeight = FontWeight.ExtraBold,
+        letterSpacing = if (expanded) (-1).sp else (-0.5).sp,
+        lineHeight = if (expanded) 60.sp else 36.sp,
+    )
     val title: @Composable (Modifier) -> Unit = { titleModifier ->
         Text(
             text = status,
-            style = if (expanded) MaterialTheme.typography.displayLarge else MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.ExtraBold,
-            letterSpacing = if (expanded) (-1).sp else (-0.5).sp,
-            lineHeight = if (expanded) 60.sp else 36.sp,
+            style = titleStyle,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = titleModifier.semantics { heading() },
@@ -483,7 +481,19 @@ private fun ColumnScope.HeroHead(status: String, state: ProtectionVisualState, c
         }
         title(Modifier)
     } else {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(SharedDimensions.spacingLg)) {
+        val minHeight = if (state == ProtectionVisualState.Protected || state == ProtectionVisualState.Recovering) {
+            // A wrapped active status must leave the DNS link and controls at the same height.
+            val measurer = rememberTextMeasurer(cacheSize = 1)
+            val twoLines = measurer.measure("\n", style = titleStyle).size.height
+            with(LocalDensity.current) { twoLines.toDp() }
+        } else {
+            Dp.Unspecified
+        }
+        Row(
+            modifier = Modifier.heightIn(min = minHeight),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(SharedDimensions.spacingLg),
+        ) {
             ProtectionMark(state, colors, MarkSizeCompact)
             title(Modifier.weight(1f))
         }

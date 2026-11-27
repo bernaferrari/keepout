@@ -1,0 +1,682 @@
+{
+  "ok": true,
+  "cards": [
+    {
+      "locale": "bg",
+      "kind": "phone",
+      "index": 0,
+      "feature": "home",
+      "file": "bg/phone/phone-01-home.jpg",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 199292,
+      "notes": [
+        "en-US capture: phone/01-home.png",
+        "copy shrunk to 92%"
+      ],
+      "layout": {
+        "width": 1080,
+        "height": 1920,
+        "devices": [
+          {
+            "raw": "phone/01-home.png",
+            "left": 84,
+            "top": 620,
+            "width": 912,
+            "height": 1934
+          }
+        ],
+        "header": {
+          "left": 84,
+          "top": 150,
+          "width": 912,
+          "height": 315
+        },
+        "callouts": []
+      }
+    },
+    {
+      "locale": "bg",
+      "kind": "phone",
+      "index": 1,
+      "feature": "logs",
+      "file": "bg/phone/phone-02-logs.jpg",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 253151,
+      "notes": [
+        "en-US capture: phone/02-logs.png"
+      ],
+      "layout": {
+        "width": 1080,
+        "height": 1920,
+        "devices": [
+          {
+            "raw": "phone/02-logs.png",
+            "left": 84,
+            "top": 620,
+            "width": 912,
+            "height": 1934
+          }
+        ],
+        "header": {
+          "left": 84,
+          "top": 150,
+          "width": 912,
+          "height": 341
+        },
+        "callouts": []
+      }
+    },
+    {
+      "locale": "bg",
+      "kind": "phone",
+      "index": 2,
+      "feature": "apps",
+      "file": "bg/phone/phone-03-apps.jpg",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 217725,
+      "notes": [
+        "en-US capture: phone/03-apps.png"
+      ],
+      "layout": {
+        "width": 1080,
+        "height": 1920,
+        "devices": [
+          {
+            "raw": "phone/03-apps.png",
+            "left": 84,
+            "top": -740,
+            "width": 912,
+            "height": 1934
+          }
+        ],
+        "header": {
+          "left": 84,
+          "top": 1330,
+          "width": 912,
+          "height": 341
+        },
+        "callouts": []
+      }
+    },
+    {
+      "locale": "bg",
+      "kind": "phone",
+      "index": 3,
+      "feature": "detail",
+      "file": "bg/phone/phone-04-detail.jpg",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 230481,
+      "notes": [
+        "en-US capture: phone/07-app-detail.png"
+      ],
+      "layout": {
+        "width": 1080,
+        "height": 1920,
+        "devices": [
+          {
+            "raw": "phone/07-app-detail.png",
+            "left": 84,
+            "top": 620,
+            "width": 912,
+            "height": 1934
+          }
+        ],
+        "header": {
+          "left": 84,
+          "top": 150,
+          "width": 912,
+          "height": 341
+        },
+        "callouts": []
+      }
+    },
+    {
+      "locale": "bg",
+      "kind": "phone",
+      "index": 4,
+      "feature": "trackers",
+      "file": "bg/phone/phone-05-trackers.jpg",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 282579,
+      "notes": [
+        "en-US capture: phone/04-dns-blocked.png",
+        "copy shrunk to 96%"
+      ],
+      "layout": {
+        "width": 1080,
+        "height": 1920,
+        "devices": [
+          {
+            "raw": "phone/04-dns-blocked.png",
+            "left": 84,
+            "top": 620,
+            "width": 912,
+            "height": 1934
+          }
+        ],
+        "header": {
+          "left": 84,
+          "top": 150,
+          "width": 912,
+          "height": 328
+        },
+        "callouts": []
+      }
+    },
+    {
+      "locale": "bg",
+      "kind": "phone",
+      "index": 5,
+      "feature": "stats",
+      "file": "bg/phone/phone-06-stats.jpg",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 231113,
+      "notes": [
+        "en-US capture: phone/05-stats.png"
+      ],
+      "layout": {
+        "width": 1080,
+        "height": 1920,
+        "devices": [
+          {
+            "raw": "phone/05-stats.png",
+            "left": 84,
+            "top": -740,
+            "width": 912,
+            "height": 1934
+          }
+        ],
+        "header": {
+          "left": 84,
+          "top": 1330,
+          "width": 912,
+          "height": 341
+        },
+        "callouts": []
+      }
+    },
+    {
+      "locale": "bg",
+      "kind": "phone",
+      "index": 6,
+      "feature": "dns",
+      "file": "bg/phone/phone-07-dns.jpg",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 234495,
+      "notes": [
+        "en-US capture: phone/09-dns.png"
+      ],
+      "layout": {
+        "width": 1080,
+        "height": 1920,
+        "devices": [
+          {
+            "raw": "phone/09-dns.png",
+            "left": 84,
+            "top": 620,
+            "width": 912,
+            "height": 1934
+          }
+        ],
+        "header": {
+          "left": 84,
+          "top": 150,
+          "width": 912,
+          "height": 341
+        },
+        "callouts": []
+      }
+    },
+    {
+      "locale": "bg",
+      "kind": "phone",
+      "index": 7,
+      "feature": "dark",
+      "file": "bg/phone/phone-08-dark.jpg",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 244748,
+      "notes": [
+        "en-US capture: phone/11-home-dark.png, phone/12-apps-dark.png"
+      ],
+      "layout": {
+        "width": 1080,
+        "height": 1920,
+        "devices": [
+          {
+            "raw": "phone/11-home-dark.png",
+            "role": "primary",
+            "left": 84,
+            "top": 640,
+            "width": 560,
+            "height": 1188
+          },
+          {
+            "raw": "phone/12-apps-dark.png",
+            "role": "secondary",
+            "left": 436,
+            "top": 820,
+            "width": 560,
+            "height": 1188
+          }
+        ],
+        "header": {
+          "left": 84,
+          "top": 150,
+          "width": 912,
+          "height": 289
+        },
+        "callouts": []
+      }
+    },
+    {
+      "locale": "bg",
+      "kind": "tablet7",
+      "index": 0,
+      "feature": "home",
+      "file": "bg/tablet7/tablet7-01-home.jpg",
+      "width": 1200,
+      "height": 1920,
+      "bytes": 217440,
+      "notes": [
+        "en-US capture: tablet7/01-home.png",
+        "copy shrunk to 94%"
+      ],
+      "layout": {
+        "width": 1200,
+        "height": 1920,
+        "devices": [
+          {
+            "raw": "tablet7/01-home.png",
+            "left": 96,
+            "top": 640,
+            "width": 1008,
+            "height": 1591
+          }
+        ],
+        "header": {
+          "left": 96,
+          "top": 160,
+          "width": 1008,
+          "height": 342
+        },
+        "callouts": []
+      }
+    },
+    {
+      "locale": "bg",
+      "kind": "tablet7",
+      "index": 1,
+      "feature": "trackers",
+      "file": "bg/tablet7/tablet7-02-trackers.jpg",
+      "width": 1200,
+      "height": 1920,
+      "bytes": 287116,
+      "notes": [
+        "en-US capture: tablet7/04-dns-blocked.png",
+        "copy shrunk to 98%"
+      ],
+      "layout": {
+        "width": 1200,
+        "height": 1920,
+        "devices": [
+          {
+            "raw": "tablet7/04-dns-blocked.png",
+            "left": 96,
+            "top": 640,
+            "width": 1008,
+            "height": 1591
+          }
+        ],
+        "header": {
+          "left": 96,
+          "top": 160,
+          "width": 1008,
+          "height": 355
+        },
+        "callouts": []
+      }
+    },
+    {
+      "locale": "bg",
+      "kind": "tablet7",
+      "index": 2,
+      "feature": "apps",
+      "file": "bg/tablet7/tablet7-03-apps.jpg",
+      "width": 1200,
+      "height": 1920,
+      "bytes": 222489,
+      "notes": [
+        "en-US capture: tablet7/03-apps.png"
+      ],
+      "layout": {
+        "width": 1200,
+        "height": 1920,
+        "devices": [
+          {
+            "raw": "tablet7/03-apps.png",
+            "left": 96,
+            "top": -400,
+            "width": 1008,
+            "height": 1591
+          }
+        ],
+        "header": {
+          "left": 96,
+          "top": 1360,
+          "width": 1008,
+          "height": 362
+        },
+        "callouts": []
+      }
+    },
+    {
+      "locale": "bg",
+      "kind": "tablet7",
+      "index": 3,
+      "feature": "detail",
+      "file": "bg/tablet7/tablet7-04-detail.jpg",
+      "width": 1200,
+      "height": 1920,
+      "bytes": 252698,
+      "notes": [
+        "en-US capture: tablet7/07-app-detail.png"
+      ],
+      "layout": {
+        "width": 1200,
+        "height": 1920,
+        "devices": [
+          {
+            "raw": "tablet7/07-app-detail.png",
+            "left": 96,
+            "top": 640,
+            "width": 1008,
+            "height": 1591
+          }
+        ],
+        "header": {
+          "left": 96,
+          "top": 160,
+          "width": 1008,
+          "height": 362
+        },
+        "callouts": []
+      }
+    },
+    {
+      "locale": "bg",
+      "kind": "tablet7",
+      "index": 4,
+      "feature": "dark",
+      "file": "bg/tablet7/tablet7-05-dark.jpg",
+      "width": 1200,
+      "height": 1920,
+      "bytes": 258382,
+      "notes": [
+        "en-US capture: tablet7/11-home-dark.png, tablet7/12-apps-dark.png"
+      ],
+      "layout": {
+        "width": 1200,
+        "height": 1920,
+        "devices": [
+          {
+            "raw": "tablet7/11-home-dark.png",
+            "role": "primary",
+            "left": 96,
+            "top": 660,
+            "width": 640,
+            "height": 1010
+          },
+          {
+            "raw": "tablet7/12-apps-dark.png",
+            "role": "secondary",
+            "left": 464,
+            "top": 820,
+            "width": 640,
+            "height": 1010
+          }
+        ],
+        "header": {
+          "left": 96,
+          "top": 160,
+          "width": 1008,
+          "height": 308
+        },
+        "callouts": []
+      }
+    },
+    {
+      "locale": "bg",
+      "kind": "tablet10",
+      "index": 0,
+      "feature": "logs",
+      "file": "bg/tablet10/tablet10-01-logs.jpg",
+      "width": 1920,
+      "height": 1200,
+      "bytes": 252367,
+      "notes": [
+        "en-US capture: tablet10/02-logs.png"
+      ],
+      "layout": {
+        "width": 1920,
+        "height": 1200,
+        "devices": [
+          {
+            "raw": "tablet10/02-logs.png",
+            "left": 630,
+            "top": 250,
+            "width": 1270,
+            "height": 805
+          }
+        ],
+        "header": {
+          "left": 90,
+          "top": 250,
+          "width": 520,
+          "height": 490
+        },
+        "callouts": []
+      }
+    },
+    {
+      "locale": "bg",
+      "kind": "tablet10",
+      "index": 1,
+      "feature": "home",
+      "file": "bg/tablet10/tablet10-02-home.jpg",
+      "width": 1920,
+      "height": 1200,
+      "bytes": 208420,
+      "notes": [
+        "en-US capture: tablet10/01-home.png"
+      ],
+      "layout": {
+        "width": 1920,
+        "height": 1200,
+        "devices": [
+          {
+            "raw": "tablet10/01-home.png",
+            "left": 630,
+            "top": 250,
+            "width": 1270,
+            "height": 805
+          }
+        ],
+        "header": {
+          "left": 90,
+          "top": 250,
+          "width": 520,
+          "height": 449
+        },
+        "callouts": []
+      }
+    },
+    {
+      "locale": "bg",
+      "kind": "tablet10",
+      "index": 2,
+      "feature": "trackers",
+      "file": "bg/tablet10/tablet10-03-trackers.jpg",
+      "width": 1920,
+      "height": 1200,
+      "bytes": 262171,
+      "notes": [
+        "en-US capture: tablet10/04-dns-blocked.png"
+      ],
+      "layout": {
+        "width": 1920,
+        "height": 1200,
+        "devices": [
+          {
+            "raw": "tablet10/04-dns-blocked.png",
+            "left": 630,
+            "top": 250,
+            "width": 1270,
+            "height": 805
+          }
+        ],
+        "header": {
+          "left": 90,
+          "top": 250,
+          "width": 520,
+          "height": 490
+        },
+        "callouts": []
+      }
+    },
+    {
+      "locale": "bg",
+      "kind": "tablet10",
+      "index": 3,
+      "feature": "stats",
+      "file": "bg/tablet10/tablet10-04-stats.jpg",
+      "width": 1920,
+      "height": 1200,
+      "bytes": 219465,
+      "notes": [
+        "en-US capture: tablet10/05-stats.png"
+      ],
+      "layout": {
+        "width": 1920,
+        "height": 1200,
+        "devices": [
+          {
+            "raw": "tablet10/05-stats.png",
+            "left": 630,
+            "top": 250,
+            "width": 1270,
+            "height": 805
+          }
+        ],
+        "header": {
+          "left": 90,
+          "top": 250,
+          "width": 520,
+          "height": 277
+        },
+        "callouts": []
+      }
+    },
+    {
+      "locale": "bg",
+      "kind": "tablet10",
+      "index": 4,
+      "feature": "detail",
+      "file": "bg/tablet10/tablet10-05-detail.jpg",
+      "width": 1920,
+      "height": 1200,
+      "bytes": 239476,
+      "notes": [
+        "en-US capture: tablet10/07-app-detail.png"
+      ],
+      "layout": {
+        "width": 1920,
+        "height": 1200,
+        "devices": [
+          {
+            "raw": "tablet10/07-app-detail.png",
+            "left": 630,
+            "top": 250,
+            "width": 1270,
+            "height": 805
+          }
+        ],
+        "header": {
+          "left": 90,
+          "top": 250,
+          "width": 520,
+          "height": 404
+        },
+        "callouts": []
+      }
+    },
+    {
+      "locale": "bg",
+      "kind": "tablet10",
+      "index": 5,
+      "feature": "dark",
+      "file": "bg/tablet10/tablet10-06-dark.jpg",
+      "width": 1920,
+      "height": 1200,
+      "bytes": 223330,
+      "notes": [
+        "en-US capture: tablet10/08-settings.png, tablet10/11-home-dark.png"
+      ],
+      "layout": {
+        "width": 1920,
+        "height": 1200,
+        "devices": [
+          {
+            "raw": "tablet10/08-settings.png",
+            "role": "primary",
+            "left": 640,
+            "top": 60,
+            "width": 1060,
+            "height": 672
+          },
+          {
+            "raw": "tablet10/11-home-dark.png",
+            "role": "secondary",
+            "left": 1000,
+            "top": 500,
+            "width": 1060,
+            "height": 672
+          }
+        ],
+        "header": {
+          "left": 90,
+          "top": 250,
+          "width": 520,
+          "height": 404
+        },
+        "callouts": []
+      }
+    }
+  ],
+  "warnings": [],
+  "locales": [
+    {
+      "locale": "bg",
+      "cards": 19,
+      "untranslated": 0,
+      "borrowedCaptures": 19,
+      "movedCallouts": 0,
+      "fixedCallouts": 0,
+      "shrunk": 4
+    }
+  ],
+  "finishedAt": "2026-11-27T14:24:13.964Z",
+  "options": {
+    "locales": [
+      "bg"
+    ],
+    "strict": false
+  }
+}

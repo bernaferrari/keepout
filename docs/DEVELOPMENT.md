@@ -76,7 +76,7 @@ the app keeps no copy of it. Start with [store-listing/README.md](../store-listi
 - The capture build is `./gradlew :app:assembleFdroidStoreCapture` (`com.bernaferrari.keepout.storecapture`). It
   shows the real UI with seeded rules and a week of made-up traffic against the Google apps on the emulator's Play
   image. It has no VPN service and no INTERNET permission, installs beside the real app and is never released.
-  The scene tour is `store-listing/capture.tour.mjs`. `fixture-apps.json` only lists retired stub apps,
+  The scene tour is `store-listing/capture.tour.ts`. `fixture-apps.json` only lists retired stub apps,
   which the tour uninstalls if it finds them.
 - `npx screenshot-studio recapture` (from `store-listing/`) builds, installs and captures on the dedicated capture
   emulator (`emulator-5578`, never a personal phone), then exports. Narrow it with a locale (`en-US`),

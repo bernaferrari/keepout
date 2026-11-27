@@ -62,7 +62,7 @@ private fun protectionStatusLabel(status: HomeProtectionStatus?): String {
         when (status) {
             HomeProtectionStatus.Protected -> R.string.home_protected
             HomeProtectionStatus.UltraSecure -> R.string.lbl_ultra_secure
-            HomeProtectionStatus.Failing -> R.string.status_failing
+            HomeProtectionStatus.Failing -> R.string.home_reconnecting
             HomeProtectionStatus.Waiting -> R.string.status_waiting
             HomeProtectionStatus.Exposed -> R.string.status_exposed
             HomeProtectionStatus.NoNetwork -> R.string.status_no_network
@@ -78,9 +78,7 @@ internal fun androidHomeStrings() = RethinkHomeStrings(
     notActive = stringResource(R.string.home_not_active),
     start = stringResource(R.string.lbl_start),
     stop = stringResource(R.string.lbl_stop),
-    protectedSubtitle = stringResource(R.string.home_protected_subtitle),
     inactiveSubtitle = stringResource(R.string.home_inactive_subtitle),
-    failingSubtitle = stringResource(R.string.home_failing_subtitle),
     connections = stringResource(R.string.home_connections),
     dnsQueries = stringResource(R.string.home_dns_queries),
     networkProtection = stringResource(R.string.home_network_protection),
