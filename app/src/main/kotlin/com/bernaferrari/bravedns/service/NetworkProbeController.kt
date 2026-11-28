@@ -20,6 +20,7 @@ import Logger.LOG_TAG_CONNECTION
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.net.RouteInfo
 import com.bernaferrari.bravedns.service.ConnectionMonitor.Companion.PROTOCOL_V4
 import com.bernaferrari.bravedns.service.ConnectionMonitor.Companion.PROTOCOL_V6
 import com.bernaferrari.bravedns.service.ConnectionMonitor.Companion.SCHEME_HTTPS
@@ -73,6 +74,21 @@ class NetworkProbeController(
         return isCellular
     }
 
+    internal fun detectDefaultRouteProtocols(routes: Iterable<RouteInfo>): Pair<Boolean, Boolean> {
+        var has4 = false
+        var has6 = false
+        for (route in routes) {
+            if (route.isDefaultRoute) {
+                when (route.destination.address) {
+                    is Inet4Address -> has4 = true
+                    is Inet6Address -> has6 = true
+                }
+            }
+            if (has4 && has6) break
+        }
+        return Pair(has4, has6)
+    }
+
     suspend fun determineVpnProtos(nws: Set<NetworkAndSsid?>): Pair<Boolean, Boolean>? {
         val vpnNw = nws.firstOrNull { isVPN(it?.network) == true }
         if (vpnNw == null) {
@@ -81,22 +97,7 @@ class NetworkProbeController(
         }
 
         val lp = cm.getLinkProperties(vpnNw.network)
-        var has4 = false
-        var has6 = false
-
-        if (!has4 && !has6) {
-            lp?.routes?.forEach rloop@{
-                val hasDefaultRoute4 =
-                    (it.isDefaultRoute && it.destination.address is Inet4Address)
-                val hasDefaultRoute6 =
-                    (it.isDefaultRoute && it.destination.address is Inet6Address)
-
-                has4 = hasDefaultRoute4
-                has4 = hasDefaultRoute6
-
-                if (has4 && has6) return@rloop
-            }
-        }
+        val (has4, has6) = lp?.routes?.let(::detectDefaultRouteProtocols) ?: Pair(false, false)
 
         Logger.i(LOG_TAG_CONNECTION, "determineVpnProtos; has4? $has4, has6? $has6, $lp")
         return Pair(has4, has6)

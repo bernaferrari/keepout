@@ -75,8 +75,16 @@ object MemoryUtils {
         val availMemBytes = systemMemInfo.availMem
         val thresholdBytes = systemMemInfo.threshold
         val usedMemBytes = totalMemBytes - availMemBytes
-        val usedMemPercent = (usedMemBytes.toDouble() / totalMemBytes.toDouble()) * PERCENTAGE_MULTIPLIER
-        val thresholdPercent = (thresholdBytes.toDouble() / totalMemBytes.toDouble()) * PERCENTAGE_MULTIPLIER
+        val usedMemPercent = if (totalMemBytes > 0L) {
+            (usedMemBytes.toDouble() / totalMemBytes.toDouble()) * PERCENTAGE_MULTIPLIER
+        } else {
+            0.0
+        }
+        val thresholdPercent = if (totalMemBytes > 0L) {
+            (thresholdBytes.toDouble() / totalMemBytes.toDouble()) * PERCENTAGE_MULTIPLIER
+        } else {
+            0.0
+        }
         val largeMemoryClassMB = activityManager.largeMemoryClass
         val memoryClassMB = activityManager.memoryClass
 
@@ -164,7 +172,8 @@ object MemoryUtils {
         sb.appendLine("   Other: ${stats.appOtherPss}")
         sb.appendLine("   Graphics: ${stats.appGraphicsRamUsed}")
         sb.appendLine("   Code: ${stats.appCodeRamUsed}")
-        sb.appendLine("   Stack/Other: ${stats.appUnknownRamUsed}")
+        sb.appendLine("   Stack: ${stats.appStackRamUsed}")
+        sb.appendLine("   Other/Unknown: ${stats.appUnknownRamUsed}")
         sb.appendLine("Java Heap (Virtual Memory):")
         sb.appendLine("   Used: ${stats.appHeapUsed}")
         sb.appendLine("   Allocated: ${stats.appHeapAllocated}")

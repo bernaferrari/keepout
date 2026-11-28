@@ -44,7 +44,7 @@ class TunnelSettings(
     private val firewallSettings: FirewallSettings,
     private val proxySettings: ProxySettings,
 ) : TunnelSettingsApi {
-    private var pcapFilePath: String = ""
+    @Volatile private var pcapFilePath: String = ""
 
     init {
         pcapFilePath = persistentState.pcapFilePath

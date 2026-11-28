@@ -56,32 +56,33 @@ class QrCodeFromFileScanner(
         return reader.decode(bBitmap, mapOf(DecodeHintType.TRY_HARDER to true))
     }
 
-    private fun downscaleBitmap(source: Bitmap, scaledSize: Int): Bitmap {
-
-        val originalWidth = source.width
-        val originalHeight = source.height
-
-        var newWidth = -1
-        var newHeight = -1
-        val multFactor: Float
-
-        when {
+    internal fun calculateDownscaledDimensions(originalWidth: Int, originalHeight: Int, scaledSize: Int): Pair<Int, Int> {
+        val clampedScaledSize = scaledSize.coerceAtLeast(1)
+        return when {
             originalHeight > originalWidth -> {
-                newHeight = scaledSize
-                multFactor = originalWidth.toFloat() / originalHeight.toFloat()
-                newWidth = (newHeight * multFactor).toInt()
+                val width = (clampedScaledSize * originalWidth.toFloat() / originalHeight.toFloat()).toInt().coerceAtLeast(1)
+                width to clampedScaledSize
             }
             originalWidth > originalHeight -> {
-                newWidth = scaledSize
-                multFactor = originalHeight.toFloat() / originalWidth.toFloat()
-                newHeight = (newWidth * multFactor).toInt()
+                val height = (clampedScaledSize * originalHeight.toFloat() / originalWidth.toFloat()).toInt().coerceAtLeast(1)
+                clampedScaledSize to height
             }
-            originalHeight == originalWidth -> {
-                newHeight = scaledSize
-                newWidth = scaledSize
-            }
+            else -> clampedScaledSize to clampedScaledSize
         }
+    }
+
+    private fun downscaleBitmap(source: Bitmap, scaledSize: Int): Bitmap {
+        val (newWidth, newHeight) = calculateDownscaledDimensions(source.width, source.height, scaledSize)
         return source.scale(newWidth, newHeight, false)
+    }
+
+    private fun scanDownscaledBitmap(originalBitmap: Bitmap): Result {
+        val scaleBitmap = downscaleBitmap(originalBitmap, 500)
+        return try {
+            scanBitmapForResult(scaleBitmap)
+        } finally {
+            if (scaleBitmap !== originalBitmap) scaleBitmap.recycle()
+        }
     }
 
     private fun doScan(data: Uri): Result? {
@@ -100,8 +101,7 @@ class QrCodeFromFileScanner(
                     LOG_QR_CODE,
                     "Original image scan finished with error: $e, will try downscaled image"
                 )
-                val scaleBitmap = downscaleBitmap(originalBitmap, 500)
-                scanBitmapForResult(originalBitmap).also { scaleBitmap.recycle() }
+                scanDownscaledBitmap(originalBitmap)
             } finally {
                 originalBitmap.recycle()
             }

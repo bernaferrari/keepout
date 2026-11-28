@@ -82,9 +82,9 @@ internal class LocalBlocklistUiState {
 }
 
 /** Download an update when a newer one is known; otherwise offer to check. */
-private fun initialOffer(prefs: PersistentState): LocalBlocklistOffer = when {
+internal fun initialOffer(prefs: PersistentState): LocalBlocklistOffer = when {
     prefs.localBlocklistTimestamp == INIT_TIME_MS -> LocalBlocklistOffer.CheckUpdate
-    prefs.newestRemoteBlocklistTimestamp == INIT_TIME_MS -> LocalBlocklistOffer.CheckUpdate
+    prefs.newestLocalBlocklistTimestamp == INIT_TIME_MS -> LocalBlocklistOffer.CheckUpdate
     prefs.newestLocalBlocklistTimestamp > prefs.localBlocklistTimestamp -> LocalBlocklistOffer.Download
     else -> LocalBlocklistOffer.CheckUpdate
 }

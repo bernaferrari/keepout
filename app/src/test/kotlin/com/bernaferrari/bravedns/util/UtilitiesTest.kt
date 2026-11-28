@@ -40,6 +40,16 @@ class UtilitiesTest {
         assertEquals("wrapped toast", ShadowToast.getTextOfLatestToast())
     }
 
+    @Test
+    fun `isUnspecifiedIp recognizes ipv4 and ipv6 unspecified forms`() {
+        listOf("0.0.0.0", "::", "::0", "0:0:0:0:0:0:0:0").forEach {
+            assertTrue(Utilities.isUnspecifiedIp(it))
+        }
+        listOf("1.1.1.1", "2001:db8::1").forEach {
+            assertTrue(!Utilities.isUnspecifiedIp(it))
+        }
+    }
+
     private class ZeroOnceInputStream(private val bytes: ByteArray) : InputStream() {
         private var index = 0
         private var reads = 0

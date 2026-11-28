@@ -22,7 +22,6 @@ import com.bernaferrari.bravedns.service.PersistentState
 import com.bernaferrari.bravedns.service.RethinkBlocklistManager
 import java.io.File
 import java.io.IOException
-import java.io.InputStream
 
 class RemoteFileTagUtil private constructor() {
     companion object {
@@ -31,20 +30,19 @@ class RemoteFileTagUtil private constructor() {
         suspend fun moveFileToLocalDir(context: Context, persistentState: PersistentState) {
             try {
                 val assetMgr = context.assets
-                val readStream: InputStream = assetMgr.open(Constants.FILE_TAG)
-
                 val to =
                     makeFile(context, Constants.PACKAGED_REMOTE_FILETAG_TIMESTAMP)
-                        ?: throw IOException()
-
-                Utilities.copyWithStream(readStream, to.outputStream())
-                RethinkBlocklistManager.readJson(
+                        ?: throw IOException("Unable to create remote blocklist file")
+                val copied = assetMgr.open(Constants.FILE_TAG).use { readStream ->
+                    Utilities.copyWithStream(readStream, to.outputStream())
+                }
+                val loaded = copied && RethinkBlocklistManager.readJson(
                     context,
                     RethinkBlocklistManager.DownloadType.REMOTE,
                     Constants.PACKAGED_REMOTE_FILETAG_TIMESTAMP
                 )
                 persistentState.remoteBlocklistTimestamp =
-                    Constants.PACKAGED_REMOTE_FILETAG_TIMESTAMP
+                    if (loaded) Constants.PACKAGED_REMOTE_FILETAG_TIMESTAMP else Constants.INIT_TIME_MS
             } catch (e: IOException) {
                 Logger.e(LOG_TAG_DOWNLOAD, "err moving file from asset folder: ${e.message}", e)
                 persistentState.remoteBlocklistTimestamp = Constants.INIT_TIME_MS

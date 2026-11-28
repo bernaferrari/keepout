@@ -27,10 +27,9 @@ import com.bernaferrari.bravedns.net.doh.Transaction
 import com.bernaferrari.bravedns.util.AndroidUidConfig
 import com.bernaferrari.bravedns.util.Constants.Companion.EMPTY_PACKAGE_NAME
 import com.bernaferrari.bravedns.util.Constants.Companion.INVALID_UID
-import com.bernaferrari.bravedns.util.Constants.Companion.UNSPECIFIED_IP_IPV4
-import com.bernaferrari.bravedns.util.Constants.Companion.UNSPECIFIED_IP_IPV6
 import com.bernaferrari.bravedns.util.ResourceRecordTypes
 import com.bernaferrari.bravedns.util.UIUtils.fetchFavIcon
+import com.bernaferrari.bravedns.util.Utilities
 import com.bernaferrari.bravedns.util.Utilities.getCountryCode
 import com.bernaferrari.bravedns.util.Utilities.getFlag
 import com.bernaferrari.bravedns.util.Utilities.makeAddressPair
@@ -49,6 +48,9 @@ internal constructor(
     private val persistentState: PersistentState,
     private val context: Context
 ) {
+
+    internal fun isBlockedDnsDestination(alreadyBlocked: Boolean, destination: java.net.InetAddress): Boolean =
+        alreadyBlocked || destination.isAnyLocalAddress
 
     companion object {
         const val DNS_LEAK_TEST = "dnsleaktest"
@@ -151,7 +153,7 @@ internal constructor(
         // for blocklist as it is already marked as blocked
         if (transaction.id == Backend.BlockAll || transaction.id == Backend.Block) {
             // TODO: rdata should be either empty / 0.0.0.0 / ::0 / -- for block all
-            if (transaction.response.isNotEmpty() && transaction.response != UNSPECIFIED_IP_IPV4 && transaction.response != UNSPECIFIED_IP_IPV6 && transaction.response != EMPTY_RESPONSE) {
+            if (transaction.response.isNotEmpty() && !Utilities.isUnspecifiedIp(transaction.response) && transaction.response != EMPTY_RESPONSE) {
                 Logger.w(
                     LOG_TAG_VPN,
                     "id is BlockAll, but rdata is not empty: ${transaction.response} for ${transaction.qName}"
@@ -176,9 +178,7 @@ internal constructor(
                             val addr = normalizeIp(it)
                             makeAddressPair(getCountryCode(addr, context), it)
                         }
-                    dnsLog.isBlocked =
-                        destination.hostAddress == UNSPECIFIED_IP_IPV4 ||
-                                destination.hostAddress == UNSPECIFIED_IP_IPV6
+                    dnsLog.isBlocked = isBlockedDnsDestination(dnsLog.isBlocked, destination)
 
                     dnsLog.flag = getFlagIfPresent(countryCode)
                 } else {

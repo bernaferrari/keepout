@@ -525,7 +525,10 @@ object Utilities {
     }
 
     fun isUnspecifiedIp(serverIp: String): Boolean {
-        return UNSPECIFIED_IP_IPV4 == serverIp || UNSPECIFIED_IP_IPV6 == serverIp
+        return UNSPECIFIED_IP_IPV4 == serverIp ||
+            UNSPECIFIED_IP_IPV6 == serverIp ||
+            "::0" == serverIp ||
+            "0:0:0:0:0:0:0:0" == serverIp
     }
 
     fun deleteRecursive(fileOrDirectory: File): Boolean {

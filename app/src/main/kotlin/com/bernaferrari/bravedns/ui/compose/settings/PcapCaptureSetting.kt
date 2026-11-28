@@ -2,6 +2,7 @@ package com.bernaferrari.bravedns.ui.compose.settings
 
 import com.bernaferrari.bravedns.ui.icons.MaterialSymbols
 import Logger
+import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -25,6 +26,24 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 import java.io.File
+
+private fun sharePcapCapture(context: Context, manager: PcapCaptureManager, file: File, shareTitle: String): Boolean {
+    return try {
+        if (manager.canExpose(file)) {
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.provider", file)
+            context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND)
+                .setType("application/vnd.tcpdump.pcap").putExtra(Intent.EXTRA_STREAM, uri)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), shareTitle))
+        }
+        true
+    } catch (error: android.content.ActivityNotFoundException) {
+        Logger.e(Logger.LOG_TAG_UI, "No capture sharing application", error)
+        false
+    } catch (error: IllegalArgumentException) {
+        Logger.e(Logger.LOG_TAG_UI, "Unable to share capture", error)
+        false
+    }
+}
 
 @Composable
 internal fun PcapCaptureSetting(position: CardPosition = CardPosition.Single, operationDispatcher: CoroutineDispatcher = Dispatchers.IO) {
@@ -82,16 +101,7 @@ internal fun PcapCaptureSetting(position: CardPosition = CardPosition.Single, op
                     Text(file.name, style = MaterialTheme.typography.bodyMedium)
                     Row {
                         TextButton(enabled = !active && !busy, onClick = {
-                            try {
-                                if (manager.canExpose(file)) {
-                                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.provider", file)
-                                    context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND)
-                                        .setType("application/vnd.tcpdump.pcap").putExtra(Intent.EXTRA_STREAM, uri)
-                                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), shareTitle))
-                                }
-                            } catch (error: android.content.ActivityNotFoundException) {
-                                Logger.e(Logger.LOG_TAG_UI, "No capture sharing application", error); failed = true
-                            }
+                            failed = !sharePcapCapture(context, manager, file, shareTitle)
                         }) { Text(shareTitle) }
                         TextButton(enabled = !active && !busy, onClick = { pendingDelete = file }) {
                             Text(stringResource(R.string.lbl_delete))

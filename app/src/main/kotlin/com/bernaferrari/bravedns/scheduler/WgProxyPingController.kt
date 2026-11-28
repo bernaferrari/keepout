@@ -80,6 +80,7 @@ class WgProxyPingController(private val scope: CoroutineScope) {
         Logger.vv(LOG_TAG_PROXY, "$TAG stopped all ping jobs")
     }
 
+    @Synchronized
     private fun ensureScheduler() {
         if (schedulerJob?.isActive == true) return
 
@@ -92,11 +93,12 @@ class WgProxyPingController(private val scope: CoroutineScope) {
 
                 tick(System.currentTimeMillis())
 
-                nextTick += intervalMs
+                nextTick = alignToNextInterval(System.currentTimeMillis())
             }
         }
     }
 
+    @Synchronized
     private fun stopScheduler() {
         schedulerJob?.cancel()
         schedulerJob = null

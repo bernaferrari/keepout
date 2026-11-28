@@ -60,6 +60,10 @@ class Race {
 
         @JvmStatic
         internal fun start(prober: Prober, urls: Array<String>, listener: Listener) {
+            if (urls.isEmpty()) {
+                listener.onResult(-1)
+                return
+            }
             val collector = Collector(urls.size, listener)
             urls.forEachIndexed { index, url -> prober.probe(url, Callback(index, collector)) }
         }
