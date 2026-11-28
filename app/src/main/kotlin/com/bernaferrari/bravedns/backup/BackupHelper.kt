@@ -67,9 +67,6 @@ class BackupHelper {
         // wireguard dir to backup the wireguard configs
         const val BACKUP_WG_DIR = "wireguard"
 
-        // while restoring the wireguard config, the temp dir to store the wireguard config
-        const val TEMP_WG_DIR = "temp_wireguard"
-
         // metadata constants
         // version
         const val VERSION = "version"

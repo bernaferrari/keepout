@@ -68,6 +68,11 @@ internal class WgConfigRegistry {
     }
 
     @Synchronized
+    fun retainConfigs(ids: Set<Int>) {
+        configs = CopyOnWriteArrayList(configs.filter { it.getId() in ids })
+    }
+
+    @Synchronized
     fun removeConfig(id: Int) {
         configs = CopyOnWriteArrayList(configs.filterNot { it.getId() == id })
     }
@@ -127,9 +132,10 @@ internal class WgConfigRegistry {
     }
 
     @Synchronized
-    fun allocateId(): Int {
-        lastAddedConfigId += 1
-        return lastAddedConfigId
+    fun allocateId(persistedMax: Int): Int {
+        val id = Math.addExact(maxOf(lastAddedConfigId, persistedMax), 1)
+        lastAddedConfigId = id
+        return id
     }
 
     fun allMappings(): List<WgConfigFilesImmutable> = mappings.toList()

@@ -39,6 +39,7 @@ import com.bernaferrari.bravedns.util.Utilities.showToastUiCentered
 import com.google.zxing.qrcode.QRCodeReader
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -64,7 +65,20 @@ internal class HomeBackupController(
             if (data == null) return@registerForActivityResult
             val contentResolver = activity.contentResolver ?: return@registerForActivityResult
             activity.lifecycleScope.launch {
-                if (QrCodeFromFileScanner.validContentType(contentResolver, data)) {
+                val isImage = withContext(Dispatchers.IO) {
+                    try {
+                        QrCodeFromFileScanner.validContentType(contentResolver, data)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (e: SecurityException) {
+                        Logger.w(LOG_TAG_UI, "wg import MIME lookup denied: ${e.javaClass.simpleName}")
+                        false
+                    } catch (e: IllegalArgumentException) {
+                        Logger.w(LOG_TAG_UI, "wg import MIME lookup failed: ${e.javaClass.simpleName}")
+                        false
+                    }
+                }
+                if (isImage) {
                     try {
                         val qrCodeFromFileScanner =
                             QrCodeFromFileScanner(contentResolver, QRCodeReader())
@@ -83,8 +97,10 @@ internal class HomeBackupController(
                             val message = activity.resources.getString(R.string.invalid_file_error)
                             showToastUiCentered(activity, message, Toast.LENGTH_LONG)
                         }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
                     } catch (e: Exception) {
-                        Logger.e(LOG_TAG_UI, "wg file qr scan failed: ${e.message}", e)
+                        Logger.e(LOG_TAG_UI, "wg file qr scan failed")
                         val message = activity.resources.getString(R.string.invalid_file_error)
                         showToastUiCentered(activity, message, Toast.LENGTH_LONG)
                     }
@@ -156,6 +172,7 @@ internal class HomeBackupController(
             }
         } else if (intent.getBooleanExtra(INTENT_RESTART_APP, false)) {
             Logger.i(LOG_TAG_UI, "Restart from restore, so refreshing app database...")
+            intent.removeExtra(INTENT_RESTART_APP)
             onRestartRefresh()
         }
     }
@@ -202,7 +219,7 @@ internal class HomeBackupController(
                         Toast.LENGTH_SHORT
                     )
                     workManager.pruneWork()
-                    if (com.bernaferrari.bravedns.backup.RestoreRestart.required(activity) || workInfo.outputData.getBoolean(RestoreAgent.RESTART_REQUIRED, false)) {
+                    if (com.bernaferrari.bravedns.backup.RestoreRestart.required(activity)) {
                         com.bernaferrari.bravedns.backup.RestoreRestart.restart(activity)
                     }
                 }

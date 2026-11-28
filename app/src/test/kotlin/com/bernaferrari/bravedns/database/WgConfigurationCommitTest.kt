@@ -37,4 +37,14 @@ class WgConfigurationCommitTest {
             assertEquals(0, repository.updateConfiguration(8, "Missing", "unused.conf", ""))
         } finally { database.close() }
     }
+
+    @Test fun emptyConfigTableHasZeroPersistedHighWater() = runTest {
+        val database = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Application>()) {
+            AppDatabaseConstructor.initialize()
+        }.setDriver(AndroidSQLiteDriver()).build()
+        try {
+            assertEquals(0, database.wgConfigFilesDAO().getLastAddedConfigId())
+        } finally { database.close() }
+    }
+
 }

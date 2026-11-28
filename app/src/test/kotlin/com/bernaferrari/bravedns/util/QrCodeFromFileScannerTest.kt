@@ -55,6 +55,27 @@ class QrCodeFromFileScannerTest {
         assertEquals(listOf(10_000 to 5, 500 to 1), reader.dimensions)
     }
 
+
+    @Test
+    fun `pixel budget sampling decodes moderate oversized image before scan`() = runTest {
+        val reader = RecordingReader(failOriginalOnly = true)
+        val scanner = scannerFor(reader, width = 2_100, height = 1_000)
+
+        val result = scanner.scan(Uri.parse("content://test/qr"))
+
+        assertEquals("ok", result?.text)
+        assertEquals(listOf(1_050 to 500), reader.dimensions)
+    }
+
+    @Test
+    fun `sample size uses pixels rather than long edge and handles extremes`() {
+        assertEquals(1, scanner.calculateSampleSizeForPixelBudget(10_000, 5))
+        assertEquals(2, scanner.calculateSampleSizeForPixelBudget(2_100, 1_000))
+        assertTrue(scanner.calculateSampleSizeForPixelBudget(Int.MAX_VALUE, Int.MAX_VALUE) > 0)
+        assertTrue(runCatching { scanner.calculateSampleSizeForPixelBudget(0, 10) }.exceptionOrNull() is IllegalArgumentException)
+        assertTrue(runCatching { scanner.calculateSampleSizeForPixelBudget(10, -1) }.exceptionOrNull() is IllegalArgumentException)
+    }
+
     private fun scannerFor(reader: Reader, width: Int, height: Int): QrCodeFromFileScanner {
         val imageBytes = ByteArrayOutputStream().use { output ->
             Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)

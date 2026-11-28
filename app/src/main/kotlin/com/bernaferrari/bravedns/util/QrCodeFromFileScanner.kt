@@ -30,6 +30,7 @@ import com.google.zxing.DecodeHintType
 import com.google.zxing.NotFoundException
 import com.google.zxing.RGBLuminanceSource
 import com.google.zxing.Reader
+import com.google.zxing.ReaderException
 import com.google.zxing.Result
 import com.google.zxing.common.HybridBinarizer
 import kotlinx.coroutines.Dispatchers
@@ -45,6 +46,30 @@ class QrCodeFromFileScanner(
     private val contentResolver: ContentResolver,
     private val reader: Reader,
 ) {
+
+    internal fun calculateSampleSizeForPixelBudget(
+        originalWidth: Int,
+        originalHeight: Int,
+        maxPixels: Long = MAX_SCAN_PIXELS,
+    ): Int {
+        require(originalWidth > 0 && originalHeight > 0) { "Invalid image dimensions" }
+        var sampleSize = 1
+        while (true) {
+            val width = ceilDiv(originalWidth.toLong(), sampleSize.toLong())
+            val height = ceilDiv(originalHeight.toLong(), sampleSize.toLong())
+            if (width * height <= maxPixels) return sampleSize
+            if (sampleSize >= MAX_SAMPLE_SIZE) break
+            sampleSize *= 2
+        }
+        throw IllegalArgumentException("Image dimensions exceed supported bounds")
+    }
+
+    internal fun validateDecodedDimensions(width: Int, height: Int) {
+        require(width > 0 && height > 0) { "Invalid decoded image dimensions" }
+        require(width.toLong() * height.toLong() <= MAX_SCAN_PIXELS) { "Decoded image exceeds pixel budget" }
+    }
+
+    private fun ceilDiv(value: Long, divisor: Long): Long = (value + divisor - 1) / divisor
 
     private fun scanBitmapForResult(source: Bitmap): Result {
         val width = source.width
@@ -85,26 +110,31 @@ class QrCodeFromFileScanner(
         }
     }
 
-    private fun doScan(data: Uri): Result? {
-        Logger.d(LOG_QR_CODE, "Starting to scan an image: $data")
-        contentResolver.openInputStream(data).use { inputStream ->
-            val originalBitmap =
-                BitmapFactory.decodeStream(inputStream)
-                    ?: throw IllegalArgumentException("Can't decode stream to Bitmap")
-
-            return try {
-                scanBitmapForResult(originalBitmap).also {
-                    Logger.d(LOG_QR_CODE, "Found result in original image")
-                }
-            } catch (e: Exception) {
-                Logger.e(
-                    LOG_QR_CODE,
-                    "Original image scan finished with error: $e, will try downscaled image"
-                )
-                scanDownscaledBitmap(originalBitmap)
-            } finally {
-                originalBitmap.recycle()
+    private suspend fun doScan(data: Uri): Result? {
+        Logger.d(LOG_QR_CODE, "Starting to scan an image")
+        val imageBytes = requireNotNull(
+            contentResolver.openInputStream(data)?.use { input ->
+                TunnelImportReader.readLimited(input, MAX_IMAGE_BYTES)
+            },
+        ) { "Can't open image stream" }
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size, bounds)
+        require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Can't decode stream to Bitmap" }
+        val sampleSize = calculateSampleSizeForPixelBudget(bounds.outWidth, bounds.outHeight)
+        val decodeOptions = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+        val originalBitmap = requireNotNull(
+            BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size, decodeOptions),
+        ) { "Can't decode stream to Bitmap" }
+        return try {
+            validateDecodedDimensions(originalBitmap.width, originalBitmap.height)
+            scanBitmapForResult(originalBitmap).also {
+                Logger.d(LOG_QR_CODE, "Found result in original image")
             }
+        } catch (e: ReaderException) {
+            Logger.e(LOG_QR_CODE, "Original image scan failed, trying downscaled image")
+            scanDownscaledBitmap(originalBitmap)
+        } finally {
+            originalBitmap.recycle()
         }
     }
 
@@ -117,6 +147,9 @@ class QrCodeFromFileScanner(
     suspend fun scan(data: Uri) = withContext(Dispatchers.Default) { doScan(data) }
 
     companion object {
+        private const val MAX_IMAGE_BYTES = 16 * 1024 * 1024
+        private const val MAX_SCAN_PIXELS = 2L * 1024 * 1024
+        private const val MAX_SAMPLE_SIZE = 1 shl 30
         /**
          * Given a reference to a file, check if this file could be parsed by this class
          *

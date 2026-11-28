@@ -27,9 +27,17 @@ import com.bernaferrari.bravedns.wireguard.Config as WgConfig
 import com.bernaferrari.bravedns.wireguard.Peer
 import com.bernaferrari.bravedns.wireguard.WgInterface
 import io.mockk.*
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.test.*
 import org.junit.*
 import org.junit.Assert.*
@@ -128,6 +136,12 @@ class WireguardManagerTest : KoinTest {
         val registryField = WireguardManager::class.java.getDeclaredField("registry")
         registryField.isAccessible = true
         return registryField.get(WireguardManager) as WgConfigRegistry
+    }
+
+    private fun wireguardDb(): WgConfigFilesRepository {
+        val field = WireguardManager::class.java.getDeclaredField("db\$delegate")
+        field.isAccessible = true
+        return (field.get(WireguardManager) as Lazy<*>).value as WgConfigFilesRepository
     }
 
     @Suppress("UNCHECKED_CAST")
@@ -1089,15 +1103,74 @@ class WireguardManagerTest : KoinTest {
     }
 
     @Test
-    fun `test load - happy case with forceRefresh true`() = runBlocking {
-        println("🧪 Testing load() - forceRefresh true")
+    fun `load serializes config allocation and following reload`() = runBlocking {
+        val mappingReadStarted = CompletableDeferred<Unit>()
+        val releaseMappingRead = CompletableDeferred<List<com.bernaferrari.bravedns.database.WgConfigFiles>>()
+        val highWaterRead = CompletableDeferred<Unit>()
+        val getConfigCalls = AtomicInteger()
+        val db = wireguardDb()
+        coEvery { db.getWgConfigs() } coAnswers {
+            if (getConfigCalls.incrementAndGet() == 2) {
+                mappingReadStarted.complete(Unit)
+                releaseMappingRead.await()
+            } else {
+                emptyList()
+            }
+        }
+        coEvery { db.getLastAddedConfigId() } coAnswers {
+            highWaterRead.complete(Unit)
+            7
+        }
+        coEvery { db.isConfigAdded(any()) } returns null
+        coEvery { db.insert(any()) } returns 8L
+        mockkObject(WireguardConfigFileManager)
+        every { WireguardConfigFileManager.write(any<Context>(), any<String>(), any<String>()) } returns File("unused")
 
-        // Execute
+        val firstLoad = launch(Dispatchers.Default) { WireguardManager.load(forceRefresh = true) }
+        var add: Deferred<WgConfig?>? = null
+        var secondLoad: Job? = null
+        try {
+            withTimeout(2_000) { mappingReadStarted.await() }
+
+            val key = object : com.bernaferrari.bravedns.wireguard.WgKeyHandle {
+                override fun base64() = "test-key"
+                override fun hex() = "test-key"
+                override fun mult() = this
+            }
+            val iface = WgInterface.Builder()
+                .setKeyPair(com.bernaferrari.bravedns.wireguard.KeyPair(key))
+                .build()
+            val imported = WgConfig.Builder().setInterface(iface).build()
+            add = async(Dispatchers.Default, start = CoroutineStart.UNDISPATCHED) {
+                WireguardManager.addConfig(imported, "added")
+            }
+            secondLoad = launch(Dispatchers.Default, start = CoroutineStart.UNDISPATCHED) {
+                WireguardManager.load(forceRefresh = true)
+            }
+
+            assertEquals(2, getConfigCalls.get())
+            assertFalse(highWaterRead.isCompleted)
+        } finally {
+            releaseMappingRead.complete(emptyList())
+        }
+        withTimeout(2_000) { firstLoad.join() }
+        withTimeout(2_000) { checkNotNull(add).join() }
+        withTimeout(2_000) { checkNotNull(secondLoad).join() }
+
+        assertTrue(highWaterRead.isCompleted)
+        assertEquals(8, checkNotNull(add).await()?.getId())
+    }
+
+    @Test
+    fun `test load - happy case with forceRefresh true`() = runBlocking {
+        val staleId = 91
+        coEvery { wireguardDb().getWgConfigs() } returns emptyList()
+        addConfigToManager(createMockWgConfigFilesImmutable(staleId), setupMockConfig(staleId))
+
         val result = WireguardManager.load(true)
 
-        // Verify
-        assertTrue("Should return non-negative count", result >= 0)
-        println("✅ PASSED: load() with forceRefresh true executed successfully")
+        assertEquals(0, result)
+        assertNull(WireguardManager.getConfigById(staleId))
     }
 
     @Test

@@ -30,10 +30,9 @@ import com.bernaferrari.bravedns.wireguard.Config
 import com.bernaferrari.bravedns.wireguard.ConfigIo
 import com.bernaferrari.bravedns.wireguard.util.ErrorMessages
 import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.nio.charset.StandardCharsets
-import java.util.zip.ZipInputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -41,24 +40,23 @@ import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
 object TunnelImporter : KoinComponent {
-    private const val MAX_CONF_ENTRY_BYTES = 1024 * 1024
-
     val context: Context by inject()
 
     @Suppress("TooGenericExceptionCaught")
     suspend fun importTunnel(
         contentResolver: ContentResolver,
         uri: Uri,
-        messageCallback: (CharSequence) -> Unit
+        configParser: (InputStream) -> Config = { input -> ConfigIo.parse(input) },
+        messageCallback: (CharSequence) -> Unit,
     ) =
         withContext(Dispatchers.IO) {
             val throwables = ArrayList<Throwable>()
             try {
                 val (name, isZip) = resolveImportName(contentResolver, uri)
                 val config = if (isZip) {
-                    importZipConfigs(contentResolver, uri, throwables)
+                    importZipConfigs(contentResolver, uri, throwables, configParser)
                 } else {
-                    importSingleConfig(contentResolver, uri, name)
+                    importSingleConfig(contentResolver, uri, name, configParser)
                 }
                 validateImportedConfig(config, throwables)
                 withContext(Dispatchers.Main.immediate) {
@@ -103,9 +101,15 @@ object TunnelImporter : KoinComponent {
         return confName to isZip
     }
 
-    private suspend fun importSingleConfig(contentResolver: ContentResolver, uri: Uri, name: String): Config {
-        val config = contentResolver.openInputStream(uri)?.use { ConfigIo.parse(it) }
+    private suspend fun importSingleConfig(
+        contentResolver: ContentResolver,
+        uri: Uri,
+        name: String,
+        configParser: (InputStream) -> Config,
+    ): Config {
+        val bytes = contentResolver.openInputStream(uri)?.use { TunnelImportReader.readConfig(it) }
             ?: throw IOException(context.getString(R.string.invalid_file_error))
+        val config = configParser(ByteArrayInputStream(bytes))
         WireguardManager.addConfig(config, name)
         return config
     }
@@ -115,52 +119,23 @@ object TunnelImporter : KoinComponent {
         contentResolver: ContentResolver,
         uri: Uri,
         throwables: MutableList<Throwable>,
+        configParser: (InputStream) -> Config,
     ): Config? {
         val rawStream = contentResolver.openInputStream(uri)
             ?: throw IOException(context.getString(R.string.invalid_file_error))
         var config: Config? = null
-        ZipInputStream(rawStream).use { zip ->
-            while (true) {
-                val entry = zip.nextEntry ?: break
-                val imported = importZipEntry(zip, entry.name, throwables)
-                if (imported != null) config = imported
-            }
-        }
-        return config
-    }
-
-    @Suppress("TooGenericExceptionCaught")
-    private suspend fun importZipEntry(
-        zip: ZipInputStream,
-        entryName: String,
-        throwables: MutableList<Throwable>,
-    ): Config? {
-        try {
-            val confName = zipEntryConfName(entryName) ?: return null
-            val config = try {
-                ConfigIo.parse(ByteArrayInputStream(readBoundedEntryBytes(zip)))
+        TunnelImportReader.forEachConfig(rawStream) { confName, bytes ->
+            try {
+                val imported = configParser(ByteArrayInputStream(bytes))
+                WireguardManager.addConfig(imported, confName)
+                config = imported
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (e: Exception) {
                 throwables.add(e)
-                null
-            } ?: return null
-            WireguardManager.addConfig(config, confName)
-            return config
-        } finally {
-            zip.closeEntry()
+            }
         }
-    }
-
-    private fun zipEntryConfName(rawName: String): String? {
-        var entryName = rawName
-        val slash = entryName.lastIndexOf('/')
-        if (slash >= 0) {
-            if (slash >= entryName.length - 1) return null
-            entryName = entryName.substring(slash + 1)
-        }
-        if (!entryName.lowercase().endsWith(".conf")) return null
-        return entryName.substring(0, entryName.length - ".conf".length)
+        return config
     }
 
     private fun validateImportedConfig(config: Config?, throwables: List<Throwable>) {
@@ -193,22 +168,6 @@ object TunnelImporter : KoinComponent {
         }
     }
 
-    private fun readBoundedEntryBytes(zip: ZipInputStream): ByteArray {
-        val output = ByteArrayOutputStream()
-        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-        var total = 0
-        while (true) {
-            val read = zip.read(buffer)
-            if (read == -1) break
-            total += read
-            if (total > MAX_CONF_ENTRY_BYTES) {
-                throw IOException("WireGuard configuration entry exceeds $MAX_CONF_ENTRY_BYTES bytes")
-            }
-            output.write(buffer, 0, read)
-        }
-        return output.toByteArray()
-    }
-
     private fun onTunnelImportFinished(
         throwables: Collection<Throwable>,
         messageCallback: (CharSequence) -> Unit
@@ -218,8 +177,7 @@ object TunnelImporter : KoinComponent {
         for (throwable in throwables) {
             val error = ErrorMessages[context, throwable]
             message = context.getString(R.string.import_error, error)
-            val ex = Logger.throwableToException(throwable)
-            Logger.e(LOG_TAG_PROXY, message, ex)
+            Logger.e(LOG_TAG_PROXY, "WireGuard tunnel import failed")
         }
         // trim the message and take string after ":"
         val idx = message.indexOf(':')

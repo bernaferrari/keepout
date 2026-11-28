@@ -18,11 +18,9 @@ package com.bernaferrari.bravedns.service
 import Logger
 import Logger.LOG_TAG_PROXY
 import android.content.Context
-import com.bernaferrari.bravedns.backup.BackupHelper.Companion.TEMP_WG_DIR
 import com.bernaferrari.bravedns.database.WgConfigFiles
 import com.bernaferrari.bravedns.database.WgConfigFilesRepository
 import com.bernaferrari.bravedns.util.Constants.Companion.WIREGUARD_FOLDER_NAME
-import com.bernaferrari.bravedns.util.Utilities
 import com.bernaferrari.bravedns.wireguard.BadConfigException
 import com.bernaferrari.bravedns.wireguard.Config
 import java.io.File
@@ -36,7 +34,7 @@ internal data class WgPersistResult(
 /**
  * File + Room persistence for WireGuard configs.
  *
- * Owns plaintext `.conf` files, database path commits, and backup restore from [TEMP_WG_DIR].
+ * Owns plaintext `.conf` files and database path commits.
  * The manager publishes committed configs to the in-memory registry.
  */
 internal class WgConfigStore(
@@ -120,116 +118,5 @@ internal class WgConfigStore(
             .forEach(::removeUnreferencedFile)
     }
 
-    suspend fun performRestore() {
-        try {
-            val tempDir = File(context.filesDir, TEMP_WG_DIR)
-            val dbconfs = db.getWgConfigs()
 
-            val tempFiles = tempDir.listFiles()?.filter { it.name.endsWith(".conf") } ?: emptyList()
-            Logger.i(
-                LOG_TAG_PROXY,
-                "performRestore: temp dir .conf files: ${tempFiles.size} (${tempFiles.joinToString { it.name }}), db size: ${dbconfs.size}"
-            )
-
-            if (tempFiles.isEmpty() && dbconfs.isEmpty()) {
-                Logger.i(LOG_TAG_PROXY, "performRestore: no temp files and no db entries, nothing to restore")
-                return
-            }
-
-            if (tempFiles.isEmpty()) {
-                Logger.w(LOG_TAG_PROXY, "performRestore: db has ${dbconfs.size} entries but no temp .conf files found, cannot restore")
-                return
-            }
-
-            if (dbconfs.isEmpty()) {
-                Logger.w(
-                    LOG_TAG_PROXY,
-                    "performRestore: ${tempFiles.size} temp .conf files found but db has 0 entries. Files cannot be restored without db metadata. Preserving temp files for manual recovery."
-                )
-                return
-            }
-
-            val restoredIds = mutableSetOf<Int>()
-            val unmatchedFiles = mutableListOf<String>()
-
-            dbconfs.forEach { c ->
-                if (restoreOneConfig(c, tempDir)) {
-                    restoredIds.add(c.id)
-                }
-            }
-
-            tempFiles.forEach { tf ->
-                val id = tf.nameWithoutExtension.toIntOrNull()
-                if (id == null || id !in restoredIds) {
-                    unmatchedFiles.add(tf.name)
-                }
-            }
-
-            if (restoredIds.size != dbconfs.size || unmatchedFiles.isNotEmpty()) {
-                Logger.w(
-                    LOG_TAG_PROXY,
-                    "performRestore: incomplete restore (${restoredIds.size}/${dbconfs.size}) or unmatched files: ${unmatchedFiles.joinToString()}. Preserving temp dir for manual recovery."
-                )
-                return
-            }
-
-            Logger.i(LOG_TAG_PROXY, "performRestore: successfully restored ${restoredIds.size} configs, cleaning up temp dir")
-            val isResidueDeleted = Utilities.deleteRecursive(tempDir)
-            if (isResidueDeleted) {
-                Logger.i(LOG_TAG_PROXY, "deleted residue temp wg files: ${tempDir.absolutePath}")
-            } else {
-                Logger.w(
-                    LOG_TAG_PROXY,
-                    "failed to delete residue temp wg files: ${tempDir.absolutePath}"
-                )
-                tempDir.deleteRecursively()
-            }
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (e: java.io.IOException) {
-            Logger.e(LOG_TAG_PROXY, "performRestore: err restoring wg configs, ${e.message}", e)
-        } catch (e: SecurityException) {
-            Logger.e(LOG_TAG_PROXY, "performRestore: err restoring wg configs, ${e.message}", e)
-        } catch (e: IllegalStateException) {
-            Logger.e(LOG_TAG_PROXY, "performRestore: err restoring wg configs, ${e.message}", e)
-        }
-    }
-
-    internal fun resolveRestoredConfigTarget(configDir: File, configId: Int, importedPath: String): File {
-        val canonicalDir = configDir.canonicalFile
-        val importedFile = File(importedPath).canonicalFile
-        if (importedFile.parentFile == canonicalDir && importedFile.name.isNotBlank()) {
-            return File(canonicalDir, importedFile.name)
-        }
-        return File(canonicalDir, "wg${configId}-${java.util.UUID.randomUUID()}.conf")
-    }
-
-    private suspend fun restoreOneConfig(c: WgConfigFiles, tempDir: File): Boolean {
-        val file = File(tempDir, "${c.id}.conf")
-        if (file.exists()) {
-            Logger.i(LOG_TAG_PROXY, "performRestore: file exists: ${file.absolutePath} (${file.length()} bytes), proceed restore for config ${c.id}/${c.name}")
-        } else {
-            Logger.w(LOG_TAG_PROXY, "performRestore: no matching wg file for db entry ${c.id}/${c.name}, expected: ${file.absolutePath}")
-            return false
-        }
-        val bytes = file.readBytes()
-        Logger.i(LOG_TAG_PROXY, "performRestore: read ${bytes.size} bytes from ${file.name}")
-        val targetFile = resolveRestoredConfigTarget(File(configDirPath()), c.id, c.configPath)
-        return try {
-            targetFile.parentFile?.mkdirs()
-            WireguardConfigFileManager.write(targetFile, bytes.toString(Charsets.UTF_8))
-            if (targetFile.absolutePath != c.configPath) {
-                db.updateConfiguration(c.id, c.name, targetFile.absolutePath, c.serverResponse)
-            }
-            Logger.i(LOG_TAG_PROXY, "performRestore: restored wg config: ${c.id}, ${c.name} -> ${targetFile.absolutePath}")
-            true
-        } catch (e: java.io.IOException) {
-            Logger.e(
-                LOG_TAG_PROXY,
-                "performRestore: I/O failure restoring wg config: ${c.id}, ${c.name}",
-                e
-            )
-            false
-        }
-    }
 }

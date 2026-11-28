@@ -71,19 +71,23 @@ object WireguardManager : KoinComponent {
     const val SEC_WARP_ID = 0
     const val SEC_WARP_NAME = "SEC_WARP"
 
+    private val configEditMutex = Mutex()
+
     init {
-        io { load(forceRefresh = false) }
+        // A racing import can populate the registry first; the initial DB snapshot is compulsory.
+        io { load(forceRefresh = true) }
     }
 
-    suspend fun load(forceRefresh: Boolean): Int {
+    suspend fun load(forceRefresh: Boolean): Int = configEditMutex.withLock {
         if (!forceRefresh && registry.hasConfigs()) {
             Logger.i(LOG_TAG_PROXY, "configs already loaded; returning...")
-            return registry.configCount()
+            return@withLock registry.configCount()
         }
         store.removeOrphanedFiles()
-        registry.lastAddedConfigId = db.getLastAddedConfigId()
-        registry.replaceMappings(db.getWgConfigs().map { it.toImmutable() })
-        for (it in registry.mappings) {
+        val mappings = db.getWgConfigs().map { it.toImmutable() }
+        registry.replaceMappings(mappings)
+        val loadedIds = mutableSetOf<Int>()
+        for (it in mappings) {
             val path = it.configPath
             val config = store.parseConfigFile(path).getOrNull()
             if (config == null) {
@@ -94,14 +98,12 @@ object WireguardManager : KoinComponent {
                 continue
             }
             registry.putConfig(WgConfigParser.withIdentity(config, it.id, it.name))
+            loadedIds += it.id
             refreshSplitProxyInfo(ID_WG_BASE + it.id)
             Logger.d(LOG_TAG_PROXY, "read wg config: ${it.id}, ${it.name}")
         }
-        return registry.configCount()
-    }
-
-    private fun clearLoadedConfigs() {
-        registry.clear()
+        registry.retainConfigs(loadedIds)
+        registry.configCount()
     }
 
     fun getConfigById(id: Int): Config? {
@@ -148,7 +150,6 @@ object WireguardManager : KoinComponent {
         return registry.isMappingActive(id)
     }
 
-    private val configEditMutex = Mutex()
     private val activationMutex = Mutex()
 
     suspend fun enableConfig(unmapped: WgConfigFilesImmutable) {
@@ -266,17 +267,19 @@ object WireguardManager : KoinComponent {
         return WgSsidMatcher.matchesSsidList(ssidList, ssid)
     }
 
-    suspend fun addConfig(config: Config?, name: String = ""): Config? {
+    suspend fun addConfig(config: Config?, name: String = ""): Config? = configEditMutex.withLock {
         if (config == null) {
             Logger.e(LOG_TAG_PROXY, "err adding config")
-            return null
+            return@withLock null
         }
-        val id = registry.allocateId()
-        val n = name.ifEmpty { "${Backend.WG}$id" }
-        val cfg = WgConfigParser.withIdentity(config, id, n)
-        writeConfigAndUpdateDb(cfg)
-        Logger.d(LOG_TAG_PROXY, "config added: ${cfg.getId()}, ${cfg.getName()}")
-        return cfg
+        withContext(kotlinx.coroutines.NonCancellable) {
+            val id = registry.allocateId(db.getLastAddedConfigId())
+            val n = name.ifEmpty { "${Backend.WG}$id" }
+            val cfg = WgConfigParser.withIdentity(config, id, n)
+            writeConfigAndUpdateDb(cfg)
+            Logger.d(LOG_TAG_PROXY, "config added: ${cfg.getId()}, ${cfg.getName()}")
+            cfg
+        }
     }
 
     suspend fun addOrUpdateInterface(
@@ -291,7 +294,7 @@ object WireguardManager : KoinComponent {
     }
 
     private suspend fun addInterface(configName: String, wgInterface: WgInterface): Config {
-        val id = registry.allocateId()
+        val id = registry.allocateId(db.getLastAddedConfigId())
         val name = configName.ifEmpty { "wg$id" }
         val cfg = WgConfigParser.rebuild(id, name, wgInterface, peers = null)
         writeConfigAndUpdateDb(cfg)
@@ -479,10 +482,7 @@ object WireguardManager : KoinComponent {
                         it.getAllowedIps() == peer.getAllowedIps() &&
                         it.getPreSharedKey() == peer.getPreSharedKey()
                 }
-            Logger.d(
-                LOG_TAG_PROXY,
-                "new peers: ${peers.size}, ${peer.getPublicKey().base64()} is removed? $isRemoved"
-            )
+            Logger.d(LOG_TAG_PROXY, "Peer removal for config $id: removed=$isRemoved, remaining=${peers.size}")
             val cfg = WgConfigParser.rebuild(config.getId(), config.getName(), config.getInterface(), peers)
             Logger.i(LOG_TAG_PROXY, "deleting peer for config: $id, ${cfg.getName()}")
             writeConfigAndUpdateDb(cfg)
@@ -529,19 +529,6 @@ object WireguardManager : KoinComponent {
 
     fun getPeers(id: Int): MutableList<Peer> {
         return registry.findConfig(id)?.getPeers()?.toMutableList() ?: mutableListOf()
-    }
-
-    suspend fun restoreProcessRetrieveWireGuardConfigs() {
-        val count = db.getWgConfigs().size
-        Logger.i(LOG_TAG_PROXY, "restoreProcessRetrieveWireGuardConfigs: db wg entries count: $count")
-        clearLoadedConfigs()
-        performRestore()
-        val loadedCount = load(forceRefresh = true)
-        Logger.i(LOG_TAG_PROXY, "restoreProcessRetrieveWireGuardConfigs: completed, loaded $loadedCount configs")
-    }
-
-    suspend fun performRestore() {
-        store.performRestore()
     }
 
     fun oneWireGuardEnabled(): Boolean = registry.oneWireGuardEnabled()

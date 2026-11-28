@@ -17,7 +17,6 @@ package com.bernaferrari.bravedns.ui.compose.database
 
 
 import android.app.Activity
-import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInfo
 import android.net.Uri
@@ -38,7 +37,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.bernaferrari.bravedns.util.workInfosByTagFlow
-import androidx.lifecycle.lifecycleScope
 import androidx.work.BackoffPolicy
 import androidx.work.Data
 import androidx.work.OneTimeWorkRequestBuilder
@@ -63,7 +61,6 @@ import com.bernaferrari.bravedns.ui.compose.settings.RethinkBackupRestoreSheet
 import com.bernaferrari.bravedns.ui.compose.settings.RethinkBackupRestoreStrings
 import com.bernaferrari.bravedns.ui.compose.firewall.RethinkRuleSheetModal
 import com.bernaferrari.bravedns.util.Utilities
-import com.bernaferrari.bravedns.util.Utilities.delay
 import Logger
 import Logger.LOG_TAG_UI
 import java.text.SimpleDateFormat
@@ -141,31 +138,12 @@ fun BackupRestoreSheet(
     }
 
     LaunchedEffect(workManager, activity) {
-        val host = activity ?: return@LaunchedEffect
         RestoreWork.observe(workManager).collect { workInfo ->
             restoreRunning = workInfo != null && !workInfo.state.isFinished
             workInfo ?: return@collect
             Logger.i(LOG_TAG_UI, "WorkManager state: ${workInfo.state} for ${RestoreAgent.TAG}")
-            if (WorkInfo.State.SUCCEEDED == workInfo.state) {
-                Utilities.showToastUiCentered(
-                    host,
-                    host.getString(R.string.brbs_restore_complete_toast),
-                    Toast.LENGTH_LONG
-                )
-                delay(TimeUnit.MILLISECONDS.toMillis(1000), host.lifecycleScope) {
-                    restartApp(host)
-                }
-                workManager.pruneWork()
-            } else if (
-                WorkInfo.State.CANCELLED == workInfo.state ||
-                WorkInfo.State.FAILED == workInfo.state
-            ) {
+            if (WorkInfo.State.CANCELLED == workInfo.state || WorkInfo.State.FAILED == workInfo.state) {
                 failure = RethinkBackupRestoreFailure.Restore
-                if (com.bernaferrari.bravedns.backup.RestoreRestart.required(host) ||
-                    workInfo.outputData.getBoolean(RestoreAgent.RESTART_REQUIRED, false)) {
-                    com.bernaferrari.bravedns.backup.RestoreRestart.restart(host)
-                }
-                workManager.pruneWork()
             }
         }
     }
@@ -313,10 +291,8 @@ private fun handleBackupResult(
 ) {
     when (result.resultCode) {
         Activity.RESULT_OK -> {
-            var backupFileUri: Uri? = null
-            result.data?.also { uri -> backupFileUri = uri.data }
-            Logger.i(LOG_TAG_UI, "activity result for backup process with uri: $backupFileUri")
-            onBackup(backupFileUri)
+            val backupFileUri: Uri? = result.data?.data
+            if (backupFileUri == null) onFailure() else onBackup(backupFileUri)
         }
         Activity.RESULT_CANCELED -> {
             Logger.i(LOG_TAG_UI, "backup file picker cancelled")
@@ -335,10 +311,8 @@ private fun handleRestoreResult(
 ) {
     when (result.resultCode) {
         Activity.RESULT_OK -> {
-            var fileUri: Uri? = null
-            result.data?.also { uri -> fileUri = uri.data }
-            Logger.i(LOG_TAG_UI, "activity result for restore process with uri: $fileUri")
-            onRestore(fileUri)
+            val fileUri: Uri? = result.data?.data
+            if (fileUri == null) onFailure() else onRestore(fileUri)
         }
         Activity.RESULT_CANCELED -> {
             Logger.i(LOG_TAG_UI, "restore file picker cancelled")
@@ -379,5 +353,3 @@ private fun startBackupProcess(activity: ComponentActivity, backupUri: Uri?, wor
             .build()
     workManager.enqueueUniqueWork(BackupAgent.TAG, androidx.work.ExistingWorkPolicy.KEEP, downloadWatcher)
 }
-
-private fun restartApp(context: Context) = com.bernaferrari.bravedns.backup.RestoreRestart.restart(context)

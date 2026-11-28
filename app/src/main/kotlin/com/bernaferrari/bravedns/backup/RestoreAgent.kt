@@ -12,11 +12,11 @@ import androidx.work.WorkerParameters
 import com.bernaferrari.bravedns.backup.BackupHelper.Companion.DATA_BUILDER_RESTORE_URI
 import com.bernaferrari.bravedns.backup.BackupHelper.Companion.METADATA_FILENAME
 import com.bernaferrari.bravedns.backup.BackupHelper.Companion.SHARED_PREFS_BACKUP_FILE_NAME
-import com.bernaferrari.bravedns.backup.BackupHelper.Companion.TEMP_WG_DIR
 import com.bernaferrari.bravedns.database.AppDatabase
 import com.bernaferrari.bravedns.database.LogDatabase
 import com.bernaferrari.bravedns.service.PersistentState
 import com.bernaferrari.bravedns.service.VpnController
+import com.bernaferrari.bravedns.util.Constants.Companion.WIREGUARD_FOLDER_NAME
 import com.bernaferrari.bravedns.util.Utilities
 import java.io.File
 import kotlinx.coroutines.CancellationException
@@ -54,7 +54,7 @@ class RestoreAgent(val context: Context, workerParams: WorkerParameters) :
         var directory = File(context.filesDir, "restore-$id")
         if (directory.exists()) directory = File(context.filesDir, "restore-$id-${System.nanoTime()}")
         val source = File(directory, "source")
-        val wasRunning = VpnController.isOn()
+        var wasRunning = false
         val originalPreferences = persistentState.snapshotPreferences()
         var stopped = false
         var preserveWorkspace = false
@@ -70,9 +70,10 @@ class RestoreAgent(val context: Context, workerParams: WorkerParameters) :
             val preferences = RestoreIdentityPolicy.preferences(readPreferences(source))
             RestoreIdentityPolicy.prepareDatabase(
                 File(source, AppDatabase.DATABASE_NAME),
-                File(context.filesDir, com.bernaferrari.bravedns.util.Constants.WIREGUARD_FOLDER_NAME),
+                File(context.filesDir, WIREGUARD_FOLDER_NAME),
             )
             val transactions = stageFiles(source, directory)
+            wasRunning = VpnController.hasTunnel() || VpnController.sessionActive.value
             stopped = true
             VpnController.stopAndAwait("restore", context)
             installRestore(transactions, preferences, originalPreferences) {
@@ -99,13 +100,7 @@ class RestoreAgent(val context: Context, workerParams: WorkerParameters) :
         val databaseDirectory = requireNotNull(context.getDatabasePath(AppDatabase.DATABASE_NAME).parentFile)
         val databases = RestoreFileTransaction(databaseDirectory, File(workspace, "database-stage"), databaseNames)
         databases.stage(source)
-        val wireguardSource = File(workspace, TEMP_WG_DIR)
-        check(wireguardSource.mkdirs()) { "Cannot stage WireGuard files" }
-        source.listFiles().orEmpty().filter { it.isFile && it.extension == "conf" }.forEach {
-            it.copyTo(File(wireguardSource, it.name))
-        }
-        val wireguard = RestoreFileTransaction(context.filesDir, File(workspace, "wireguard-stage"), listOf(TEMP_WG_DIR))
-        wireguard.stage(workspace)
+        val wireguard = stageWireguardRestore(context.filesDir, source, workspace)
         return listOf(databases, wireguard)
     }
 
@@ -119,8 +114,8 @@ class RestoreAgent(val context: Context, workerParams: WorkerParameters) :
     ) =
         withContext(NonCancellable) {
             BackupHelper.checkpointRoomDatabases(appDatabase, logDatabase)
-            restartRequired = true
             File(context.filesDir, RestoreRestart.MARKER).writeText("restart")
+            restartRequired = true
             appDatabase.close()
             logDatabase.close()
             try {
@@ -192,6 +187,22 @@ class RestoreAgent(val context: Context, workerParams: WorkerParameters) :
     private fun readPreferences(directory: File): Map<String, Any?> =
         PreferenceBackupCodec.read(File(directory, SHARED_PREFS_BACKUP_FILE_NAME))
 
+}
+
+
+/** Stages the archive's `<id>.conf` entries as the live store's complete `wg<id>.conf` directory. */
+internal fun stageWireguardRestore(filesDir: File, source: File, workspace: File): RestoreFileTransaction {
+    val stagedLiveDirectory = File(workspace, WIREGUARD_FOLDER_NAME)
+    check(stagedLiveDirectory.isDirectory || stagedLiveDirectory.mkdirs()) { "Cannot stage WireGuard files" }
+    requireNotNull(source.listFiles()) { "Cannot enumerate WireGuard archive" }
+        .filter { it.isFile && it.extension == "conf" }.forEach { archived ->
+            val id = archived.nameWithoutExtension.toIntOrNull()
+            check(id != null) { "WireGuard archive contains a nonnumeric config name" }
+            archived.copyTo(File(stagedLiveDirectory, "wg$id.conf"))
+        }
+    return RestoreFileTransaction(filesDir, File(workspace, "wireguard-stage"), listOf(WIREGUARD_FOLDER_NAME)).also {
+        it.stage(workspace)
+    }
 }
 
 private fun SQLiteDatabase.roomIdentity(): String? =

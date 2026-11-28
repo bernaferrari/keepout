@@ -87,7 +87,7 @@ class WgConfigRegistrySnapshotTest {
             val futures = (0 until threads).map {
                 executor.submit {
                     start.await()
-                    repeat(allocationsPerThread) { ids.add(registry.allocateId()) }
+                    repeat(allocationsPerThread) { ids.add(registry.allocateId(0)) }
                 }
             }
             start.countDown()
@@ -101,6 +101,15 @@ class WgConfigRegistrySnapshotTest {
         assertEquals(expectedCount, ids.size)
         assertEquals((1..expectedCount).toSet(), ids)
         assertEquals(expectedCount, registry.lastAddedConfigId)
+    }
+
+
+    @Test fun `allocation uses persisted high water on a cold registry`() {
+        val registry = WgConfigRegistry()
+
+        assertEquals(8, registry.allocateId(7))
+        assertEquals(9, registry.allocateId(3))
+        assertEquals(9, registry.lastAddedConfigId)
     }
 
     @Test fun `replacement publishes a complete new set and preserves earlier snapshots`() {

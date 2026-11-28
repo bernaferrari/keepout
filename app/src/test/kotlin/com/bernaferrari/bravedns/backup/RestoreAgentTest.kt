@@ -12,6 +12,7 @@ package com.bernaferrari.bravedns.backup
 import android.app.Application
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.work.WorkerParameters
 import com.bernaferrari.bravedns.backup.BackupHelper.Companion.CREATED_TIME
 import com.bernaferrari.bravedns.backup.BackupHelper.Companion.METADATA_FILENAME
@@ -22,6 +23,7 @@ import com.bernaferrari.bravedns.data.AppConfig
 import com.bernaferrari.bravedns.database.AppDatabase
 import com.bernaferrari.bravedns.database.LogDatabase
 import com.bernaferrari.bravedns.service.PersistentState
+import com.bernaferrari.bravedns.util.Constants.Companion.WIREGUARD_FOLDER_NAME
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -158,6 +160,36 @@ class RestoreAgentTest {
     fun `unreadable sqlite file is rejected`() {
         val bogus = File(tmp.newFolder(), AppDatabase.DATABASE_NAME).apply { writeText("not a database") }
         assertFalse(validateRestoredSchemaVersions(arrayOf(bogus)))
+    }
+
+
+    @Test
+    fun `staged wireguard install agrees with prepared database config path`() {
+        val filesDir = tmp.newFolder("files")
+        val source = tmp.newFolder("archive")
+        File(source, "7.conf").writeText("restored-7")
+        val workspace = tmp.newFolder("workspace")
+        stageWireguardRestore(filesDir, source, workspace).install()
+        val database = restorableSqliteDb(AppDatabase.DATABASE_NAME, AppDatabase.SCHEMA_VERSION)
+        SQLiteDatabase.openOrCreateDatabase(database, null).use { db ->
+            db.execSQL("INSERT INTO WgConfigFiles VALUES (7, '/foreign/wg7.conf')")
+        }
+
+        RestoreIdentityPolicy.prepareDatabase(
+            database,
+            File(filesDir, WIREGUARD_FOLDER_NAME),
+            AndroidSQLiteDriver(),
+        )
+
+        SQLiteDatabase.openOrCreateDatabase(database, null).use { db ->
+            db.rawQuery("SELECT configPath FROM WgConfigFiles WHERE id = 7", null).use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                val live = File(filesDir, WIREGUARD_FOLDER_NAME)
+                org.junit.Assert.assertEquals(File(live, "wg7.conf").absolutePath, cursor.getString(0))
+                assertTrue(File(cursor.getString(0)).isFile)
+                org.junit.Assert.assertEquals("restored-7", File(cursor.getString(0)).readText())
+            }
+        }
     }
 
     @Test

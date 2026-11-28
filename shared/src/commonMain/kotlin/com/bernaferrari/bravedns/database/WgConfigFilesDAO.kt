@@ -47,7 +47,7 @@ interface WgConfigFilesDAO {
     )
     suspend fun getWgConfigs(): List<WgConfigFiles>
 
-    @Query("select max(id) from WgConfigFiles") suspend fun getLastAddedConfigId(): Int
+    @Query("select coalesce(max(id), 0) from WgConfigFiles") suspend fun getLastAddedConfigId(): Int
 
     @Delete suspend fun delete(wgConfigFiles: WgConfigFiles)
 

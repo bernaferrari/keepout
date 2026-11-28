@@ -1,6 +1,8 @@
 package com.bernaferrari.bravedns.backup
 
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import java.io.File
 import com.bernaferrari.bravedns.backup.BackupHelper.Companion.INTENT_RESTART_APP
 
@@ -22,12 +24,13 @@ object RestoreRestart {
         com.bernaferrari.bravedns.util.RemoteFileTagUtil.moveFileToLocalDir(context.applicationContext, state)
     }
 
+    internal fun restartIntent(context: Context): Intent =
+        Intent.makeRestartActivityTask(
+            ComponentName(context, com.bernaferrari.bravedns.ui.HomeScreenActivity::class.java),
+        ).putExtra(INTENT_RESTART_APP, true)
+
     fun restart(context: Context) {
-        val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
-        val component = launch?.component ?: return
-        val intent = android.content.Intent.makeRestartActivityTask(component)
-            .putExtra(INTENT_RESTART_APP, true)
-        context.startActivity(intent)
+        context.startActivity(restartIntent(context))
         File(context.filesDir, MARKER).delete()
         Runtime.getRuntime().exit(0)
     }

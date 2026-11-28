@@ -157,7 +157,7 @@ internal constructor(
             val ipm = IpRulesManager.load()
             val dm = DomainRulesManager.load()
             val pxm = ProxyManager.load()
-            val wgm = WireguardManager.load(forceRefresh = false)
+            val wgm = WireguardManager.load(forceRefresh = action == ACTION_REFRESH_RESTORE)
             val hm = WgHopManager.load(forceRefresh = false)
             // val tm = TcpProxyHelper.load() // no need to load tcp-proxy mapping now (055v)
             //val rm = RpnProxyManager.load()
@@ -229,7 +229,6 @@ internal constructor(
             refreshIPRules(packagesToUpdate)
             // must be called after updateExistingPackagesIfNeeded
             refreshDomainRules(packagesToUpdate)
-            restoreWireGuardProfilesIfNeeded(action == ACTION_REFRESH_RESTORE)
             Logger.i(LOG_TAG_APP_DB, "refresh done")
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
@@ -564,14 +563,6 @@ internal constructor(
             return Utilities.getApplicationInfo(ctx, it) ?: return@forEach
         }
         return null
-    }
-
-    private suspend fun restoreWireGuardProfilesIfNeeded(restore: Boolean) {
-        if (restore) {
-            WireguardManager.restoreProcessRetrieveWireGuardConfigs()
-        } else {
-            Logger.d(LOG_TAG_APP_DB, "not restore, no-op for WireGuard profiles")
-        }
     }
 
     private suspend fun refreshProxyMapping(

@@ -178,7 +178,7 @@ class BackupAgentTest {
         io.mockk.mockkObject(DatabaseSnapshot)
         io.mockk.mockkObject(com.bernaferrari.bravedns.service.VpnController)
         every { DatabaseSnapshot.create(any(), any(), any()) } returns false
-        every { com.bernaferrari.bravedns.service.VpnController.isOn() } returns true
+        every { com.bernaferrari.bravedns.service.VpnController.hasTunnel() } returns true
         every { logDatabase.dnsLogDAO().logsCount() } returns kotlinx.coroutines.flow.flowOf(0L)
         val params = mockk<WorkerParameters>(relaxed = true)
         every { params.inputData } returns androidx.work.Data.Builder().putString(
