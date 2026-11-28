@@ -23,7 +23,6 @@ import com.bernaferrari.bravedns.database.ProxyApplicationMapping
 import com.celzero.firestack.backend.Backend
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
-import java.util.concurrent.CopyOnWriteArraySet
 
 object ProxyManager : KoinComponent {
 
@@ -98,18 +97,24 @@ object ProxyManager : KoinComponent {
         }
     }
 
-    @Volatile private var pamSet = CopyOnWriteArraySet<ProxyAppMapTuple>()
+    private val cache = ProxyMappingCache<ProxyAppMapTuple>()
+    private val pamSet: Set<ProxyAppMapTuple> get() = cache.snapshot
 
-    suspend fun load(): Int {
-        val a = db.getApps()
-        val entries = a.map { ProxyAppMapTuple(it.uid, it.packageName, it.proxyId) }
-        pamSet = CopyOnWriteArraySet(entries)
-        return a.size
+    private suspend fun rows(): Set<ProxyAppMapTuple> =
+        db.getApps().mapTo(linkedSetOf()) { ProxyAppMapTuple(it.uid, it.packageName, it.proxyId) }
+
+    private suspend fun writeAndReload(write: suspend () -> Unit): Int = cache.update {
+        write()
+        rows()
     }
 
+    suspend fun load(): Int = cache.update { rows() }
+
     fun getProxyIdForApp(uid: Int): String {
-        val m = pamSet.find { it.uid == uid }
-        return m?.proxyId ?: ID_NONE
+        return pamSet.asSequence()
+            .filter { it.uid == uid }
+            .map { it.proxyId }
+            .firstOrNull { it.isNotEmpty() } ?: ID_NONE
     }
 
     // get the proxy id for the app, if not found return the default proxy id.
@@ -120,18 +125,7 @@ object ProxyManager : KoinComponent {
             return
         }
 
-        val m = pamSet.filter { it.uid == uid } // returns a reference to underlying data-class
-        if (m.isNotEmpty()) {
-            val n = m.map { ProxyAppMapTuple(it.uid, it.packageName, nonEmptyProxyId) }
-            // in-place updates in Set does not remove dups on conflicts: pl.kotl.in/hEHOgk3V0
-            // that is, m.forEach { it.proxyName = nonEmptyProxyId } will not de-dup an existing
-            // entry with the same uid+package-name+proxy-id, and instead will retain both entries.
-            pamSet.removeAll(m.toSet())
-            pamSet.addAll(n)
-            db.updateProxyIdForApp(uid, nonEmptyProxyId, proxyName)
-        } else {
-            Logger.e(LOG_TAG_PROXY, "updateProxyIdForApp: map not found for uid $uid")
-        }
+        writeAndReload { db.updateProxyIdForApp(uid, nonEmptyProxyId, proxyName) }
     }
 
     suspend fun updateProxyIdForPackage(
@@ -145,17 +139,7 @@ object ProxyManager : KoinComponent {
             return
         }
 
-        db.dedupeByUidAndPackage(uid, packageName)
-        val m = pamSet.filter { it.uid == uid && it.packageName == packageName }.toSet()
-        if (m.isNotEmpty()) {
-            val n = m.map { ProxyAppMapTuple(it.uid, it.packageName, nonEmptyProxyId) }
-            pamSet.removeAll(m)
-            pamSet.addAll(n)
-        } else {
-            Logger.e(LOG_TAG_PROXY, "updateProxyIdForPackage: map not found for $uid/$packageName")
-        }
-        // update DB even if cache missed; cache can transiently lag behind database rows
-        db.updateProxyIdForPackage(uid, packageName, nonEmptyProxyId, proxyName)
+        writeAndReload { db.updateProxyIdForPackage(uid, packageName, nonEmptyProxyId, proxyName) }
     }
 
     fun trackedApps(): MutableSet<FirewallManager.AppInfoTuple> {
@@ -168,20 +152,13 @@ object ProxyManager : KoinComponent {
             Logger.e(LOG_TAG_PROXY, "Invalid proxy id: $proxyId")
             return
         }
-        db.dedupeByUidAndPackage()
-        val uniqueApps =
-            db.getApps()
-                .asSequence()
-                .map { ProxyAppMapTuple(it.uid, it.packageName, proxyId) }
-                .toSet()
-        pamSet = CopyOnWriteArraySet(uniqueApps)
-        db.updateProxyForAllApps(proxyId, proxyName)
+        writeAndReload { db.updateProxyForAllApps(proxyId, proxyName) }
         Logger.i(LOG_TAG_PROXY, "added all apps to proxy: $proxyId")
     }
 
     suspend fun updateProxyNameForProxyId(proxyId: String, proxyName: String) {
         // pamSet does not store proxy-name, so nothing to update there
-        db.updateProxyNameForProxyId(proxyId, proxyName)
+        writeAndReload { db.updateProxyNameForProxyId(proxyId, proxyName) }
     }
 
     suspend fun setProxyIdForUnselectedApps(proxyId: String, proxyName: String) {
@@ -190,11 +167,7 @@ object ProxyManager : KoinComponent {
             Logger.e(LOG_TAG_PROXY, "Invalid proxy id: $proxyId")
             return
         }
-        val m = pamSet.filter { it.proxyId == "" }.toSet()
-        val n = m.map { ProxyAppMapTuple(it.uid, it.packageName, proxyId) }
-        pamSet.removeAll(m)
-        pamSet.addAll(n)
-        db.updateProxyForUnselectedApps(proxyId, proxyName)
+        writeAndReload { db.updateProxyForUnselectedApps(proxyId, proxyName) }
         Logger.i(LOG_TAG_PROXY, "added unselected apps to interface: $proxyId")
     }
 
@@ -212,53 +185,23 @@ object ProxyManager : KoinComponent {
 
     suspend fun setNoProxyForApp(uid: Int) {
         val noProxy = ""
-        val m = pamSet.filter { it.uid == uid }.toSet()
-        if (m.isNotEmpty()) {
-            val n = m.map { ProxyAppMapTuple(it.uid, it.packageName, noProxy) }
-            pamSet.removeAll(m)
-            pamSet.addAll(n)
-            // update the id as empty string to remove the proxy
-            db.updateProxyIdForApp(uid, noProxy, noProxy)
-        } else {
-            Logger.e(LOG_TAG_PROXY, "app config mapping is null for uid $uid on setNoProxyForApp")
-        }
+        writeAndReload { db.updateProxyIdForApp(uid, noProxy, noProxy) }
     }
 
     suspend fun setNoProxyForPackage(uid: Int, packageName: String) {
         val noProxy = ""
-        db.dedupeByUidAndPackage(uid, packageName)
-        val m = pamSet.filter { it.uid == uid && it.packageName == packageName }.toSet()
-        if (m.isNotEmpty()) {
-            val n = m.map { ProxyAppMapTuple(it.uid, it.packageName, noProxy) }
-            pamSet.removeAll(m)
-            pamSet.addAll(n)
-        } else {
-            Logger.e(LOG_TAG_PROXY, "app config mapping is null for $uid/$packageName on setNoProxyForPackage")
-        }
-        // update DB even if cache missed; cache can transiently lag behind database rows
-        db.updateProxyIdForPackage(uid, packageName, noProxy, noProxy)
+        writeAndReload { db.updateProxyIdForPackage(uid, packageName, noProxy, noProxy) }
     }
 
     suspend fun setNoProxyForAllApps() {
         val noProxy = ""
         Logger.i(LOG_TAG_PROXY, "Removing all apps from proxy")
-        db.dedupeByUidAndPackage()
-        val m = pamSet.filter { it.proxyId != noProxy }.toSet()
-        val n = m.map { ProxyAppMapTuple(it.uid, it.packageName, noProxy) }
-        pamSet.removeAll(m)
-        pamSet.addAll(n)
-        db.updateProxyForAllApps(noProxy, noProxy)
+        writeAndReload { db.updateProxyForAllApps(noProxy, noProxy) }
     }
 
     suspend fun removeProxyId(proxyId: String) {
         Logger.i(LOG_TAG_PROXY, "Removing all apps from proxy with id: $proxyId")
-        val noProxy = ""
-        db.dedupeByUidAndPackage()
-        val m = pamSet.filter { it.proxyId == proxyId }.toSet()
-        val n = m.map { ProxyAppMapTuple(it.uid, it.packageName, noProxy) }
-        pamSet.removeAll(m)
-        pamSet.addAll(n)
-        db.removeAllAppsForProxy(proxyId)
+        writeAndReload { db.removeAllAppsForProxy(proxyId) }
     }
 
     suspend fun deleteApps(m: Collection<FirewallManager.AppInfoTuple>) {
@@ -272,9 +215,7 @@ object ProxyManager : KoinComponent {
     suspend fun updateApps(m: Collection<FirewallManager.AppInfoTuple>) {
         m.forEach {
             val newInfo = FirewallManager.getAppInfoByPackage(it.packageName) ?: return@forEach
-            if (newInfo.uid == it.uid) return@forEach // no change in uid
-
-            updateApp(newInfo.uid, it.packageName)
+            updateApp(it.uid, newInfo.uid, it.packageName)
         }
     }
 
@@ -282,45 +223,14 @@ object ProxyManager : KoinComponent {
         addNewApp(appInfo)
     }
 
-    suspend fun updateApp(uid: Int, packageName: String) {
-        if (pamSet.any { it.uid == uid && it.packageName == packageName }) {
-            Logger.i(LOG_TAG_PROXY, "App already exists in proxy mapping: $packageName")
-            return
-        }
-        // update the uid for the app in the database and the cache
-        // assuming pamSet will always be synced with the database
-        val m = pamSet.filter { it.packageName == packageName }.toSet()
-        if (m.isNotEmpty()) {
-            val n = m.map { ProxyAppMapTuple(uid, packageName, it.proxyId) }
-            pamSet.removeAll(m)
-            pamSet.addAll(n)
-            db.updateUidForApp(uid, packageName)
-        } else {
-            Logger.e(LOG_TAG_PROXY, "updateApp: map not found for uid $uid")
+    suspend fun updateApp(oldUid: Int, newUid: Int, packageName: String) {
+        if (oldUid != newUid) {
+            writeAndReload { db.updateUidForApp(oldUid, newUid, packageName) }
         }
     }
 
     suspend fun purgeDupsBeforeRefresh() {
-        val visited = mutableSetOf<String>() // contains package-names
-        val dups = mutableSetOf<FirewallManager.AppInfoTuple>()
-        pamSet
-            .map { FirewallManager.AppInfoTuple(it.uid, it.packageName) }
-            .forEach { if (visited.contains(it.packageName)) dups.add(it) else visited.add(it.packageName) }
-        // duplicates are unexpected; but since refreshDatabase only deals in uid+package-name
-        // and proxy-mapper primary keys on uid+package-name+proxy-id, there have been cases
-        // of duplicate entries in the proxy-mapper. Purge all entries that have same
-        // package-name. Note that, doing so also removes entry for an app even if it is
-        // currently installed.
-        // This is okay, given we do not expect any dups. Also: This fn must be called before
-        // refreshDatabase so that any entries removed are added back as "new mappings" via
-        // addNewApp
-        if (dups.size > 0) {
-            Logger.w(LOG_TAG_PROXY, "delete dup pxms: $dups")
-            deleteApps(dups)
-        } else {
-            // no dups found
-            Logger.i(LOG_TAG_PROXY, "no dups found")
-        }
+        writeAndReload { db.dedupeByUidAndPackage() }
     }
 
     suspend fun addNewApp(appInfo: AppInfo?, proxyId: String = "", proxyName: String = "") {
@@ -328,35 +238,36 @@ object ProxyManager : KoinComponent {
             Logger.e(LOG_TAG_PROXY, "AppInfo is null, cannot add to proxy")
             return
         }
-        if (pamSet.any { it.uid == appInfo.uid && it.packageName == appInfo.packageName }) {
-            Logger.i(LOG_TAG_PROXY, "App already exists in proxy mapping: ${appInfo.appName}")
-            return
-        }
         val pam =
             ProxyApplicationMapping(
-                appInfo.uid,
-                appInfo.packageName,
-                appInfo.appName,
-                proxyId,
-                true,
-                proxyName
+                uid = appInfo.uid,
+                packageName = appInfo.packageName,
+                appName = appInfo.appName,
+                proxyName = proxyName,
+                isActive = true,
+                proxyId = proxyId
             )
-        val pamTuple = ProxyAppMapTuple(appInfo.uid, appInfo.packageName, proxyId)
-        pamSet.add(pamTuple)
-        db.insert(pam)
+        cache.update { old ->
+            if (old.any { it.uid == pam.uid && it.packageName == pam.packageName }) {
+                old
+            } else {
+                val existing = db.mappingsForPackage(pam.uid, pam.packageName)
+                if (existing.isNotEmpty()) {
+                    old + existing.map { ProxyAppMapTuple(it.uid, it.packageName, it.proxyId) }
+                } else {
+                    db.insert(pam)
+                    old + ProxyAppMapTuple(pam.uid, pam.packageName, pam.proxyId)
+                }
+            }
+        }
         Logger.i(LOG_TAG_PROXY, "Adding app for mapping: ${pam.appName}, ${pam.uid}")
     }
 
-    private fun deleteFromCache(uid: Int, packageName: String) {
-        val toRemove = pamSet.filter { it.uid == uid && it.packageName == packageName }
-        if (toRemove.isNotEmpty()) {
-            pamSet.removeAll(toRemove.toSet())
-        }
-    }
-
     suspend fun deleteApp(uid: Int, packageName: String) {
-        deleteFromCache(uid, packageName)
-        db.deleteApp(uid, packageName)
+        cache.update { old ->
+            db.deleteApp(uid, packageName)
+            old.filterNot { it.uid == uid && it.packageName == packageName }.toSet()
+        }
         Logger.i(LOG_TAG_PROXY, "deleting app for mapping: $uid, $packageName")
     }
 
@@ -373,20 +284,18 @@ object ProxyManager : KoinComponent {
     }
 
     suspend fun deleteAppByPkgName(packageName: String) {
-        val toRemove = pamSet.filter { it.packageName == packageName }
-        if (toRemove.isEmpty()) {
-            Logger.i(LOG_TAG_PROXY, "deleteAppByPkgName: app not found in proxy mapping: $packageName")
-            return
+        cache.update { old ->
+            db.deleteAppByPkgName(packageName)
+            old.filterNot { it.packageName == packageName }.toSet()
         }
-        pamSet.removeAll(toRemove.toSet())
-        // delete the app from the database
-        db.deleteAppByPkgName(packageName)
         Logger.i(LOG_TAG_PROXY, "deleting app for mapping by package name: $packageName")
     }
 
     suspend fun clear() {
-        pamSet.clear()
-        db.deleteAll()
+        cache.update {
+            db.deleteAll()
+            emptySet()
+        }
         Logger.d(LOG_TAG_PROXY, "deleting all apps for mapping")
     }
 
@@ -397,9 +306,10 @@ object ProxyManager : KoinComponent {
             Logger.w(LOG_TAG_PROXY, "no change in uid, not tombstoning: $oldUid")
             return
         }
-        db.tombstoneApp(oldUid, newUid)
-        // reload the cache
-        load()
+        cache.update {
+            db.tombstoneApp(oldUid, newUid)
+            rows()
+        }
         Logger.i(LOG_TAG_PROXY, "tombstoning app for mapping: $oldUid, $newUid")
     }
 

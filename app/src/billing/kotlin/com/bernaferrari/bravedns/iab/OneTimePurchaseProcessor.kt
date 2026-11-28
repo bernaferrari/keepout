@@ -214,7 +214,7 @@ internal class OneTimePurchaseProcessor(
         val accountId    = purchase.accountIdentifiers?.obfuscatedAccountId.orEmpty()
 
         if (accountId.isEmpty()) {
-            loge(mname, "accountId empty for purchase token ${purchase.purchaseToken.take(8)}")
+            loge(mname, "accountId empty for purchase")
         } else {
             reconcileCidDid(accountId)
         }
@@ -270,7 +270,7 @@ internal class OneTimePurchaseProcessor(
      */
     suspend fun process(purchase: Purchase, shouldEscalateToServer: Boolean = false) {
         val mname = "process"
-        logd(mname, "INAPP token=${purchase.purchaseToken.take(8)}, " +
+        logd(mname, "INAPP tokenLen=${purchase.purchaseToken.length}, " +
                 "productId=${purchase.products.firstOrNull()}, " +
                 "state=${purchase.purchaseState}, ack=${purchase.isAcknowledged}, " +
                 "escalate=$shouldEscalateToServer")
@@ -279,7 +279,7 @@ internal class OneTimePurchaseProcessor(
             Purchase.PurchaseState.PURCHASED -> processInAppPurchased(purchase, shouldEscalateToServer)
 
             Purchase.PurchaseState.PENDING -> {
-                logd(mname, "INAPP pending for token=${purchase.purchaseToken.take(8)}")
+                logd(mname, "INAPP pending for tokenLen=${purchase.purchaseToken.length}")
                 try {
                     val pd = buildPurchaseDetail(purchase)
                     if (pd != null) {
@@ -293,12 +293,12 @@ internal class OneTimePurchaseProcessor(
             }
 
             Purchase.PurchaseState.UNSPECIFIED_STATE -> {
-                loge(mname, "INAPP state UNSPECIFIED for token=${purchase.purchaseToken.take(8)}")
+                loge(mname, "INAPP state UNSPECIFIED for tokenLen=${purchase.purchaseToken.length}")
                 safeNotifyFailed("INAPP purchase state unspecified", null)
             }
 
             else -> {
-                loge(mname, "INAPP unknown state ${purchase.purchaseState} for token=${purchase.purchaseToken.take(8)}")
+                loge(mname, "INAPP unknown state ${purchase.purchaseState} for tokenLen=${purchase.purchaseToken.length}")
                 safeNotifyFailed("Unknown INAPP purchase state: ${purchase.purchaseState}", null)
             }
         }
@@ -329,7 +329,7 @@ internal class OneTimePurchaseProcessor(
         // purchase is not yet acknowledged by Play.
         if (!shouldEscalateToServer) {
             // below the escalation threshold: Play is still the source of truth.
-            logd(mname, "INAPP token=${purchase.purchaseToken.take(8)} unacknowledged " +
+            logd(mname, "INAPP tokenLen=${purchase.purchaseToken.length} unacknowledged " +
                     "but below escalation threshold, staying PurchasePending, " +
                     "waiting for next Play query cycle")
             try {
@@ -347,7 +347,7 @@ internal class OneTimePurchaseProcessor(
         }
 
         // threshold crossed server acknowledgement required.
-        logd(mname, "INAPP token=${purchase.purchaseToken.take(8)} unacknowledged after " +
+        logd(mname, "INAPP tokenLen=${purchase.purchaseToken.length} unacknowledged after " +
                 "threshold reached, calling server ack")
         val accountId = purchase.accountIdentifiers?.obfuscatedAccountId.orEmpty()
         val deviceId = getDeviceId()
@@ -384,15 +384,13 @@ internal class OneTimePurchaseProcessor(
             }
 
             is AckResult.TransientFailure -> {
-                loge(mname, "server ack transient failure after retries; staying PurchasePending: ${ackResult.lastError}")
+                loge(mname, "server ack transient failure after retries; staying PurchasePending")
                 subscriptionStateMachine.completePurchase(pd)
             }
 
             is AckResult.PermanentFailure -> {
-                loge(mname, "server ack permanent failure: ${ackResult.reason}")
-                subscriptionStateMachine.purchaseFailed(
-                    "Server acknowledgement failed: ${ackResult.reason}", null
-                )
+                loge(mname, "server ack permanent failure")
+                subscriptionStateMachine.purchaseFailed("Server acknowledgement failed", null)
             }
         }
     }
@@ -447,7 +445,7 @@ internal class OneTimePurchaseProcessor(
             // payload here contains the error string from acknowledgePurchaseFromServer,
             // e.g. "Server error: PlayErr(http=500, ...)"
             val isRetryable = isAckErrorRetryable(payload)
-            logd(mname, "ack failed on attempt $attempt, retryable=$isRetryable, error='$payload'")
+            logd(mname, "ack failed on attempt $attempt, retryable=$isRetryable")
 
             if (!isRetryable) {
                 return AckResult.PermanentFailure(payload)

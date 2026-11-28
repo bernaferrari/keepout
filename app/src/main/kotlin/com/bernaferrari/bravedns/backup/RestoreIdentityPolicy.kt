@@ -22,6 +22,8 @@ internal object RestoreIdentityPolicy {
         PersistentState.PCAP_FILE_PATH to "",
         "pcap_capture_id" to "",
         "pcap_started_at" to 0L,
+        PersistentState.BIOMETRIC_AUTH_TIME to 0L,
+        PersistentState.APP_TRIGGER_PACKAGES to "",
     )
 
     fun prepareDatabase(database: File, wireguardDirectory: File, driver: SQLiteDriver? = null) {
@@ -46,6 +48,22 @@ internal object RestoreIdentityPolicy {
                 throw error
             }
         }
+    }
+
+
+    /** Requires the archive to contain exactly one nonempty file for every mapped config. */
+    internal fun validateWireguardArchive(database: File, directory: File, driver: SQLiteDriver? = null) {
+        val expected = mutableSetOf<String>()
+        (driver ?: BundledSQLiteDriver()).open(database.path).use { db ->
+            db.prepare("SELECT id FROM WgConfigFiles").use { stmt ->
+                while (stmt.step()) expected += "${stmt.getLong(0)}.conf"
+            }
+        }
+        val actualFiles = directory.listFiles().orEmpty()
+            .filter { it.name.endsWith(".conf") }
+        val actual = actualFiles.map { it.name }.toSet()
+        check(actual == expected) { "WireGuard archive files do not match database mappings" }
+        check(actualFiles.all { it.isFile && it.length() > 0L }) { "WireGuard archive contains an empty config" }
     }
 
     private fun SQLiteConnection.execute(sql: String) { prepare(sql).use { it.step() } }

@@ -121,7 +121,7 @@ object DeviceNotRegisteredNotifier {
             )
 
             Logger.i(LOG_IAB, "$TAG: device-not-registered notification posted " +
-                "(entitlementCid=${error.entitlementCid.take(8)})")
+                "(entitlementCidLen=${error.entitlementCid.length})")
         } catch (e: SecurityException) {
             Logger.e(LOG_IAB, "$TAG: failed to post notification: ${e.message}", e)
         } catch (e: IllegalArgumentException) {

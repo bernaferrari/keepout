@@ -95,7 +95,7 @@ class PaymentWorker(val context: Context, workerParameters: WorkerParameters) :
                 )
             Logger.d(
                 Logger.LOG_IAB,
-                "getPaymentStatusFromServer: ${response.message}, ${response.requestUrl}",
+                "getPaymentStatusFromServer: code=${response.code}, hasBody=${response.body != null}",
             )
 
             if (response.isSuccessful) {
@@ -120,7 +120,7 @@ class PaymentWorker(val context: Context, workerParameters: WorkerParameters) :
             } else {
                 Logger.w(
                     Logger.LOG_IAB,
-                    "unsuccessful response for ${response.requestUrl}"
+                    "unsuccessful payment acknowledgement response: code=${response.code}"
                 )
             }
         } catch (cancelled: CancellationException) {
@@ -128,8 +128,7 @@ class PaymentWorker(val context: Context, workerParameters: WorkerParameters) :
         } catch (e: Exception) {
             Logger.w(
                 Logger.LOG_IAB,
-                "getPaymentStatusFromServer: exception while checking payment status",
-                e
+                "getPaymentStatusFromServer: exception while checking payment status: ${e.javaClass.simpleName}"
             )
         }
         return if (

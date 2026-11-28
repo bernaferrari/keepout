@@ -242,12 +242,12 @@ internal class PurchaseAckController(
         return when (val result = billingBackendClient.queryEntitlement(accountId, deviceId, purchase, pt)) {
             is QueryEntitlementResult.Success -> result.purchase
             is QueryEntitlementResult.Unauthorized -> {
-                loge(mname, "queryEntitlement 401 unauthorized for token=${pt.take(8)}; surfacing auth error")
+                loge(mname, "queryEntitlement 401 unauthorized for tokenLen=${pt.length}; surfacing auth error")
                 handleUnauthorized401(ServerApiError.Operation.ACKNOWLEDGE, result.accountId, result.deviceId)
                 purchase
             }
             is QueryEntitlementResult.Conflict -> {
-                loge(mname, "queryEntitlement 409 conflict for token=${pt.take(8)}")
+                loge(mname, "queryEntitlement 409 conflict for tokenLen=${pt.length}")
                 handleConflict409(
                     ServerApiError.Operation.ACKNOWLEDGE, accountId, deviceId,
                     pt, skuForType(purchase.productType), "Conflict: 409"
@@ -257,24 +257,24 @@ internal class PurchaseAckController(
             is QueryEntitlementResult.Failure -> {
                 val linked = result.linkedPurchaseId
                 if (!linked.isNullOrBlank()) {
-                    loge(mname, "queryEntitlement server business error for token=${pt.take(8)}; linkedPurchaseId present, attempting reactivation of linkedToken=${linked.take(8)}")
+                    loge(mname, "queryEntitlement server business error for tokenLen=${pt.length}; linkedPurchaseId present, attempting reactivation of linkedTokenLen=${linked.length}")
                     try {
                         RpnProxyManager.tryReactivateLinkedPurchase(accountId, deviceId, linked)
                     } catch (e: IllegalStateException) {
-                        loge(mname, "tryReactivateLinkedPurchase threw for linkedToken=${linked.take(8)}: ${e.message}", e)
+                        loge(mname, "tryReactivateLinkedPurchase threw for linkedTokenLen=${linked.length}: ${e.message}", e)
                     }
                     result.purchase
                 } else {
-                    loge(mname, "queryEntitlement server business error for token=${pt.take(8)}; no linkedPurchaseId, expiring local purchase")
+                    loge(mname, "queryEntitlement server business error for tokenLen=${pt.length}; no linkedPurchaseId, expiring local purchase")
                     result.purchase.copy(expiryTime = 0L, payload = "")
                 }
             }
             is QueryEntitlementResult.Expired -> {
-                loge(mname, "queryEntitlement server confirmed subscription expired for token=${pt.take(8)}; expiring local purchase")
+                loge(mname, "queryEntitlement server confirmed subscription expired for tokenLen=${pt.length}; expiring local purchase")
                 result.purchase.copy(expiryTime = 0L, payload = "")
             }
             is QueryEntitlementResult.Transient -> {
-                logd(mname, "queryEntitlement transient failure for token=${pt.take(8)}; preserving original purchase (fail-safe)")
+                logd(mname, "queryEntitlement transient failure for tokenLen=${pt.length}; preserving original purchase (fail-safe)")
                 result.purchase
             }
         }
@@ -290,11 +290,11 @@ internal class PurchaseAckController(
         logd(mname, "delegating to BillingServerRepository, accLen=${accountId.length}")
         val (success, payload) = billingBackendClient.acknowledgePurchase(accountId, deviceId, purchaseToken, productType)
         if (!success && payload.startsWith("Unauthorized")) {
-            loge(mname, "acknowledgePurchaseFromServer 401: acc=${accountId.take(8)}, prod=$productType, token=${purchaseToken.take(8)}")
+            loge(mname, "acknowledgePurchaseFromServer 401: accLen=${accountId.length}, prod=$productType, tokenLen=${purchaseToken.length}")
             handleUnauthorized401(ServerApiError.Operation.ACKNOWLEDGE, accountId, deviceId)
         }
         if (!success && payload.startsWith("Conflict")) {
-            loge(mname, "acknowledgePurchaseFromServer 409: acc=${accountId.take(8)}, prod=$productType, token=${purchaseToken.take(8)}")
+            loge(mname, "acknowledgePurchaseFromServer 409: accLen=${accountId.length}, prod=$productType, tokenLen=${purchaseToken.length}")
             handleConflict409(
                 ServerApiError.Operation.ACKNOWLEDGE, accountId, deviceId,
                 purchaseToken, skuForType(productType), payload
@@ -366,22 +366,22 @@ internal class PurchaseAckController(
             return
         }
 
-        logd(mname, "reconciling did for new cid=${cid.take(8)}")
+        logd(mname, "reconciling did for new cidLen=${cid.length}")
         val didResult = billingBackendClient.reconcileDidForCid(cid)
         when {
             didResult.isSuccess -> {
                 logd(mname, "reconcile succeeded; did persisted by BillingBackendClient (len=${didResult.deviceId.length})")
             }
             didResult.errorCode == 401 -> {
-                loge(mname, "401 unauthorized on device re-registration for cid=${cid.take(8)}; surfacing auth error")
+                loge(mname, "401 unauthorized on device re-registration for cidLen=${cid.length}; surfacing auth error")
                 handleUnauthorized401(ServerApiError.Operation.DEVICE, cid, "")
             }
             didResult.errorCode == 409 -> {
-                loge(mname, "409 conflict on device re-registration for cid=${cid.take(8)}; surfacing conflict error")
+                loge(mname, "409 conflict on device re-registration for cidLen=${cid.length}; surfacing conflict error")
                 handleConflict409(ServerApiError.Operation.DEVICE, cid, "", "", "", "Conflict: 409")
             }
             else -> {
-                loge(mname, "device re-registration failed (code=${didResult.errorCode}) for cid=${cid.take(8)}; non-fatal")
+                loge(mname, "device re-registration failed (code=${didResult.errorCode}) for cidLen=${cid.length}; non-fatal")
             }
         }
     }

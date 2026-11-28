@@ -23,12 +23,12 @@ object RestoreRestart {
     }
 
     fun restart(context: Context) {
-        File(context.filesDir, MARKER).delete()
         val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
         val component = launch?.component ?: return
         val intent = android.content.Intent.makeRestartActivityTask(component)
             .putExtra(INTENT_RESTART_APP, true)
         context.startActivity(intent)
+        File(context.filesDir, MARKER).delete()
         Runtime.getRuntime().exit(0)
     }
 

@@ -79,4 +79,34 @@ class RestoreFileTransactionTest {
             blocking.setWritable(true, false)
         }
     }
+    @Test fun `rollback can be retried and repeated after obstruction is removed`() {
+        val live = temporary.newFolder("live")
+        val source = temporary.newFolder("source")
+        val work = temporary.newFolder("work")
+        val names = listOf("app.db", "logs.db")
+        names.forEach { File(live, it).writeText("original $it") }
+        names.forEach { File(source, it).writeText("replacement $it") }
+        val transaction = RestoreFileTransaction(live, work, names)
+        transaction.stage(source)
+        transaction.install()
+
+        val blocking = File(live, "app.db")
+        blocking.deleteRecursively()
+        blocking.mkdirs()
+        File(blocking, "child").writeText("keep")
+        blocking.setWritable(false, false)
+        try {
+            assertThrows(java.io.IOException::class.java) { transaction.rollback() }
+            assertEquals("original logs.db", File(live, "logs.db").readText())
+        } finally {
+            blocking.setWritable(true, false)
+        }
+
+        blocking.deleteRecursively()
+        transaction.rollback()
+        names.forEach { assertEquals("original $it", File(live, it).readText()) }
+        transaction.rollback()
+        names.forEach { assertEquals("original $it", File(live, it).readText()) }
+    }
+
 }

@@ -147,7 +147,7 @@ class BraveVPNService : VpnService(), ConnectionMonitor.NetworkListener, Bridge 
     )
 
     // used mostly for service to adapter creation and updates
-    private var serializer: CoroutineDispatcher = Daemons.make("vpnser")
+    private val serializer: CoroutineDispatcher = Daemons.make("vpnser", vpnScope)
 
     private var connectionMonitor: ConnectionMonitor = ConnectionMonitor(this, this, serializer, vpnScope)
     private val connTrackRepository by inject<ConnectionTrackerRepository>()

@@ -27,10 +27,28 @@ import io.ktor.client.request.request
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
-import io.ktor.client.statement.request
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import java.io.IOException
+
+/** Production fallback policy for one billing backend request. */
+internal suspend fun withBillingFallback(
+    test: Boolean,
+    operation: String,
+    primary: suspend () -> BillingHttpResponse,
+    fallback: suspend () -> BillingHttpResponse,
+): BillingHttpResponse {
+    val primaryResult = try {
+        primary()
+    } catch (e: IOException) {
+        if (test) throw e
+        Logger.w(Logger.LOG_IAB, "BillingBackendClient primary network failure: $operation")
+        return fallback()
+    }
+    if (test || primaryResult.code !in 500..599) return primaryResult
+    Logger.w(Logger.LOG_IAB, "BillingBackendClient primary HTTP ${primaryResult.code}: $operation")
+    return fallback()
+}
 
 /**
  * Ktor transport for the Rethink billing backend. Executes the exact request
@@ -82,8 +100,10 @@ internal class BillingApiFactory(
     suspend fun resolveEnv(): BillingEnv {
         val testValue = try {
             RpnProxyManager.getIsTestEntitlement()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: IllegalStateException) {
-            Logger.w(LOG_IAB, "$TAG resolveEnv: getIsTestEntitlement, ${e.message}", e)
+            Logger.w(LOG_IAB, "$TAG resolveEnv: getIsTestEntitlement unavailable (${e.javaClass.simpleName})")
             // happens when there are server calls before entitlement
             val test = persistentState.appTestMode
             Logger.w(LOG_IAB, "$TAG resolveEnv: using TEST interface (testValue=$test)")
@@ -118,27 +138,12 @@ internal class BillingApiFactory(
         // Test calls always target the fallback (test) server directly — no
         // primary/fallback split exists on the test path (former buildTestApi).
         val primaryUrl = if (env.test) Constants.RPN_FALLBACK_URL else Constants.RPN_BASE_URL
-        return try {
-            val primary = executeOnce(spec, env.test, primaryUrl)
-            if (!env.test && primary.code in 500..599) {
-                Logger.w(
-                    LOG_IAB,
-                    "$TAG fallback: server error ${primary.code} on ${primary.requestUrl}, " +
-                        "retrying with fallback URL"
-                )
-                executeOnce(spec, env.test, Constants.RPN_FALLBACK_URL)
-            } else {
-                primary
-            }
-        } catch (e: IOException) {
-            if (env.test) throw e
-            Logger.w(
-                LOG_IAB,
-                "$TAG fallback: network error (${e.message}) on ${spec.pathAndQuery()}, " +
-                    "retrying with fallback URL"
-            )
-            executeOnce(spec, env.test, Constants.RPN_FALLBACK_URL)
-        }
+        return withBillingFallback(
+            test = env.test,
+            operation = spec.path,
+            primary = { executeOnce(spec, env.test, primaryUrl) },
+            fallback = { executeOnce(spec, false, Constants.RPN_FALLBACK_URL) },
+        )
     }
 
     /**
@@ -193,7 +198,6 @@ internal class BillingApiFactory(
             body = if (successful) BillingApiJson.parseObjectOrNull(rawBody) else null,
             errorBody = if (successful) null else rawBody,
             message = "",
-            requestUrl = response.request.url.toString(),
         )
     }
 

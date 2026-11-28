@@ -26,8 +26,12 @@ internal data class BillingHttpResponse(
     val body: JsonObject?,
     val errorBody: String?,
     val message: String = "",
-    val requestUrl: String = "",
 ) {
     val isSuccessful: Boolean
         get() = code in 200..299
+
+    val diagnostic: String
+        get() = "HTTP $code, hasBody=${body != null || !errorBody.isNullOrBlank()}"
+
+    override fun toString(): String = diagnostic
 }

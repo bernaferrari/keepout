@@ -49,15 +49,17 @@ internal class BillingEntitlementApi(
         if (persistentState.appTestMode) SecureIdentityStore.Env.TEST
         else SecureIdentityStore.Env.PROD
 
-    suspend fun createOrRegisterCid(existingCid: String = ""): CidResult = withContext(Dispatchers.IO) {
+    suspend fun createOrRegisterCid(
+        existingCid: String = "",
+        env: SecureIdentityStore.Env = currentEnv(),
+    ): CidResult = withContext(Dispatchers.IO) {
         val mname = "createOrRegisterCid"
-        val env = currentEnv()
         try {
             val meta = buildCustomerMeta()
             val cidHeader = existingCid.takeIf { it.isNotBlank() }
             val vcode = persistentState.appVersion.toString()
             Logger.v(LOG_IAB, "$TAG $mname [${env.label}]: calling /d/acc, cidHeader=${if (cidHeader != null) "present(len=${cidHeader.length})" else "absent"}")
-            val test = persistentState.appTestMode
+            val test = env == SecureIdentityStore.Env.TEST
             val spec = BillingRequestCodec.registerCustomer(
                 accountId = cidHeader,
                 deviceId = "",
@@ -68,26 +70,26 @@ internal class BillingEntitlementApi(
             val response = apiFactory.execute(spec, BillingApiFactory.BillingEnv(test))
             ServerApiErrorMapper.mapCidResponse(response, env.label, mname)
         } catch (e: UnknownHostException) {
-            Logger.w(LOG_IAB, "$TAG $mname [${env.label}]: no internet; ${e.message}")
+            Logger.w(LOG_IAB, "$TAG $mname [${env.label}]: no internet (${e.javaClass.simpleName})")
             CidResult.EMPTY
         } catch (e: ConnectException) {
-            Logger.w(LOG_IAB, "$TAG $mname [${env.label}]: connection failed; ${e.message}")
+            Logger.w(LOG_IAB, "$TAG $mname [${env.label}]: connection failed (${e.javaClass.simpleName})")
             CidResult.EMPTY
         } catch (e: SocketTimeoutException) {
-            Logger.w(LOG_IAB, "$TAG $mname [${env.label}]: timeout; ${e.message}")
+            Logger.w(LOG_IAB, "$TAG $mname [${env.label}]: timeout (${e.javaClass.simpleName})")
             CidResult.EMPTY
         } catch (e: IOException) {
-            Logger.e(LOG_IAB, "$TAG $mname [${env.label}]: unexpected error; ${e.message}", e)
+            Logger.e(LOG_IAB, "$TAG $mname [${env.label}]: unexpected error; ${e.javaClass.simpleName}")
             CidResult.EMPTY
         }
     }
 
     suspend fun createOrRegisterDid(
         accountId: String,
-        existingDeviceId: String = ""
+        existingDeviceId: String = "",
+        env: SecureIdentityStore.Env = currentEnv(),
     ): DidResult = withContext(Dispatchers.IO) {
         val mname = "createOrRegisterDid"
-        val env = currentEnv()
         if (accountId.isBlank()) {
             Logger.e(LOG_IAB, "$TAG $mname [${env.label}]: blank accountId; cannot register device without account")
             return@withContext DidResult.error(-1)
@@ -97,7 +99,7 @@ internal class BillingEntitlementApi(
             val didHeader = existingDeviceId.takeIf { it.isNotBlank() }
             val vcode = persistentState.appVersion.toString()
             Logger.v(LOG_IAB, "$TAG $mname [${env.label}]: calling /d/reg, cidLen=${accountId.length}, didHeader=${if (didHeader != null) "present(len=${didHeader.length})" else "absent"}")
-            val test = persistentState.appTestMode
+            val test = env == SecureIdentityStore.Env.TEST
             val spec = BillingRequestCodec.registerDevice(
                 accountId = accountId,
                 deviceId = didHeader,
@@ -108,16 +110,16 @@ internal class BillingEntitlementApi(
             val response = apiFactory.execute(spec, BillingApiFactory.BillingEnv(test))
             ServerApiErrorMapper.mapDidResponse(response, env.label, mname)
         } catch (e: UnknownHostException) {
-            Logger.w(LOG_IAB, "$TAG $mname [${env.label}]: no internet; ${e.message}")
+            Logger.w(LOG_IAB, "$TAG $mname [${env.label}]: no internet (${e.javaClass.simpleName})")
             DidResult.EMPTY
         } catch (e: ConnectException) {
-            Logger.w(LOG_IAB, "$TAG $mname [${env.label}]: connection failed; ${e.message}")
+            Logger.w(LOG_IAB, "$TAG $mname [${env.label}]: connection failed (${e.javaClass.simpleName})")
             DidResult.EMPTY
         } catch (e: SocketTimeoutException) {
-            Logger.w(LOG_IAB, "$TAG $mname [${env.label}]: timeout; ${e.message}")
+            Logger.w(LOG_IAB, "$TAG $mname [${env.label}]: timeout (${e.javaClass.simpleName})")
             DidResult.EMPTY
         } catch (e: IOException) {
-            Logger.e(LOG_IAB, "$TAG $mname [${env.label}]: unexpected error; ${e.message}", e)
+            Logger.e(LOG_IAB, "$TAG $mname [${env.label}]: unexpected error; ${e.javaClass.simpleName}")
             DidResult.EMPTY
         }
     }
@@ -149,8 +151,8 @@ internal class BillingEntitlementApi(
                 persistentState.deviceRegistrationTimestamp = System.currentTimeMillis()
             }
         } catch (e: IOException) {
-            Logger.e(LOG_IAB, "$TAG $mname: exception; ${e.message}", e)
-            RegisterDeviceResult.Failure(-1, e.message)
+            Logger.e(LOG_IAB, "$TAG $mname: exception; ${e.javaClass.simpleName}")
+            RegisterDeviceResult.Failure(-1, e.javaClass.simpleName)
         }
     }
 
@@ -199,29 +201,28 @@ internal class BillingEntitlementApi(
             try {
                 val response = attempt(env)
                 val httpCode = response.code
-                val url = response.requestUrl
                 val errorBody = response.errorBody
-                Logger.d(LOG_IAB, "$TAG $caller [${env.envLabel}]: attempt ${attemptIndex + 1} for url: $url, code: $httpCode, err: $errorBody")
+                Logger.d(LOG_IAB, "$TAG $caller [${env.envLabel}]: attempt ${attemptIndex + 1}, code: $httpCode, hasErrorBody=${!errorBody.isNullOrBlank()}")
                 when {
                     httpCode == 401 -> {
-                        Logger.e(LOG_IAB, "$TAG $caller [${env.envLabel}]: 401 unauthorized, not retrying; $errorBody")
+                        Logger.e(LOG_IAB, "$TAG $caller [${env.envLabel}]: 401 unauthorized, not retrying")
                         return Pair(false, "Unauthorized: 401")
                     }
                     httpCode == 409 -> {
-                        Logger.w(LOG_IAB, "$TAG $caller [${env.envLabel}]: 409 conflict, not retrying; $errorBody")
+                        Logger.w(LOG_IAB, "$TAG $caller [${env.envLabel}]: 409 conflict, not retrying")
                         return Pair(false, "Conflict: 409")
                     }
                     httpCode == 429 -> {
-                        Logger.w(LOG_IAB, "$TAG $caller [${env.envLabel}]: 429 too many req, retrying with timeout $errorBody")
+                        Logger.w(LOG_IAB, "$TAG $caller [${env.envLabel}]: 429 too many req, retrying with timeout")
                         continue
                     }
                     httpCode in 400..499 -> {
-                        Logger.e(LOG_IAB, "$TAG $caller [${env.envLabel}]: permanent client error $httpCode not retrying; $errorBody")
+                        Logger.e(LOG_IAB, "$TAG $caller [${env.envLabel}]: permanent client error $httpCode not retrying")
                         return Pair(false, "Client error: $httpCode")
                     }
                     httpCode >= 500 -> {
                         lastFailureMsg = "Server error: $httpCode"
-                        Logger.w(LOG_IAB, "$TAG $caller [${env.envLabel}]: attempt ${attemptIndex + 1} server error $httpCode, will retry; $errorBody")
+                        Logger.w(LOG_IAB, "$TAG $caller [${env.envLabel}]: attempt ${attemptIndex + 1} server error $httpCode, will retry")
                         continue
                     }
                 }
@@ -234,22 +235,22 @@ internal class BillingEntitlementApi(
                         Pair(true, result.payload.developerPayload.orEmpty())
                     }
                     is RpnPurchaseAckServerResponse.Err -> {
-                        Logger.e(LOG_IAB, "$TAG $caller [${env.envLabel}]: server business error: ${result.payload}")
-                        Pair(false, "Server error: ${result.payload.error}")
+                        Logger.e(LOG_IAB, "$TAG $caller [${env.envLabel}]: server business error")
+                        Pair(false, "Server error: ${result.payload}")
                     }
                 }
             } catch (e: UnknownHostException) {
-                lastFailureMsg = "No internet: ${e.message}"
-                Logger.w(LOG_IAB, "$TAG $caller [${env.envLabel}]: attempt ${attemptIndex + 1}; no internet (${e.message}), will retry")
+                lastFailureMsg = "No internet"
+                Logger.w(LOG_IAB, "$TAG $caller [${env.envLabel}]: attempt ${attemptIndex + 1}; no internet (${e.javaClass.simpleName}), will retry")
             } catch (e: ConnectException) {
-                lastFailureMsg = "Connection failed: ${e.message}"
-                Logger.w(LOG_IAB, "$TAG $caller [${env.envLabel}]: attempt ${attemptIndex + 1}; connect error (${e.message}), will retry")
+                lastFailureMsg = "Connection failed"
+                Logger.w(LOG_IAB, "$TAG $caller [${env.envLabel}]: attempt ${attemptIndex + 1}; connect error (${e.javaClass.simpleName}), will retry")
             } catch (e: SocketTimeoutException) {
-                lastFailureMsg = "Timeout: ${e.message}"
-                Logger.w(LOG_IAB, "$TAG $caller [${env.envLabel}]: attempt ${attemptIndex + 1}; timeout (${e.message}), will retry")
+                lastFailureMsg = "Timeout"
+                Logger.w(LOG_IAB, "$TAG $caller [${env.envLabel}]: attempt ${attemptIndex + 1}; timeout (${e.javaClass.simpleName}), will retry")
             } catch (e: IOException) {
-                lastFailureMsg = "Error: ${e.message}"
-                Logger.e(LOG_IAB, "$TAG $caller [${env.envLabel}]: attempt ${attemptIndex + 1}; unexpected (${e.message}), will retry", e)
+                lastFailureMsg = "Err: ${e.javaClass.simpleName}"
+                Logger.e(LOG_IAB, "$TAG $caller [${env.envLabel}]: attempt ${attemptIndex + 1}; unexpected ${e.javaClass.simpleName}, will retry")
             }
         }
         Logger.e(LOG_IAB, "$TAG $caller [${env.envLabel}]: all $maxAttempts attempts exhausted; $lastFailureMsg")
@@ -289,42 +290,22 @@ internal class BillingEntitlementApi(
                 Logger.w(LOG_IAB, "$TAG $mname [${env.envLabel}]: 409 conflict")
                 return@withContext QueryEntitlementResult.Conflict
             }
-            when (val result = RpnPurchaseAckServerResponse.from(bodyStr, response.code)) {
-                is RpnPurchaseAckServerResponse.Ok -> {
-                    Logger.d(LOG_IAB, "$TAG $mname [${env.envLabel}]: ok, hasEntitlement=${result.payload.hasEntitlement}")
-                    QueryEntitlementResult.Success(
-                        purchase.copy(
-                            payload = result.payload.developerPayload.orEmpty(),
-                            expiryTime = parseIsoToEpochMillis(result.payload.expiry),
-                            windowDays = result.payload.windowDays ?: 0
-                        )
-                    )
-                }
-                is RpnPurchaseAckServerResponse.Err -> {
-                    Logger.e(LOG_IAB, "$TAG $mname [${env.envLabel}]: server business error, ${result.payload}")
-                    if (result.payload.isSubscriptionExpired) {
-                        Logger.w(LOG_IAB, "$TAG $mname [${env.envLabel}]: subscription definitively expired on server " +
-                            "(state=${result.payload.state}); returning Expired to caller")
-                        QueryEntitlementResult.Expired(purchase)
-                    } else {
-                        QueryEntitlementResult.Failure(
-                            purchase = purchase,
-                            linkedPurchaseId = result.payload.linkedPurchaseId,
-                        )
-                    }
-                }
+            if (isTransientEntitlementResponse(response)) {
+                Logger.w(LOG_IAB, "$TAG $mname [${env.envLabel}]: transient HTTP/body state ${response.code}; preserving purchase")
+                return@withContext QueryEntitlementResult.Transient(purchase)
             }
+            mapEntitlementResponse(bodyStr, response.code, env.envLabel, purchase)
         } catch (e: UnknownHostException) {
-            Logger.w(LOG_IAB, "$TAG $mname: no internet (${e.message}); transient failure")
+            Logger.w(LOG_IAB, "$TAG $mname: no internet (${e.javaClass.simpleName}); transient failure")
             QueryEntitlementResult.Transient(purchase)
         } catch (e: ConnectException) {
-            Logger.w(LOG_IAB, "$TAG $mname: connection failed (${e.message}); transient failure")
+            Logger.w(LOG_IAB, "$TAG $mname: connection failed (${e.javaClass.simpleName}); transient failure")
             QueryEntitlementResult.Transient(purchase)
         } catch (e: SocketTimeoutException) {
-            Logger.w(LOG_IAB, "$TAG $mname: timeout (${e.message}); transient failure")
+            Logger.w(LOG_IAB, "$TAG $mname: timeout (${e.javaClass.simpleName}); transient failure")
             QueryEntitlementResult.Transient(purchase)
         } catch (e: IOException) {
-            Logger.e(LOG_IAB, "$TAG $mname: unexpected error (${e.message}); transient failure", e)
+            Logger.e(LOG_IAB, "$TAG $mname: unexpected error (${e.javaClass.simpleName}); transient failure")
             QueryEntitlementResult.Transient(purchase)
         }
     }
@@ -350,8 +331,8 @@ internal class BillingEntitlementApi(
             val response = apiFactory.execute(spec, env)
             ServerApiErrorMapper.mapCancelResponse(response, env.envLabel, mname, accountId, sku)
         } catch (e: IOException) {
-            Logger.e(LOG_IAB, "$TAG $mname: err ${e.message}", e)
-            Pair(false, "Exception: ${e.message}")
+            Logger.e(LOG_IAB, "$TAG $mname: err ${e.javaClass.simpleName}")
+            Pair(false, "Exception: ${e.javaClass.simpleName}")
         }
     }
 
@@ -375,8 +356,8 @@ internal class BillingEntitlementApi(
             val response = apiFactory.execute(spec, env)
             ServerApiErrorMapper.mapRevokeResponse(response, env.envLabel, mname, accountId, sku)
         } catch (e: IOException) {
-            Logger.e(LOG_IAB, "$TAG $mname: err ${e.message}", e)
-            Pair(false, "err: ${e.message}")
+            Logger.e(LOG_IAB, "$TAG $mname: err ${e.javaClass.simpleName}")
+            Pair(false, "err: ${e.javaClass.simpleName}")
         }
     }
 
@@ -404,8 +385,8 @@ internal class BillingEntitlementApi(
             val response = apiFactory.execute(spec, env)
             PurchaseHistoryParser.mapHttpResponse(response, env.envLabel, mname)
         } catch (e: IOException) {
-            Logger.e(LOG_IAB, "$TAG $mname: exception: ${e.message}", e)
-            FetchOrdersRawResult.Error(e.localizedMessage ?: "Unknown error")
+            Logger.e(LOG_IAB, "$TAG $mname: exception: ${e.javaClass.simpleName}")
+            FetchOrdersRawResult.Error("Network error")
         }
     }
 
@@ -434,7 +415,7 @@ internal class BillingEntitlementApi(
             val bodyStr = response.body?.toString() ?: response.errorBody
             when {
                 response.isSuccessful -> {
-                    Logger.i(LOG_IAB, "$TAG $mname [${env.envLabel}]: consumed sku=$sku body=$bodyStr")
+                    Logger.i(LOG_IAB, "$TAG $mname [${env.envLabel}]: consumed sku=$sku, hasBody=${!bodyStr.isNullOrBlank()}")
                     true
                 }
                 response.code == 409 && bodyStr?.contains("already consumed", ignoreCase = true) == true -> {
@@ -442,11 +423,11 @@ internal class BillingEntitlementApi(
                     true
                 }
                 response.code == 409 -> {
-                    Logger.w(LOG_IAB, "$TAG $mname [${env.envLabel}]: 409 conflict sku=$sku body=$bodyStr")
+                    Logger.w(LOG_IAB, "$TAG $mname [${env.envLabel}]: 409 conflict sku=$sku, hasBody=${!bodyStr.isNullOrBlank()}")
                     false
                 }
                 response.code in 400..499 -> {
-                    Logger.e(LOG_IAB, "$TAG $mname [${env.envLabel}]: permanent client error ${response.code} sku=$sku body=$bodyStr")
+                    Logger.e(LOG_IAB, "$TAG $mname [${env.envLabel}]: permanent client error ${response.code} sku=$sku, hasBody=${!bodyStr.isNullOrBlank()}")
                     false
                 }
                 else -> {
@@ -455,7 +436,7 @@ internal class BillingEntitlementApi(
                 }
             }
         } catch (e: IOException) {
-            Logger.e(LOG_IAB, "$TAG $mname: err ${e.message}", e)
+            Logger.e(LOG_IAB, "$TAG $mname: err ${e.javaClass.simpleName}")
             false
         }
     }
@@ -473,6 +454,50 @@ internal class BillingEntitlementApi(
             appVersion = persistentState.appVersion,
         )
 
+
+
+    private fun mapEntitlementResponse(
+        bodyStr: String?,
+        code: Int,
+        envLabel: String,
+        purchase: PurchaseDetail,
+    ): QueryEntitlementResult {
+        val mname = "queryEntitlement"
+        return when (val result = RpnPurchaseAckServerResponse.from(bodyStr, code)) {
+            is RpnPurchaseAckServerResponse.Ok -> {
+                Logger.d(LOG_IAB, "$TAG $mname [$envLabel]: ok, hasEntitlement=${result.payload.hasEntitlement}")
+                QueryEntitlementResult.Success(
+                    purchase.copy(
+                        payload = result.payload.developerPayload.orEmpty(),
+                        expiryTime = parseIsoToEpochMillis(result.payload.expiry),
+                        windowDays = result.payload.windowDays ?: 0
+                    )
+                )
+            }
+            is RpnPurchaseAckServerResponse.Err -> {
+                Logger.e(LOG_IAB, "$TAG $mname [$envLabel]: server business error")
+                if (result.payload.isSubscriptionExpired) {
+                    Logger.w(LOG_IAB, "$TAG $mname [$envLabel]: subscription definitively expired on server " +
+                        "(state=${result.payload.state}); returning Expired to caller")
+                    QueryEntitlementResult.Expired(purchase)
+                } else {
+                    QueryEntitlementResult.Failure(
+                        purchase = purchase,
+                        linkedPurchaseId = result.payload.linkedPurchaseId,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun isTransientEntitlementResponse(response: BillingHttpResponse): Boolean = when {
+        response.code in 500..599 -> true
+        response.code in setOf(408, 425, 429) -> true
+        response.code in 300..399 -> true
+        response.isSuccessful && response.body == null -> true
+        else -> false
+    }
+
     private fun skuForType(productType: String): String =
         if (productType == ProductType.SUBS) InAppBillingHandler.STD_PRODUCT_ID
         else InAppBillingHandler.ONE_TIME_PRODUCT_ID
@@ -481,8 +506,8 @@ internal class BillingEntitlementApi(
         if (timeIso.isNullOrEmpty()) return 0L
         return try {
             Instant.parse(timeIso).toEpochMilli()
-        } catch (e: java.time.format.DateTimeParseException) {
-            Logger.w(LOG_IAB, "$TAG parseIsoToEpochMillis: parse failed for '$timeIso': ${e.message}", e)
+        } catch (_: java.time.format.DateTimeParseException) {
+            Logger.w(LOG_IAB, "unparseable server timestamp")
             0L
         }
     }

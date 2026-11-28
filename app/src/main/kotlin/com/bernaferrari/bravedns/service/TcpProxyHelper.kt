@@ -144,7 +144,7 @@ object TcpProxyHelper : KoinComponent {
                 )
             Logger.d(
                 LOG_TAG_PROXY,
-                "new tcp config: ${response.message}, ${response.requestUrl}",
+                "new tcp config: code=${response.code}, hasBody=${response.body != null}",
             )
 
             // response: {"minvcode":"30","pubkey":"{\"key_ops\":[\"verify\"],\"ext\":true,\"kty\":\"RSA\",\"n\":\"zON5Gyeeg1QaV_CoFImhWF9TykAZo5pJm9NWd5IPTiYtlhb0WMpFm_-IotJn7ZCGszhl4NMxMHV8odyRbBhPg440qucudBkm0T460f2Id3HBtzoJVLI0SvOmSqm5kY41Zdkxcb_fkpKm-D6c_RnMsmEHvP7WI-YlK108PIpp5ZBvoY3oOA3yktGAm3uaWkjSsw6FmNq34AL3oMA-5MFER-uAq0faXMo8_yEOVcI6Rik_e8wxe4GSnPpndODApzbGyhlORJQSCWbnO6Va-1yeGgkOQ3RFICXrsyyngQbVVOSg9UcAuICzQSW-nlUNF99l_NdrHAaxHpexSSnfdFJ4IQ\",\"e\":\"AQAB\",\"alg\":\"PS384\"}","status":"ok"}
@@ -162,14 +162,14 @@ object TcpProxyHelper : KoinComponent {
                             .toByteArray(Charsets.UTF_8)
                     Logger.i(
                         LOG_TAG_PROXY,
-                        "tcp response for ${response.requestUrl}, works? $works, minVersionCode: $minVersionCode, publicKey: $publicKey"
+                        "tcp public key response: works? $works, minVersionCode: $minVersionCode, hasPublicKey=${publicKey.isNotBlank()}"
                     )
                     return works
                 }
             } else {
                 Logger.w(
                     LOG_TAG_PROXY,
-                    "unsuccessful response for ${response.requestUrl}"
+                    "unsuccessful public key response: code=${response.code}"
                 )
             }
         } catch (cancelled: CancellationException) {
@@ -177,8 +177,7 @@ object TcpProxyHelper : KoinComponent {
         } catch (e: Exception) {
             Logger.e(
                 LOG_TAG_PROXY,
-                "publicKeyUsable: exception while checking public key: ${e.message}",
-                e
+                "publicKeyUsable: exception while checking public key: ${e.javaClass.simpleName}"
             )
         }
 

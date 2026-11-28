@@ -19,16 +19,16 @@ import Logger
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.ExecutorCoroutineDispatcher
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.withContext
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.ThreadFactory
@@ -37,8 +37,14 @@ import java.util.concurrent.atomic.AtomicInteger
 object Daemons {
 
     fun make(tag: String) = Executors.newSingleThreadExecutor(Factory(tag)).asCoroutineDispatcher()
+
+    fun make(tag: String, owner: CoroutineScope): ExecutorCoroutineDispatcher {
+        val job = owner.coroutineContext.job
+        return make(tag).also { dispatcher -> job.invokeOnCompletion { dispatcher.close() } }
+    }
+
     fun makeThread(tag: String): ExecutorService = Executors.newSingleThreadExecutor(Factory(tag))
-    fun <T> ioDispatcher(tag: String, default: T, s: CoroutineScope) = CoFactory(tag, default, s, make(tag))
+    fun <T> ioDispatcher(tag: String, default: T, s: CoroutineScope) = CoFactory(tag, default, s, make(tag, s))
 }
 
 class CoFactory<T>(
@@ -47,24 +53,12 @@ class CoFactory<T>(
     private val scope: CoroutineScope,
     private val d: CoroutineDispatcher = Dispatchers.IO
 ) {
-    data class Msg<T>(val m: suspend () -> T, val reply: Channel<Deferred<T>>)
+    private data class Msg<T>(val m: suspend () -> T, val reply: CompletableDeferred<Deferred<T>>)
 
     private val taskChannel = Channel<Msg<T>>(Channel.UNLIMITED)
 
     init {
-        tasks()
-        monitorCancellation()
-    }
-
-    private fun monitorCancellation() = scope.launch(Dispatchers.Default) {
-        try {
-            awaitCancellation()
-        } finally {
-            withContext(NonCancellable) {
-                // close the task channel to stop accepting new tasks
-                taskChannel.close()
-            }
-        }
+        tasks().invokeOnCompletion { taskChannel.cancel() }
     }
 
     private fun <T> ioAsync(f: suspend () -> T): Deferred<T> {
@@ -75,17 +69,21 @@ class CoFactory<T>(
         scope.launch(CoroutineName(tag) + d) { f() }
 
     private suspend fun dispatch(f: suspend () -> T): Deferred<T> {
-        val reply: Channel<Deferred<T>> = takeChannel()
-        taskChannel.send(Msg(f, reply))
-        val d = reply.receive()
-        recycleChannel(reply)
-        return d
+        val ownerJob = scope.coroutineContext.job
+        if (!ownerJob.isActive) throw CancellationException("CoFactory owner is cancelled")
+        val reply = CompletableDeferred<Deferred<T>>(ownerJob)
+        try {
+            taskChannel.send(Msg(f, reply))
+            return reply.await()
+        } finally {
+            reply.cancel()
+        }
     }
 
     suspend fun tryDispatch(f: suspend() -> T): T {
         return try {
             dispatch(f).await()
-        } catch (e: kotlinx.coroutines.CancellationException) {
+        } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Logger.w(Logger.LOG_TAG_VPN, "err in tryDispatch: ${e.message}", e)
@@ -95,34 +93,8 @@ class CoFactory<T>(
 
     private fun tasks() = io {
         for (task in taskChannel) {
-            val d = ioAsync(task.m)
-            task.reply.send(d)
+            if (task.reply.isActive) task.reply.complete(ioAsync(task.m))
         }
-    }
-
-    // create a stack pooling for reply channels, pool for 20 channels with get and recycle
-    private val channels = ArrayDeque<Channel<Deferred<T>>>(20)
-    private val channelsMutex: Mutex = Mutex()
-
-    private suspend fun takeChannel(): Channel<Deferred<T>> {
-        channelsMutex.lock()
-        if (channels.isEmpty()) {
-            channelsMutex.unlock()
-            return Channel(Channel.RENDEZVOUS)
-        }
-        // changes for android 15, removeLast() is replaced with removeAt(size - 1)
-        val x = channels.removeAt(channels.size - 1)
-        channelsMutex.unlock()
-        return x
-    }
-
-    // always recycle the exhausted channel, ie., the channel that is completed all the receives
-    private suspend fun recycleChannel(c: Channel<Deferred<T>>) {
-        channelsMutex.lock()
-        if (channels.size < 40) {
-            channels.add(c)
-        }
-        channelsMutex.unlock()
     }
 
 }

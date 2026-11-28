@@ -247,7 +247,7 @@ data class ResponseErr(
         get() = state == "SUBSCRIPTION_STATE_EXPIRED"
 
     override fun toString(): String =
-        "PlayErr(http=$httpCode, error='$error', state=$state, status=$status, sku=$sku, ray=$ray)"
+        "PlayErr(http=$httpCode)"
 }
 
 /** Returns the boolean value for [key], or null if absent or not a boolean(-like primitive). */

@@ -147,7 +147,7 @@ internal class RpnPurchaseActivationCoordinator(
             Logger.w(LOG_IAB, "$tag $mname: no purchase to consume")
             return
         }
-        Logger.i(LOG_IAB, "$tag $mname: consuming purchase token=${purchase.purchaseToken.take(8)}")
+        Logger.i(LOG_IAB, "$tag $mname: consuming purchase tokenLen=${purchase.purchaseToken.length}")
         if (!getIsTestEntitlement()) {
             Logger.i(LOG_IAB, "$tag; $mname: not test entitlement - skipping")
             return
@@ -159,19 +159,19 @@ internal class RpnPurchaseActivationCoordinator(
     internal suspend fun callConsumeApi(purchase: PurchaseDetail) {
         val mname = "callConsumeApi"
         if (purchase.accountId.isBlank()) {
-            Logger.e(LOG_IAB, "$tag; $mname: accountId blank for token=${purchase.purchaseToken.take(8)}, skipping")
+            Logger.e(LOG_IAB, "$tag; $mname: accountId blank for tokenLen=${purchase.purchaseToken.length}, skipping")
             return
         }
         val sku = purchase.productId
         Logger.i(LOG_IAB, "$tag; $mname: delegating to BillingServerRepository for " +
-                "token=${purchase.purchaseToken.take(8)}, sku=$sku, accLen=${purchase.accountId.length}")
+                "tokenLen=${purchase.purchaseToken.length}, sku=$sku, accLen=${purchase.accountId.length}")
         // purchase.deviceId holds only the sentinel indicator, always fetch the real ID from SecureIdentityStore.
         val deviceId = billingBackendClient.getDeviceId()
         val success = billingBackendClient.consumePurchase(purchase.accountId, deviceId, sku, purchase.purchaseToken)
         if (success) {
-            Logger.i(LOG_IAB, "$tag; $mname: consume succeeded for token=${purchase.purchaseToken.take(8)}")
+            Logger.i(LOG_IAB, "$tag; $mname: consume succeeded for tokenLen=${purchase.purchaseToken.length}")
         } else {
-            Logger.w(LOG_IAB, "$tag; $mname: consume failed for token=${purchase.purchaseToken.take(8)} (will retry next cycle)")
+            Logger.w(LOG_IAB, "$tag; $mname: consume failed for tokenLen=${purchase.purchaseToken.length} (will retry next cycle)")
         }
     }
 
@@ -302,12 +302,12 @@ internal class RpnPurchaseActivationCoordinator(
             subscriptionStatusRepository.getByPurchaseToken(linkedToken)
         } catch (e: Exception) {
             rethrowIfCancellation(e)
-            Logger.e(LOG_TAG_PROXY, "$tag; $mname: DB lookup failed for linkedToken=${linkedToken.take(8)}: ${e.message}", e)
+            Logger.e(LOG_TAG_PROXY, "$tag; $mname: DB lookup failed for linkedTokenLen=${linkedToken.length}: ${e.message}", e)
             return false
         }
 
         if (linkedSub == null) {
-            Logger.w(LOG_TAG_PROXY, "$tag; $mname: linkedToken=${linkedToken.take(8)} not found in DB, cannot reactivate")
+            Logger.w(LOG_TAG_PROXY, "$tag; $mname: linkedTokenLen=${linkedToken.length} not found in DB, cannot reactivate")
             return false
         }
 
@@ -317,7 +317,7 @@ internal class RpnPurchaseActivationCoordinator(
             billingBackendClient.queryEntitlement(accountId, deviceId, linkedPurchaseDetail, linkedToken)
         } catch (e: Exception) {
             rethrowIfCancellation(e)
-            Logger.e(LOG_TAG_PROXY, "$tag; $mname: entitlement query failed for linkedToken=${linkedToken.take(8)}: ${e.message}", e)
+            Logger.e(LOG_TAG_PROXY, "$tag; $mname: entitlement query failed for linkedTokenLen=${linkedToken.length}: ${e.message}", e)
             return false
         }
 
@@ -325,36 +325,36 @@ internal class RpnPurchaseActivationCoordinator(
         return when (result) {
             is com.bernaferrari.bravedns.iab.QueryEntitlementResult.Success -> {
                 val updatedPurchase = result.purchase
-                Logger.i(LOG_TAG_PROXY, "$tag; $mname: linkedToken=${linkedToken.take(8)} confirmed valid by server; reactivating")
+                Logger.i(LOG_TAG_PROXY, "$tag; $mname: linkedTokenLen=${linkedToken.length} confirmed valid by server; reactivating")
                 try {
                     subscriptionStateMachine.paymentSuccessful(updatedPurchase)
                     activateRpn(updatedPurchase)
-                    Logger.i(LOG_TAG_PROXY, "$tag; $mname: reactivation complete for linkedToken=${linkedToken.take(8)}, product=${updatedPurchase.productId}")
+                    Logger.i(LOG_TAG_PROXY, "$tag; $mname: reactivation complete for linkedTokenLen=${linkedToken.length}, product=${updatedPurchase.productId}")
                     true
                 } catch (e: Exception) {
                     rethrowIfCancellation(e)
-                    Logger.e(LOG_TAG_PROXY, "$tag; $mname: reactivation state update failed for linkedToken=${linkedToken.take(8)}: ${e.message}", e)
+                    Logger.e(LOG_TAG_PROXY, "$tag; $mname: reactivation state update failed for linkedTokenLen=${linkedToken.length}: ${e.message}", e)
                     false
                 }
             }
             is com.bernaferrari.bravedns.iab.QueryEntitlementResult.Failure -> {
-                Logger.w(LOG_TAG_PROXY, "$tag; $mname: linkedToken=${linkedToken.take(8)} also invalid per server (no linkedPurchaseId in response)")
+                Logger.w(LOG_TAG_PROXY, "$tag; $mname: linkedTokenLen=${linkedToken.length} also invalid per server (no linkedPurchaseId in response)")
                 false
             }
             is com.bernaferrari.bravedns.iab.QueryEntitlementResult.Transient -> {
-                Logger.w(LOG_TAG_PROXY, "$tag; $mname: transient failure querying linkedToken=${linkedToken.take(8)}, not reactivating (fail-safe)")
+                Logger.w(LOG_TAG_PROXY, "$tag; $mname: transient failure querying linkedTokenLen=${linkedToken.length}, not reactivating (fail-safe)")
                 false
             }
             is com.bernaferrari.bravedns.iab.QueryEntitlementResult.Unauthorized -> {
-                Logger.e(LOG_TAG_PROXY, "$tag; $mname: 401 unauthorized for linkedToken=${linkedToken.take(8)}")
+                Logger.e(LOG_TAG_PROXY, "$tag; $mname: 401 unauthorized for linkedTokenLen=${linkedToken.length}")
                 false
             }
             is com.bernaferrari.bravedns.iab.QueryEntitlementResult.Conflict -> {
-                Logger.w(LOG_TAG_PROXY, "$tag; $mname: 409 conflict for linkedToken=${linkedToken.take(8)}")
+                Logger.w(LOG_TAG_PROXY, "$tag; $mname: 409 conflict for linkedTokenLen=${linkedToken.length}")
                 false
             }
             else -> {
-                Logger.w(LOG_TAG_PROXY, "$tag; $mname: unhandled result type for linkedToken=${linkedToken.take(8)}")
+                Logger.w(LOG_TAG_PROXY, "$tag; $mname: unhandled result type for linkedTokenLen=${linkedToken.length}")
                 false
             }
         }

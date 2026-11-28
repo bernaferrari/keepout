@@ -54,7 +54,7 @@ internal object PurchaseHistoryParser {
         }
         !response.isSuccessful -> {
             val code = response.code
-            Logger.w(LOG_IAB, "$TAG_HTTP $mname [$envLabel]: HTTP $code, ${response.errorBody}")
+            Logger.w(LOG_IAB, "$TAG_HTTP $mname [$envLabel]: HTTP $code, hasErrorBody=${!response.errorBody.isNullOrBlank()}")
             FetchOrdersRawResult.Error("Server returned HTTP $code")
         }
         else -> {
@@ -63,7 +63,7 @@ internal object PurchaseHistoryParser {
                 Logger.w(LOG_IAB, "$TAG_HTTP $mname [$envLabel]: null body")
                 FetchOrdersRawResult.Error("No data returned from server")
             } else {
-                if (DEBUG) Logger.vv(LOG_IAB, "$TAG_HTTP $mname [$envLabel]: body=$body")
+                if (DEBUG) Logger.vv(LOG_IAB, "$TAG_HTTP $mname [$envLabel]: hasBody=true")
                 FetchOrdersRawResult.Success(body)
             }
         }
@@ -111,10 +111,10 @@ internal object PurchaseHistoryParser {
                 if (results.none { it.purchaseToken == entry.purchaseToken }) {
                     results.add(entry)
                 }
-            } catch (e: IllegalArgumentException) {
-                Logger.e(LOG_TAG_UI, "$TAG_TX mapRow error: ${e.message}", e)
-            } catch (e: ClassCastException) {
-                Logger.e(LOG_TAG_UI, "$TAG_TX mapRow error: ${e.message}", e)
+            } catch (_: IllegalArgumentException) {
+                Logger.e(LOG_TAG_UI, "$TAG_TX mapRow error: illegal row shape")
+            } catch (_: ClassCastException) {
+                Logger.e(LOG_TAG_UI, "$TAG_TX mapRow error: unexpected row type")
             }
         }
         return results
@@ -222,8 +222,8 @@ internal object PurchaseHistoryParser {
         if (iso.isNullOrBlank()) return 0L
         return try {
             Instant.parse(iso).toEpochMilli()
-        } catch (e: java.time.format.DateTimeParseException) {
-            Logger.w(LOG_TAG_UI, "$TAG_TX isoToMillis: unparseable '$iso': ${e.message}", e)
+        } catch (_: java.time.format.DateTimeParseException) {
+            Logger.w(LOG_TAG_UI, "unparseable server timestamp")
             0L
         }
     }

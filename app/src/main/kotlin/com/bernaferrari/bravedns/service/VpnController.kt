@@ -60,11 +60,13 @@ object VpnController : KoinComponent {
     /** Live service or authorized in-process start; saved activation intent alone is insufficient. */
     val sessionActive: StateFlow<Boolean> = session.state
     private val startGate = VpnStartGate(CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate))
+    @Volatile
     private var connectionState: BraveVPNService.State? = null
     private var lastConnectedServerName: String? = null
     private var isLastConnectionEch = false
     private val persistentState by inject<PersistentState>()
     private val appConfig by inject<com.bernaferrari.bravedns.data.AppConfig>()
+    @Volatile
     private var states: Channel<BraveVPNService.State?>? = null
     private var protocol: Pair<Boolean, Boolean> = Pair(false, false)
     private const val URL4 = "IPv4"
@@ -131,6 +133,7 @@ object VpnController : KoinComponent {
         braveVpnService = null
         session.destroyed(service)
         states?.cancel()
+        states = null
         vpnStartElapsedTime = SystemClock.elapsedRealtime()
         try {
             // externalScope?.coroutineContext?.get(Job)?.cancel("VPNController - onVpnDestroyed")
@@ -176,7 +179,7 @@ object VpnController : KoinComponent {
     }
 
     fun onConnectionStateChanged(state: BraveVPNService.State?) {
-        externalScope?.launch { states?.send(state) }
+        states?.trySend(state)
     }
 
     fun onServerNameUpdated(name: String?) {

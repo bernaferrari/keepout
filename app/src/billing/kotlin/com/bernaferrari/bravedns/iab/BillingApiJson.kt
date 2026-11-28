@@ -69,21 +69,19 @@ internal object BillingApiJson {
         return when (trimmed[0]) {
             '{', '[' -> try {
                 json.parseToJsonElement(trimmed) as? JsonObject
-            } catch (e: SerializationException) {
-                Logger.w(LOG_IAB, "$TAG: JSON parse failed, returning null. Preview: ${trimmed.take(120)}", e)
+            } catch (_: SerializationException) {
+                Logger.w(LOG_IAB, "$TAG: JSON parse failed, returning null")
                 null
-            } catch (e: IllegalArgumentException) {
-                Logger.w(LOG_IAB, "$TAG: JSON parse failed, returning null. Preview: ${trimmed.take(120)}", e)
+            } catch (_: IllegalArgumentException) {
+                Logger.w(LOG_IAB, "$TAG: JSON parse failed, returning null")
                 null
             }
             '<' -> {
-                Logger.w(LOG_IAB, "$TAG: HTML/XML body received, not JSON, returning null. " +
-                    "Preview: ${trimmed.take(120)}")
+                Logger.w(LOG_IAB, "$TAG: HTML/XML body received, not JSON, returning null")
                 null
             }
             else -> {
-                Logger.w(LOG_IAB, "$TAG: non-JSON body received, returning null. " +
-                    "Preview: ${trimmed.take(120)}")
+                Logger.w(LOG_IAB, "$TAG: non-JSON body received, returning null")
                 null
             }
         }

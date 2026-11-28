@@ -40,7 +40,7 @@ internal object ServerApiErrorMapper {
         response.isSuccessful -> {
             val cid = response.body.primitiveString("cid")
             if (cid.isBlank()) {
-                Logger.w(LOG_IAB, "$TAG $mname [$envLabel]: server returned blank cid, body=${response.body}, msg=${response.message}")
+                Logger.w(LOG_IAB, "$TAG $mname [$envLabel]: server returned blank cid")
                 CidResult.EMPTY
             } else {
                 Logger.i(LOG_IAB, "$TAG $mname [$envLabel]: received cid (len=${cid.length})")
@@ -48,15 +48,15 @@ internal object ServerApiErrorMapper {
             }
         }
         response.code == 401 -> {
-            Logger.e(LOG_IAB, "$TAG $mname [$envLabel]: 401 unauthorized, err=${response.errorBody}")
+            Logger.e(LOG_IAB, "$TAG $mname [$envLabel]: 401 unauthorized")
             CidResult.error(401)
         }
         response.code == 409 -> {
-            Logger.w(LOG_IAB, "$TAG $mname [$envLabel]: 409 conflict, err=${response.errorBody}")
+            Logger.w(LOG_IAB, "$TAG $mname [$envLabel]: 409 conflict")
             CidResult.error(409)
         }
         else -> {
-            Logger.e(LOG_IAB, "$TAG $mname [$envLabel]: failed code=${response.code}, err=${response.errorBody}")
+            Logger.e(LOG_IAB, "$TAG $mname [$envLabel]: failed code=${response.code}")
             CidResult.error(response.code)
         }
     }
@@ -73,7 +73,7 @@ internal object ServerApiErrorMapper {
         response.isSuccessful -> {
             val did = response.body.primitiveString("did")
             if (did.isBlank()) {
-                Logger.w(LOG_IAB, "$TAG $mname [$envLabel]: server returned blank did, body=${response.body}, msg=${response.message}")
+                Logger.w(LOG_IAB, "$TAG $mname [$envLabel]: server returned blank did")
                 DidResult.EMPTY
             } else {
                 Logger.i(LOG_IAB, "$TAG $mname [$envLabel]: received did (len=${did.length})")
@@ -81,15 +81,15 @@ internal object ServerApiErrorMapper {
             }
         }
         response.code == 401 -> {
-            Logger.e(LOG_IAB, "$TAG $mname [$envLabel]: 401 unauthorized, err=${response.errorBody}")
+            Logger.e(LOG_IAB, "$TAG $mname [$envLabel]: 401 unauthorized")
             DidResult.error(401)
         }
         response.code == 409 -> {
-            Logger.w(LOG_IAB, "$TAG $mname [$envLabel]: 409 conflict, err=${response.errorBody}")
+            Logger.w(LOG_IAB, "$TAG $mname [$envLabel]: 409 conflict")
             DidResult.error(409)
         }
         else -> {
-            Logger.e(LOG_IAB, "$TAG $mname [$envLabel]: failed code=${response.code}, err=${response.errorBody}")
+            Logger.e(LOG_IAB, "$TAG $mname [$envLabel]: failed code=${response.code}")
             DidResult.error(response.code)
         }
     }
@@ -108,21 +108,21 @@ internal object ServerApiErrorMapper {
         }
         response.isSuccessful -> {
             Logger.i(LOG_IAB, "$TAG $mname [$envLabel]: success " +
-                "(accLen=${accountId.length}, devLen=${deviceId.length}, res=${response.message}, body=${response.body})")
+                "(accLen=${accountId.length}, devLen=${deviceId.length})")
             onSuccess()
             RegisterDeviceResult.Success
         }
         response.code == 401 -> {
-            Logger.e(LOG_IAB, "$TAG $mname [$envLabel]: 401 unauthorized; accLen=${accountId.length}, devLen=${deviceId.length}, err=${response.errorBody}")
+            Logger.e(LOG_IAB, "$TAG $mname [$envLabel]: 401 unauthorized; accLen=${accountId.length}, devLen=${deviceId.length}")
             RegisterDeviceResult.Unauthorized(accountId, deviceId)
         }
         response.code == 409 -> {
-            Logger.w(LOG_IAB, "$TAG $mname [$envLabel]: 409 (device already registered), err=${response.errorBody}")
+            Logger.w(LOG_IAB, "$TAG $mname [$envLabel]: 409 (device already registered)")
             RegisterDeviceResult.Conflict
         }
         else -> {
-            Logger.e(LOG_IAB, "$TAG $mname [$envLabel]: failed code=${response.code}, err=${response.errorBody}")
-            RegisterDeviceResult.Failure(response.code, response.message)
+            Logger.e(LOG_IAB, "$TAG $mname [$envLabel]: failed code=${response.code}")
+            RegisterDeviceResult.Failure(response.code, "HTTP ${response.code}")
         }
     }
 
@@ -134,7 +134,7 @@ internal object ServerApiErrorMapper {
         sku: String,
     ): Pair<Boolean, String> = when {
         response.code == 401 -> {
-            Logger.e(LOG_IAB, "$TAG $mname [$envLabel]: 401 unauthorized; accLen=${accountId.length}, err=${response.errorBody}")
+            Logger.e(LOG_IAB, "$TAG $mname [$envLabel]: 401 unauthorized; accLen=${accountId.length}")
             Pair(false, "Unauthorized: 401")
         }
         response.code == 409 -> Pair(false, "Conflict: 409")
@@ -143,7 +143,7 @@ internal object ServerApiErrorMapper {
             Pair(true, "Cancelled")
         }
         else -> {
-            Logger.e(LOG_IAB, "$TAG $mname [$envLabel]: error code=${response.code}, msg=${response.message}, err=${response.errorBody}")
+            Logger.e(LOG_IAB, "$TAG $mname [$envLabel]: error code=${response.code}")
             Pair(false, "Server error: ${response.code}")
         }
     }
@@ -156,18 +156,17 @@ internal object ServerApiErrorMapper {
         sku: String,
     ): Pair<Boolean, String> = when {
         response.code == 401 -> {
-            Logger.e(LOG_IAB, "$TAG $mname [$envLabel]: 401 unauthorized; accLen=${accountId.length}, err=${response.errorBody}")
+            Logger.e(LOG_IAB, "$TAG $mname [$envLabel]: 401 unauthorized; accLen=${accountId.length}")
             Pair(false, "Unauthorized: 401")
         }
         response.code == 409 -> Pair(false, "Conflict: 409")
         response.isSuccessful -> {
-            Logger.i(LOG_IAB, "$TAG $mname [$envLabel]: revoked sku=$sku, raw: ${response.body}")
+            Logger.i(LOG_IAB, "$TAG $mname [$envLabel]: revoked sku=$sku")
             Pair(true, "Revoked")
         }
         else -> {
-            Logger.e(LOG_IAB, "$TAG $mname [$envLabel]: err code=${response.code}, " +
-                "url=${response.requestUrl}")
-            Pair(false, "server err: ${response.code}, ${response.errorBody}")
+            Logger.e(LOG_IAB, "$TAG $mname [$envLabel]: err code=${response.code}")
+            Pair(false, "server err: ${response.code}")
         }
     }
 

@@ -14,6 +14,9 @@ internal class RestoreFileTransaction(
     private val moved = mutableListOf<String>()
     private val installed = mutableListOf<String>()
 
+    val hasUnrestoredOriginals: Boolean
+        get() = moved.isNotEmpty()
+
     fun stage(source: File) {
         check((staged.isDirectory || staged.mkdirs()) && (originals.isDirectory || originals.mkdirs())) {
             "Cannot create restore staging directories"
@@ -43,7 +46,7 @@ internal class RestoreFileTransaction(
                 }
             }
         } catch (error: IOException) {
-            rollback()
+            runCatching { rollback() }.onFailure(error::addSuppressed)
             throw error
         }
     }
@@ -56,23 +59,24 @@ internal class RestoreFileTransaction(
             if (existing == null) failure = error else existing.addSuppressed(error)
         }
 
-        installed.forEach { name ->
+        installed.toList().forEach { name ->
             try {
                 val file = File(databaseDir, name)
                 if (file.exists() && !file.deleteRecursively()) throw IOException("Cannot remove restored $name")
+                installed.remove(name)
             } catch (error: IOException) {
                 record(error)
             }
         }
-        installed.clear()
-        moved.forEach { name ->
+        moved.toList().forEach { name ->
             try {
                 move(File(originals, name), File(databaseDir, name))
+                moved.remove(name)
+                installed.remove(name)
             } catch (error: IOException) {
                 record(error)
             }
         }
-        moved.clear()
         failure?.let { throw it }
     }
 

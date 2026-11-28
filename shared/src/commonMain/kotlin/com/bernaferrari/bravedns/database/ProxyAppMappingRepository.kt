@@ -47,6 +47,10 @@ class ProxyAppMappingRepository(
         return proxyApplicationMappingDAO.getWgAppMapping()
     }
 
+    suspend fun mappingsForPackage(uid: Int, packageName: String): List<ProxyApplicationMapping> {
+        return proxyApplicationMappingDAO.mappingsForPackage(uid, packageName)
+    }
+
     suspend fun updateProxyIdForApp(uid: Int, proxyId: String, proxyName: String) {
         proxyApplicationMappingDAO.updateProxyIdForApp(uid, proxyId, proxyName)
     }
@@ -75,16 +79,12 @@ class ProxyAppMappingRepository(
         return proxyApplicationMappingDAO.updateProxyForUnselectedApps(proxyId, proxyName)
     }
 
-    suspend fun updateUidForApp(uid: Int, packageName: String) {
-        proxyApplicationMappingDAO.updateUidForApp(uid, packageName)
+    suspend fun updateUidForApp(oldUid: Int, newUid: Int, packageName: String) {
+        proxyApplicationMappingDAO.updateUidForApp(oldUid, newUid, packageName)
     }
 
     suspend fun tombstoneApp(oldUid: Int, newUid: Int) {
-        try {
-            proxyApplicationMappingDAO.tombstoneApp(oldUid, newUid)
-        } catch (_: Exception) {
-            // catch the exception to avoid crash
-        }
+        proxyApplicationMappingDAO.tombstoneApp(oldUid, newUid)
     }
 
     suspend fun dedupeByUidAndPackage() {

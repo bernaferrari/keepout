@@ -66,12 +66,14 @@ class ServerOrderHistoryRepository(private val billingBackendClient: BillingBack
                     total = MAX_ORDERS,
                 )
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: java.io.IOException) {
-            Logger.e(LOG_TAG_UI, "$TAG $mname: exception: ${e.message}", e)
-            Result.Error(e.localizedMessage ?: "Unknown error")
+            Logger.e(LOG_TAG_UI, "$TAG $mname: exception: ${e.javaClass.simpleName}")
+            Result.Error("Network error")
         } catch (e: IllegalStateException) {
-            Logger.e(LOG_TAG_UI, "$TAG $mname: exception: ${e.message}", e)
-            Result.Error(e.localizedMessage ?: "Unknown error")
+            Logger.e(LOG_TAG_UI, "$TAG $mname: exception: ${e.javaClass.simpleName}")
+            Result.Error("Billing state error")
         }
     }
 }

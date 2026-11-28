@@ -51,29 +51,33 @@ class RestoreAgent(val context: Context, workerParams: WorkerParameters) :
     // Import boundary: every deserialization/filesystem failure must leave the original state intact.
     @Suppress("TooGenericExceptionCaught")
     private suspend fun startRestore(uri: Uri): Boolean {
-        val directory = File(context.filesDir, "restore-$id")
+        var directory = File(context.filesDir, "restore-$id")
+        if (directory.exists()) directory = File(context.filesDir, "restore-$id-${System.nanoTime()}")
+        val source = File(directory, "source")
         val wasRunning = VpnController.isOn()
         val originalPreferences = persistentState.snapshotPreferences()
         var stopped = false
+        var preserveWorkspace = false
         return try {
-            directory.deleteRecursively()
-            check(directory.mkdirs()) { "Cannot create restore directory" }
+            check(source.mkdirs()) { "Cannot create restore directory" }
             context.contentResolver.openInputStream(uri).use { input ->
-                check(BackupHelper.unzip(input, directory.path)) { "Cannot unpack backup" }
+                check(BackupHelper.unzip(input, source.path)) { "Cannot unpack backup" }
             }
-            check(validateMetadata(directory.path)) { "Backup metadata is missing" }
-            check(validateRestoredSchemaVersions(directory.listFiles() ?: emptyArray())) { "Invalid database schema" }
-            validateSchemaIdentities(directory)
-            val preferences = RestoreIdentityPolicy.preferences(readPreferences(directory))
+            check(validateMetadata(source.path)) { "Backup metadata is missing" }
+            check(validateRestoredSchemaVersions(source.listFiles() ?: emptyArray())) { "Invalid database schema" }
+            validateSchemaIdentities(source)
+            RestoreIdentityPolicy.validateWireguardArchive(File(source, AppDatabase.DATABASE_NAME), source)
+            val preferences = RestoreIdentityPolicy.preferences(readPreferences(source))
             RestoreIdentityPolicy.prepareDatabase(
-                File(directory, AppDatabase.DATABASE_NAME),
+                File(source, AppDatabase.DATABASE_NAME),
                 File(context.filesDir, com.bernaferrari.bravedns.util.Constants.WIREGUARD_FOLDER_NAME),
             )
-            val transactions = stageFiles(directory)
+            val transactions = stageFiles(source, directory)
             stopped = true
             VpnController.stopAndAwait("restore", context)
-            installRestore(transactions, preferences, originalPreferences)
-            directory.deleteRecursively()
+            installRestore(transactions, preferences, originalPreferences) {
+                preserveWorkspace = true
+            }
             true
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -81,7 +85,7 @@ class RestoreAgent(val context: Context, workerParams: WorkerParameters) :
             Logger.e(LOG_TAG_BACKUP_RESTORE, "Restore failed; original files retained", error)
             false
         } finally {
-            directory.deleteRecursively()
+            if (!preserveWorkspace) directory.deleteRecursively()
             if (!restartRequired && wasRunning && stopped) withContext(NonCancellable) {
                 VpnController.stopAndAwait("restore-recovery", context)
                 BackupHelper.startVpn(context)
@@ -89,19 +93,19 @@ class RestoreAgent(val context: Context, workerParams: WorkerParameters) :
         }
     }
 
-    private fun stageFiles(directory: File): List<RestoreFileTransaction> {
+    private fun stageFiles(source: File, workspace: File): List<RestoreFileTransaction> {
         val databaseNames = listOf(AppDatabase.DATABASE_NAME, LogDatabase.LOGS_DATABASE_NAME)
             .flatMap { name -> listOf(name, "$name-wal", "$name-shm", "$name-journal") }
         val databaseDirectory = requireNotNull(context.getDatabasePath(AppDatabase.DATABASE_NAME).parentFile)
-        val databases = RestoreFileTransaction(databaseDirectory, File(directory, "database-stage"), databaseNames)
-        databases.stage(directory)
-        val wireguardSource = File(directory, TEMP_WG_DIR)
+        val databases = RestoreFileTransaction(databaseDirectory, File(workspace, "database-stage"), databaseNames)
+        databases.stage(source)
+        val wireguardSource = File(workspace, TEMP_WG_DIR)
         check(wireguardSource.mkdirs()) { "Cannot stage WireGuard files" }
-        directory.listFiles().orEmpty().filter { it.isFile && it.extension == "conf" }.forEach {
+        source.listFiles().orEmpty().filter { it.isFile && it.extension == "conf" }.forEach {
             it.copyTo(File(wireguardSource, it.name))
         }
-        val wireguard = RestoreFileTransaction(context.filesDir, File(directory, "wireguard-stage"), listOf(TEMP_WG_DIR))
-        wireguard.stage(directory)
+        val wireguard = RestoreFileTransaction(context.filesDir, File(workspace, "wireguard-stage"), listOf(TEMP_WG_DIR))
+        wireguard.stage(workspace)
         return listOf(databases, wireguard)
     }
 
@@ -111,6 +115,7 @@ class RestoreAgent(val context: Context, workerParams: WorkerParameters) :
         transactions: List<RestoreFileTransaction>,
         preferences: Map<String, Any?>,
         originalPreferences: Map<String, Any?>,
+        onRollbackIncomplete: () -> Unit = {},
     ) =
         withContext(NonCancellable) {
             BackupHelper.checkpointRoomDatabases(appDatabase, logDatabase)
@@ -125,14 +130,23 @@ class RestoreAgent(val context: Context, workerParams: WorkerParameters) :
                 val restoredPreferences = if (currentVersion == null) preferences
                     else preferences + (PersistentState.APP_VERSION to currentVersion)
                 persistentState.restorePreferencesAndAwait(restoredPreferences)
-                transactions.forEach { it.commit() }
             } catch (error: Exception) {
+                var unrestoredOriginals = false
                 transactions.asReversed().forEach { transaction ->
                     runCatching { transaction.rollback() }.onFailure { error.addSuppressed(it) }
+                    unrestoredOriginals = unrestoredOriginals || transaction.hasUnrestoredOriginals
                 }
+                if (unrestoredOriginals) onRollbackIncomplete()
                 runCatching { persistentState.restorePreferencesAndAwait(originalPreferences) }
                     .onFailure { error.addSuppressed(it) }
                 throw error
+            }
+            transactions.forEach { transaction ->
+                try {
+                    transaction.commit()
+                } catch (error: SecurityException) {
+                    Logger.w(LOG_TAG_BACKUP_RESTORE, "Restore cleanup blocked for ${transaction::class.simpleName}", error)
+                }
             }
         }
 

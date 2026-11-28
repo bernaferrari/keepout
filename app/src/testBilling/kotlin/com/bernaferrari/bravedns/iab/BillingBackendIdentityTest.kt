@@ -16,8 +16,8 @@ class BillingBackendIdentityTest {
         coEvery { store.get(any()) } returns (null to null)
         coEvery { store.hasLegacyIdentity() } returns false
         val client = spyk(BillingBackendClient(store, preferences, kotlinx.coroutines.test.StandardTestDispatcher(testScheduler)))
-        coEvery { client.createOrRegisterCid(any()) } returns CidResult("account")
-        coEvery { client.createOrRegisterDid(any(), any()) } returns DidResult("device")
+        coEvery { client.createOrRegisterCid(any(), any()) } returns CidResult("account")
+        coEvery { client.createOrRegisterDid(any(), any(), any()) } returns DidResult("device")
         assertEquals("device", withTimeout(5000) { client.getDeviceId() })
         coVerify { store.save(SecureIdentityStore.Env.PROD, "account", "device") }
     }
@@ -26,9 +26,31 @@ class BillingBackendIdentityTest {
         val store = mockk<SecureIdentityStore>(relaxed = true)
         coEvery { store.get(any()) } returns ("old-account" to "old-device")
         val client = spyk(BillingBackendClient(store, mockk(relaxed = true), kotlinx.coroutines.test.StandardTestDispatcher(testScheduler)))
-        coEvery { client.createOrRegisterDid("new-account", "") } returns DidResult.error(409)
+        coEvery { client.createOrRegisterDid("new-account", "", any()) } returns DidResult.error(409)
         assertEquals("", client.getDeviceId("new-account"))
         coVerify(exactly = 0) { store.save(any(), any(), any()) }
-        coVerify(exactly = 0) { client.createOrRegisterDid(any(), any()) }
+        coVerify(exactly = 0) { client.createOrRegisterDid(any(), any(), any()) }
     }
+
+    @Test fun `mode switch during lookup keeps original environment for did and store`() = runTest {
+        val store = mockk<SecureIdentityStore>(relaxed = true)
+        val preferences = mockk<PersistentState>(relaxed = true)
+        var testMode = false
+        every { preferences.appTestMode } answers { testMode }
+        coEvery { store.get(any()) } returns (null to null)
+        coEvery { store.hasLegacyIdentity() } returns false
+        val client = spyk(BillingBackendClient(store, preferences, kotlinx.coroutines.test.StandardTestDispatcher(testScheduler)))
+        coEvery { client.createOrRegisterCid(any(), SecureIdentityStore.Env.PROD) } coAnswers {
+            testMode = true
+            CidResult("account")
+        }
+        coEvery { client.createOrRegisterDid(any(), any(), any()) } returns DidResult("device")
+
+        assertEquals("device", withTimeout(5000) { client.getDeviceId() })
+
+        coVerify { client.createOrRegisterDid("account", "", SecureIdentityStore.Env.PROD) }
+        coVerify { store.save(SecureIdentityStore.Env.PROD, "account", "device") }
+        coVerify(exactly = 0) { store.save(SecureIdentityStore.Env.TEST, any(), any()) }
+    }
+
 }

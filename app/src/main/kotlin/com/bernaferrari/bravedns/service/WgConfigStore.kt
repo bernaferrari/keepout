@@ -165,10 +165,10 @@ internal class WgConfigStore(
                 }
             }
 
-            if (unmatchedFiles.isNotEmpty()) {
+            if (restoredIds.size != dbconfs.size || unmatchedFiles.isNotEmpty()) {
                 Logger.w(
                     LOG_TAG_PROXY,
-                    "performRestore: ${unmatchedFiles.size} temp .conf files unmatched to any db entry: ${unmatchedFiles.joinToString()}. Preserving temp dir for manual recovery."
+                    "performRestore: incomplete restore (${restoredIds.size}/${dbconfs.size}) or unmatched files: ${unmatchedFiles.joinToString()}. Preserving temp dir for manual recovery."
                 )
                 return
             }
@@ -209,8 +209,7 @@ internal class WgConfigStore(
         if (file.exists()) {
             Logger.i(LOG_TAG_PROXY, "performRestore: file exists: ${file.absolutePath} (${file.length()} bytes), proceed restore for config ${c.id}/${c.name}")
         } else {
-            Logger.w(LOG_TAG_PROXY, "performRestore: no matching wg file for db entry ${c.id}/${c.name}, expected: ${file.absolutePath}, deleting config entry")
-            db.deleteConfig(c.id)
+            Logger.w(LOG_TAG_PROXY, "performRestore: no matching wg file for db entry ${c.id}/${c.name}, expected: ${file.absolutePath}")
             return false
         }
         val bytes = file.readBytes()
@@ -218,7 +217,7 @@ internal class WgConfigStore(
         val targetFile = resolveRestoredConfigTarget(File(configDirPath()), c.id, c.configPath)
         return try {
             targetFile.parentFile?.mkdirs()
-            targetFile.writeBytes(bytes)
+            WireguardConfigFileManager.write(targetFile, bytes.toString(Charsets.UTF_8))
             if (targetFile.absolutePath != c.configPath) {
                 db.updateConfiguration(c.id, c.name, targetFile.absolutePath, c.serverResponse)
             }

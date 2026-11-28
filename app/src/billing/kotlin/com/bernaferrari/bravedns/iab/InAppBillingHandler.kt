@@ -338,14 +338,14 @@ object InAppBillingHandler : KoinComponent {
         val onInAppAckSuccessFn: suspend (Purchase) -> Unit = { purchase ->
             val accountId = purchase.accountIdentifiers?.obfuscatedAccountId
             if (accountId.isNullOrBlank()) {
-                loge("onInAppAckSuccess", "obfuscatedAccountId missing from INAPP purchase ${purchase.purchaseToken.take(8)}; skipping registerDevice")
+                loge("onInAppAckSuccess", "obfuscatedAccountId missing from INAPP purchase ${purchase.purchaseToken.length}; skipping registerDevice")
             } else {
                 val deviceId = ackController.resolveDeviceId("onInAppAckSuccess")
                 if (deviceId == null) {
                     // error already logged inside resolveDeviceId
                 } else {
                     try {
-                        logd("onInAppAckSuccess", "ack succeeded; registerDevice token=${purchase.purchaseToken.take(8)}, accountId-len=${accountId.length}, deviceId-len=${deviceId.length}")
+                        logd("onInAppAckSuccess", "ack succeeded; registerDevice tokenLen=${purchase.purchaseToken.length}, accountId-len=${accountId.length}, deviceId-len=${deviceId.length}")
                         registerDevice(accountId, deviceId)
                     } catch (e: IllegalStateException) {
                         loge("onInAppAckSuccess", "registerDevice failed (non-fatal): ${e.message}", e)
@@ -386,7 +386,7 @@ object InAppBillingHandler : KoinComponent {
         if (tunnelExpiry != null && tunnelExpiry > now) {
             return purchaseDtl
         }
-        Logger.i(mname, "Payload validation failed or expired for token=${purchaseDtl.purchaseToken.take(8)}; fetching updated entitlement from server")
+        Logger.i(mname, "Payload validation failed or expired for tokenLen=${purchaseDtl.purchaseToken.length}; fetching updated entitlement from server")
         return queryEntitlementFromServer(getObfuscatedAccountId(), getObfuscatedDeviceId(), purchaseDtl)
     }
 

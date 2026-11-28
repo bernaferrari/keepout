@@ -79,7 +79,10 @@
             letter-spacing: 0.02em;
             opacity: 0.9;
         }
-    </style>
+        @media (prefers-reduced-motion: reduce) {
+            .spinner { animation: none; }
+        }
+</style>
 </head>
 <body>
 <div id="loading" role="status" aria-live="polite" aria-busy="true">

@@ -22,10 +22,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.net.VpnService
-import com.bernaferrari.bravedns.RethinkDnsApplication.Companion.DEBUG
 import com.bernaferrari.bravedns.service.PersistentState
 import com.bernaferrari.bravedns.service.VpnController
-import com.bernaferrari.bravedns.util.Utilities.isAtleastT
 import com.bernaferrari.bravedns.util.Utilities.isAtleastU
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
@@ -52,7 +50,7 @@ class VpnControlReceiver: BroadcastReceiver(), KoinComponent {
             return
         }
 
-        val callerPkg = getCallerPkg(context, intent)
+        val callerPkg = getCallerPkg(context)
         if (callerPkg == null) {
             Logger.w(LOG_TAG_VPN, "$TAG Received intent with null package name")
             return
@@ -111,10 +109,8 @@ class VpnControlReceiver: BroadcastReceiver(), KoinComponent {
         VpnController.stop(STOP_REASON, context)
     }
 
-    private fun getCallerPkg(context: Context, intent: Intent): String? {
+    private fun getCallerPkg(context: Context): String? {
         // package name of the app that sent the broadcast
-        if (DEBUG) dumpIntent(intent)
-
         // Only the OS-provided identity is an authentication boundary. Older Android
         // versions cannot authenticate this broadcast protocol, so fail closed.
         if (!isAtleastU()) return null
@@ -122,38 +118,5 @@ class VpnControlReceiver: BroadcastReceiver(), KoinComponent {
         if (uid < 0) return null
         val packages = context.packageManager.getPackagesForUid(uid)?.toSet().orEmpty()
         return sentFromPackage?.takeIf { it in packages }
-    }
-
-    fun dumpIntent(intent: Intent) {
-        val sb = StringBuilder()
-        sb.append("Intent content:\n")
-        sb.append("Action: ${intent.action}\n")
-        sb.append("Data: ${intent.data}\n")
-        sb.append("Type: ${intent.type}\n")
-        sb.append("Categories: ${intent.categories}\n")
-        sb.append("Component: ${intent.component}\n")
-        sb.append("Package: ${intent.`package`}\n")
-        sb.append("Extra :${intent.getStringExtra(Intent.EXTRA_REFERRER)}\n")
-        sb.append("Flags: ${intent.flags}\n")
-        sb.append("Source bounds: ${intent.sourceBounds}\n")
-        if (isAtleastT()) sb.append("Sender: ${intent.getStringExtra(Intent.EXTRA_PACKAGE_NAME)}\n")
-        if (isAtleastU()) {
-            sb.append("Sent from package: $sentFromPackage\n")
-            sb.append("Sent from UID: $sentFromUid\n")
-        }
-        sb.append("Extras:\n")
-        val extras = intent.extras
-        if (extras == null) {
-            sb.append("No extras\n")
-            Logger.i(LOG_TAG_VPN, "$TAG $sb ")
-            return
-        }
-
-        for (key in extras.keySet()) {
-            @Suppress("DEPRECATION")
-            sb.append("  $key -> ${extras.get(key)}\n")
-        }
-
-        Logger.i(LOG_TAG_VPN, "$TAG $sb")
     }
 }

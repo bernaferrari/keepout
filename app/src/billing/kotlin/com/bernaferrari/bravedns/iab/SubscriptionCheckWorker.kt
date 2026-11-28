@@ -111,7 +111,7 @@ class SubscriptionCheckWorker(
 
             if (authoritativeCid != storedAccountId) {
                 Logger.w(LOG_IAB, "$TAG; $name: cid mismatch (source=$cidSource)," +
-                    "authoritativeCid=${authoritativeCid.take(8)}, storedCid=${storedAccountId.take(8)}")
+                    "authoritativeCidLen=${authoritativeCid.length}, storedCidLen=${storedAccountId.length}")
                 val reconciledDeviceId = billingBackendClient.getDeviceId(authoritativeCid)
                 if (reconciledDeviceId.isBlank()) {
                     Logger.e(LOG_IAB, "$TAG; $name: did not returned for cid, " +
@@ -137,7 +137,7 @@ class SubscriptionCheckWorker(
                 dispatchDeviceRegistration(authoritativeCid, reconciledDeviceId, purchase)
                 return
             } else {
-                Logger.d(LOG_IAB, "$TAG; $name: cid matches, skipping registration, (source=$cidSource), authoritativeCid=${authoritativeCid.take(8)}, storedCid=${storedAccountId.take(8)}")
+                Logger.d(LOG_IAB, "$TAG; $name: cid matches, skipping registration, (source=$cidSource), authoritativeCidLen=${authoritativeCid.length}, storedCidLen=${storedAccountId.length}")
             }
 
             if (storedDeviceId.isBlank()) {
@@ -147,14 +147,14 @@ class SubscriptionCheckWorker(
                 dispatchDeviceRegistration(storedAccountId, freshDeviceId, purchase)
                 return
             } else {
-                Logger.d(LOG_IAB, "$TAG; $name: stored did=${storedDeviceId.take(4)}, stored cid=${storedAccountId.take(8)}")
+                Logger.d(LOG_IAB, "$TAG; $name: storedDidLen=${storedDeviceId.length}, storedCidLen=${storedAccountId.length}")
             }
 
             if (!isStale) {
                 Logger.d(LOG_IAB, "$TAG; $name: device already registered within window, skipping")
                 return
             }
-            Logger.i(LOG_IAB, "$TAG; $name: register device with cid: ${storedAccountId.take(8)}, did: ${storedDeviceId.take(4)}")
+            Logger.i(LOG_IAB, "$TAG; $name: register device with cidLen=${storedAccountId.length}, didLen=${storedDeviceId.length}")
             dispatchDeviceRegistration(storedAccountId, storedDeviceId, purchase)
 
         } catch (e: java.io.IOException) {
@@ -258,10 +258,10 @@ class SubscriptionCheckWorker(
                     processSingleInAppPurchaseForConsume(purchase)
                 } catch (e: java.io.IOException) {
                     Logger.e(LOG_IAB, "$TAG; $mname: error processing purchase " +
-                        "token=${purchase.purchaseToken.take(8)}: ${e.message}", e)
+                        "tokenLen=${purchase.purchaseToken.length}: ${e.message}", e)
                 } catch (e: IllegalStateException) {
                     Logger.e(LOG_IAB, "$TAG; $mname: error processing purchase " +
-                        "token=${purchase.purchaseToken.take(8)}: ${e.message}", e)
+                        "tokenLen=${purchase.purchaseToken.length}: ${e.message}", e)
                 }
             }
         } catch (e: java.io.IOException) {
@@ -278,7 +278,7 @@ class SubscriptionCheckWorker(
         val mname = "processSingleInAppPurchaseForConsume"
 
         // purchase exists locally (present in snapshot = persisted in DB)
-        Logger.d(LOG_IAB, "$TAG; $mname: evaluating token=${purchase.purchaseToken.take(8)}, " +
+        Logger.d(LOG_IAB, "$TAG; $mname: evaluating tokenLen=${purchase.purchaseToken.length}, " +
             "productId=${purchase.productId}, expiryTime=${purchase.expiryTime}")
 
         // determine entitlement expiry from the best available source
@@ -286,7 +286,7 @@ class SubscriptionCheckWorker(
 
         if (entitlementExpiry == null) {
             Logger.d(LOG_IAB, "$TAG; $mname: entitlement expiry unavailable for " +
-                "token=${purchase.purchaseToken.take(8)}, skipping consume")
+                "tokenLen=${purchase.purchaseToken.length}, skipping consume")
             return
         }
 
@@ -296,12 +296,12 @@ class SubscriptionCheckWorker(
 
         if (!isExpired) {
             Logger.d(LOG_IAB, "$TAG; $mname: entitlement NOT expired for " +
-                "token=${purchase.purchaseToken.take(8)}, expiry=$entitlementExpiry, now=$now, skipping")
+                "tokenLen=${purchase.purchaseToken.length}, expiry=$entitlementExpiry, now=$now, skipping")
             return
         }
 
         Logger.i(LOG_IAB, "$TAG; $mname: ALL conditions satisfied for " +
-            "token=${purchase.purchaseToken.take(8)}, productId=${purchase.productId}, " +
+            "tokenLen=${purchase.purchaseToken.length}, productId=${purchase.productId}, " +
             "expiry=$entitlementExpiry, calling consume API")
 
         callConsumeApi(purchase)
@@ -346,7 +346,7 @@ class SubscriptionCheckWorker(
                 if (tunnelExpiry > 0L) {
                     Logger.d(LOG_IAB, "$TAG; $mname: using tunnel entitlement expiry" +
                             " epochMs=$tunnelExpiry" +
-                            " for token=${purchase.purchaseToken.take(8)}")
+                            " for tokenLen=${purchase.purchaseToken.length}")
                     return tunnelExpiry
                 }
             } else {
@@ -367,7 +367,7 @@ class SubscriptionCheckWorker(
             val deviceId  = billingBackendClient.getDeviceId()
             if (accountId.isNotEmpty() && purchase.purchaseToken.isNotEmpty()) {
                 Logger.d(LOG_IAB, "$TAG; $mname: tunnel unavailable, querying server entitlement " +
-                    "for token=${purchase.purchaseToken.take(8)}")
+                    "for tokenLen=${purchase.purchaseToken.length}")
                 when (val result = billingBackendClient.queryEntitlement(
                     accountId, deviceId, purchase, purchase.purchaseToken
                 )) {
@@ -375,7 +375,7 @@ class SubscriptionCheckWorker(
                         val updated = result.purchase
                         if (updated.payload.isNotEmpty()) {
                             Logger.i(LOG_IAB, "$TAG; $mname: server entitlement received, storing " +
-                                "for token=${purchase.purchaseToken.take(8)}")
+                                "for tokenLen=${purchase.purchaseToken.length}")
                             RpnProxyManager.storeWinEntitlement(updated.payload)
                             // also update the SubscriptionStatus table
                             val current = subscriptionStatusRepository.getByPurchaseToken(purchase.purchaseToken)
@@ -396,7 +396,7 @@ class SubscriptionCheckWorker(
                         val serverExpiry = updated.expiryTime
                         if (serverExpiry > 0L && serverExpiry != Long.MAX_VALUE) {
                             Logger.d(LOG_IAB, "$TAG; $mname: using server-queried expiry=$serverExpiry " +
-                                "for token=${purchase.purchaseToken.take(8)}")
+                                "for tokenLen=${purchase.purchaseToken.length}")
                             return serverExpiry
                         }
                     }
@@ -410,27 +410,27 @@ class SubscriptionCheckWorker(
                     }
                     is QueryEntitlementResult.Conflict -> {
                         Logger.w(LOG_IAB, "$TAG; $mname: 409 conflict on entitlement query " +
-                            "for token=${purchase.purchaseToken.take(8)}; skipping expiry resolution")
+                            "for tokenLen=${purchase.purchaseToken.length}; skipping expiry resolution")
                     }
                     is QueryEntitlementResult.Failure -> {
                         Logger.w(LOG_IAB, "$TAG; $mname: server business error on entitlement query " +
-                            "for token=${purchase.purchaseToken.take(8)}; skipping expiry resolution (local billing expiry is authority)")
+                            "for tokenLen=${purchase.purchaseToken.length}; skipping expiry resolution (local billing expiry is authority)")
                         // If the server included a linkedPurchaseId, the revoked purchase may have been
                         // superseded by an older one that is still valid. Attempt to reactivate it so
                         // the user is not left in a broken state.
                         val linked = result.linkedPurchaseId
                         if (!linked.isNullOrBlank()) {
                             Logger.i(LOG_IAB, "$TAG; $mname: linkedPurchaseId present for " +
-                                "token=${purchase.purchaseToken.take(8)}; attempting reactivation of " +
-                                "linkedToken=${linked.take(8)}")
+                                "tokenLen=${purchase.purchaseToken.length}; attempting reactivation of " +
+                                "linkedTokenLen=${linked.length}")
                             try {
                                 RpnProxyManager.tryReactivateLinkedPurchase(accountId, deviceId, linked)
                             } catch (e: java.io.IOException) {
                                 Logger.e(LOG_IAB, "$TAG; $mname: tryReactivateLinkedPurchase threw for " +
-                                    "linkedToken=${linked.take(8)}: ${e.message}", e)
+                                    "linkedTokenLen=${linked.length}: ${e.message}", e)
                             } catch (e: IllegalStateException) {
                                 Logger.e(LOG_IAB, "$TAG; $mname: tryReactivateLinkedPurchase threw for " +
-                                    "linkedToken=${linked.take(8)}: ${e.message}", e)
+                                    "linkedTokenLen=${linked.length}: ${e.message}", e)
                             }
                         }
                     }
@@ -439,14 +439,14 @@ class SubscriptionCheckWorker(
                         // Return a timestamp in the past so the worker treats this purchase
                         // as expired and proceeds with the consume / expiry flow.
                         Logger.w(LOG_IAB, "$TAG; $mname: server confirmed subscription expired " +
-                            "for token=${purchase.purchaseToken.take(8)}; returning expired timestamp")
+                            "for tokenLen=${purchase.purchaseToken.length}; returning expired timestamp")
                         return System.currentTimeMillis() - 1L
                     }
                     is QueryEntitlementResult.Transient -> {
                         // Network/transient failure — server was not reached.
                         // Fall through without an expiry; the worker will retry on the next cycle.
                         Logger.w(LOG_IAB, "$TAG; $mname: transient failure (network/timeout) on entitlement query " +
-                            "for token=${purchase.purchaseToken.take(8)}; will retry on next cycle")
+                            "for tokenLen=${purchase.purchaseToken.length}; will retry on next cycle")
                     }
                 }
             } else {
@@ -458,7 +458,7 @@ class SubscriptionCheckWorker(
             Logger.w(LOG_IAB, "$TAG; $mname: server entitlement query failed: ${e.message}", e)
         }
 
-        Logger.w(LOG_IAB, "$TAG; $mname: no expiry source available for token=${purchase.purchaseToken.take(8)}")
+        Logger.w(LOG_IAB, "$TAG; $mname: no expiry source available for tokenLen=${purchase.purchaseToken.length}")
         return null
     }
 
@@ -471,19 +471,19 @@ class SubscriptionCheckWorker(
     private suspend fun callConsumeApi(purchase: PurchaseDetail) {
         val mname = "callConsumeApi"
         if (purchase.accountId.isBlank()) {
-            Logger.e(LOG_IAB, "$TAG; $mname: accountId blank for token=${purchase.purchaseToken.take(8)}, skipping")
+            Logger.e(LOG_IAB, "$TAG; $mname: accountId blank for tokenLen=${purchase.purchaseToken.length}, skipping")
             return
         }
         val sku = purchase.productId.ifBlank { InAppBillingHandler.ONE_TIME_PRODUCT_ID }
         Logger.i(LOG_IAB, "$TAG; $mname: delegating to BillingServerRepository for " +
-            "token=${purchase.purchaseToken.take(8)}, sku=$sku, accLen=${purchase.accountId.length}")
+            "tokenLen=${purchase.purchaseToken.length}, sku=$sku, accLen=${purchase.accountId.length}")
         // purchase.deviceId holds only the indicator, always fetch from SecureIdentityStore
         val deviceId = billingBackendClient.getDeviceId()
         val success = billingBackendClient.consumePurchase(purchase.accountId, deviceId, sku, purchase.purchaseToken)
         if (success) {
-            Logger.i(LOG_IAB, "$TAG; $mname: consume succeeded for token=${purchase.purchaseToken.take(8)}")
+            Logger.i(LOG_IAB, "$TAG; $mname: consume succeeded for tokenLen=${purchase.purchaseToken.length}")
         } else {
-            Logger.w(LOG_IAB, "$TAG; $mname: consume failed for token=${purchase.purchaseToken.take(8)} (will retry next cycle)")
+            Logger.w(LOG_IAB, "$TAG; $mname: consume failed for tokenLen=${purchase.purchaseToken.length} (will retry next cycle)")
         }
     }
 

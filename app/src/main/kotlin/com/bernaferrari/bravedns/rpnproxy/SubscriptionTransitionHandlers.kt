@@ -142,7 +142,7 @@ internal class SubscriptionTransitionHandlers(
         updateMachineData: Boolean = true
     ) {
         try {
-            Logger.i(LOG_IAB, "$tag: handlePaymentSuccessful: ${purchaseDetail.productId}, token=${purchaseDetail.purchaseToken.take(8)}, updateData=$updateMachineData")
+            Logger.i(LOG_IAB, "$tag: handlePaymentSuccessful: ${purchaseDetail.productId}, tokenLen=${purchaseDetail.purchaseToken.length}, updateData=$updateMachineData")
 
             val existingByToken = subscriptionDb.getByPurchaseToken(purchaseDetail.purchaseToken)
             val existingLatest  = if (existingByToken == null) subscriptionDb.getCurrentSubscription() else null
@@ -230,7 +230,7 @@ internal class SubscriptionTransitionHandlers(
             ) {
                 Logger.i(LOG_IAB, "$tag: handlePaymentSuccessful: preserving local " +
                     "${SubscriptionStatus.SubscriptionState.fromId(existing.status).name} status " +
-                    "for token=${purchaseDetail.purchaseToken.take(8)}, Play propagation pending " +
+                    "for tokenLen=${purchaseDetail.purchaseToken.length}, Play propagation pending " +
                     "(guard=${localCancelRevokeGuardMs / 60_000}min)")
                 if (updateMachineData) {
                     stateMachine.updateData(SubscriptionStateMachineV2.SubscriptionData(existing, purchaseDetail))
@@ -263,7 +263,7 @@ internal class SubscriptionTransitionHandlers(
             if (shouldExpirePrev) {
                 // SUBS plan change: expire the old row.
                 val prev = existing
-                Logger.i(LOG_IAB, "$tag: plan change (SUBS): ${prev?.productId}/${prev?.purchaseToken?.take(8)} → ${purchaseDetail.productId}/${purchaseDetail.purchaseToken.take(8)}")
+                Logger.i(LOG_IAB, "$tag: plan change (SUBS): ${prev?.productId}/${prev?.purchaseToken?.length} → ${purchaseDetail.productId}/${purchaseDetail.purchaseToken.length}")
                 prev?.status  = SubscriptionStatus.SubscriptionState.STATE_EXPIRED.id
                 prev?.lastUpdatedTs = System.currentTimeMillis()
                 prev?.let { subscriptionDb.upsert(it) }
@@ -271,13 +271,13 @@ internal class SubscriptionTransitionHandlers(
                     subscriptionId = prev?.id ?: 0,
                     fromStatusId = SubscriptionStatus.SubscriptionState.STATE_ACTIVE.id,
                     toStatusId = SubscriptionStatus.SubscriptionState.STATE_EXPIRED.id,
-                    reason = "Superseded by new SUBS purchase: token=${purchaseDetail.purchaseToken.take(8)}, product=${purchaseDetail.productId}"
+                    reason = "Superseded by new SUBS purchase: tokenLen=${purchaseDetail.purchaseToken.length}, product=${purchaseDetail.productId}"
                 )
             } else if (isPlanChange) {
                 // INAPP extension or cross-type purchase: log but keep the old row active.
                 Logger.i(LOG_IAB, "$tag: purchase coexists with old row: " +
-                    "${existing?.productId}/${existing?.purchaseToken?.take(8)}, " +
-                    "new: ${purchaseDetail.productId}/${purchaseDetail.purchaseToken.take(8)}")
+                    "${existing?.productId}/${existing?.purchaseToken?.length}, " +
+                    "new: ${purchaseDetail.productId}/${purchaseDetail.purchaseToken.length}")
             }
 
             val rowToSave: SubscriptionStatus = existingByToken?.also { s ->
@@ -332,7 +332,7 @@ internal class SubscriptionTransitionHandlers(
             if (!isReconcileOfExistingCancelled &&
                 (prevStatusId != newStatusId || (shouldExpirePrev) || expiryChanged)) {
                 val historyReason = when {
-                    isPlanChange && (isInApp || existingIsInApp) -> "Purchase coexists: new token=${purchaseDetail.purchaseToken.take(8)}, product=${purchaseDetail.productId}"
+                    isPlanChange && (isInApp || existingIsInApp) -> "Purchase coexists: new tokenLen=${purchaseDetail.purchaseToken.length}, product=${purchaseDetail.productId}"
                     shouldExpirePrev -> "Plan changed from $prevProductId to ${purchaseDetail.productId}"
                     expiryChanged -> "Subscription renewed from ${currentState.name}: billingExpiry $existingBillingExpiry → $newBillingExpiry"
                     else          -> "Payment successful from ${currentState.name}"

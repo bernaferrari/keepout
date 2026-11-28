@@ -76,7 +76,7 @@ class BackupAgent(val context: Context, workerParams: WorkerParameters) :
             return Result.failure()
         }
 
-        Logger.d(LOG_TAG_BACKUP_RESTORE, "begin backup process with file uri: $backupFileUri")
+        Logger.d(LOG_TAG_BACKUP_RESTORE, "begin backup process")
         return withContext(Dispatchers.IO) {
             if (startBackupProcess(backupFileUri)) Result.success() else Result.failure()
         }

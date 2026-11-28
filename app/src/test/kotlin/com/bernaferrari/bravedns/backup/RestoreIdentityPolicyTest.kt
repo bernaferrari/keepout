@@ -128,4 +128,67 @@ class RestoreIdentityPolicyTest {
             }
         }
     }
+    @Test fun `biometric session and app lock trigger packages are not portable`() {
+        val restored = RestoreIdentityPolicy.preferences(mapOf(
+            PersistentState.BIOMETRIC_AUTH to true,
+            PersistentState.BIOMETRIC_AUTH_TIME to 123456L,
+            PersistentState.APP_TRIGGER_PACKAGES to "com.example.one,com.example.two",
+        ))
+
+        assertEquals(true, restored[PersistentState.BIOMETRIC_AUTH])
+        assertEquals(0L, restored[PersistentState.BIOMETRIC_AUTH_TIME])
+        assertEquals("", restored[PersistentState.APP_TRIGGER_PACKAGES])
+    }
+
+    @Test fun `wireguard archive validation accepts exact nonempty configs`() {
+        val database = wireguardDatabaseWithIds(1, 7)
+        val configs = directory.newFolder("wg-valid")
+        File(configs, "1.conf").writeText("[Interface]")
+        File(configs, "7.conf").writeText("[Interface]")
+
+        RestoreIdentityPolicy.validateWireguardArchive(database, configs, AndroidSQLiteDriver())
+    }
+
+    @Test fun `wireguard archive validation rejects missing config`() {
+        val database = wireguardDatabaseWithIds(1, 7)
+        val configs = directory.newFolder("wg-missing")
+        File(configs, "1.conf").writeText("[Interface]")
+
+        assertThrows(IllegalStateException::class.java) {
+            RestoreIdentityPolicy.validateWireguardArchive(database, configs, AndroidSQLiteDriver())
+        }
+    }
+
+    @Test fun `wireguard archive validation rejects orphan config`() {
+        val database = wireguardDatabaseWithIds(1)
+        val configs = directory.newFolder("wg-orphan")
+        File(configs, "1.conf").writeText("[Interface]")
+        File(configs, "9.conf").writeText("[Interface]")
+
+        assertThrows(IllegalStateException::class.java) {
+            RestoreIdentityPolicy.validateWireguardArchive(database, configs, AndroidSQLiteDriver())
+        }
+    }
+
+    @Test fun `wireguard archive validation rejects empty config`() {
+        val database = wireguardDatabaseWithIds(1)
+        val configs = directory.newFolder("wg-empty")
+        File(configs, "1.conf").writeText("")
+
+        assertThrows(IllegalStateException::class.java) {
+            RestoreIdentityPolicy.validateWireguardArchive(database, configs, AndroidSQLiteDriver())
+        }
+    }
+
+    private fun wireguardDatabaseWithIds(vararg ids: Long): File {
+        val database = File(directory.root, "wg-${ids.joinToString("-")}.db")
+        AndroidSQLiteDriver().open(database.path).use { db ->
+            db.prepare("CREATE TABLE WgConfigFiles(id INTEGER PRIMARY KEY NOT NULL)").use { it.step() }
+            ids.forEach { id ->
+                db.prepare("INSERT INTO WgConfigFiles(id) VALUES($id)").use { it.step() }
+            }
+        }
+        return database
+    }
+
 }

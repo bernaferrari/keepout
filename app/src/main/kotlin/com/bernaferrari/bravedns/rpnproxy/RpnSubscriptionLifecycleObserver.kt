@@ -46,7 +46,7 @@ internal class RpnSubscriptionLifecycleObserver(
             ?: data.subscriptionStatus
                 .takeIf { it.purchaseToken.isNotEmpty() }
                 ?.let {
-                    Logger.i(LOG_TAG_PROXY, "$tag; getEffectivePurchaseDetail: reconstructing from subscriptionStatus (token=${it.purchaseToken.take(8)})")
+                    Logger.i(LOG_TAG_PROXY, "$tag; getEffectivePurchaseDetail: reconstructing from subscriptionStatus (tokenLen=${it.purchaseToken.length})")
                     subscriptionStateMachine.createPurchaseDetailFromSubscription(it)
                 }
     }
@@ -116,7 +116,7 @@ internal class RpnSubscriptionLifecycleObserver(
                     return
                 }
                 if (subs?.purchaseDetail == null) {
-                    Logger.i(LOG_TAG_PROXY, "$tag; handleStateChange.Active: purchaseDetail reconstructed from subscriptionStatus (token=${purchaseDetail.purchaseToken.take(8)})")
+                    Logger.i(LOG_TAG_PROXY, "$tag; handleStateChange.Active: purchaseDetail reconstructed from subscriptionStatus (tokenLen=${purchaseDetail.purchaseToken.length})")
                 }
                 // Always call activateRpn here
                 // Even if rpnState is already ENABLED, the entitlement file may be absent

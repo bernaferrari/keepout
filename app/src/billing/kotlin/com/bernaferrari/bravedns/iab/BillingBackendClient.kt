@@ -82,7 +82,7 @@ class BillingBackendClient(
             Logger.v(LOG_IAB, "$TAG $mname [${env.label}]: loaded from SecureIdentityStore (len=${storedAcc.length})")
             return storedAcc
         }
-        return when (val result = refreshIdentity()) {
+        return when (val result = refreshIdentity(env)) {
             is RefreshIdentityResult.Success -> {
                 Logger.i(LOG_IAB, "$TAG $mname [${env.label}]: received from server (len=${result.cid.length})")
                 result.cid
@@ -113,38 +113,44 @@ class BillingBackendClient(
      *
      * Returns an empty string if all sources fail.
      */
-    suspend fun getDeviceId(recvCid: String = ""): String = identityMutex.withLock {
-        if (recvCid.isNotBlank()) return@withLock resolveDidForCidLocked(recvCid).deviceId
-        val (storedCid, storedDid) = identityStore.get(currentEnv())
-        if (!storedCid.isNullOrBlank() && !storedDid.isNullOrBlank()) return@withLock storedDid
-        when (val result = refreshIdentityLocked()) {
-            is RefreshIdentityResult.Success -> result.did
-            else -> ""
+    suspend fun getDeviceId(recvCid: String = ""): String {
+        val env = currentEnv()
+        return identityMutex.withLock {
+            if (recvCid.isNotBlank()) return@withLock resolveDidForCidLocked(recvCid, env).deviceId
+            val (storedCid, storedDid) = identityStore.get(env)
+            if (!storedCid.isNullOrBlank() && !storedDid.isNullOrBlank()) return@withLock storedDid
+            when (val result = refreshIdentityLocked(env)) {
+                is RefreshIdentityResult.Success -> result.did
+                else -> ""
+            }
         }
     }
 
-    suspend fun reconcileDidForCid(cid: String): DidResult = identityMutex.withLock {
-        resolveDidForCidLocked(cid)
+    suspend fun reconcileDidForCid(cid: String): DidResult {
+        val env = currentEnv()
+        return identityMutex.withLock { resolveDidForCidLocked(cid, env) }
     }
 
-    private suspend fun resolveDidForCidLocked(cid: String): DidResult {
+    private suspend fun resolveDidForCidLocked(cid: String, env: SecureIdentityStore.Env): DidResult {
         if (cid.isBlank()) return DidResult.error(-1)
-        val env = currentEnv()
         val (storedCid, storedDid) = identityStore.get(env)
         if (!storedCid.isNullOrBlank() && storedCid != cid) {
             Logger.e(LOG_IAB, "$TAG: refusing to rebind device identity to another account")
             return DidResult.error(409)
         }
         if (storedCid == cid && !storedDid.isNullOrBlank()) return DidResult(storedDid)
-        val result = createOrRegisterDid(cid, storedDid.orEmpty())
+        val result = createOrRegisterDid(cid, storedDid.orEmpty(), env)
         if (result.isSuccess) identityStore.save(env, cid, result.deviceId)
         return result
     }
 
-    suspend fun getDeviceIdForCid(cid: String): String = identityMutex.withLock {
-        if (cid.isBlank()) return@withLock ""
-        val (storedCid, storedDid) = identityStore.get(currentEnv())
-        if (storedCid == cid) storedDid.orEmpty() else ""
+    suspend fun getDeviceIdForCid(cid: String): String {
+        val env = currentEnv()
+        return identityMutex.withLock {
+            if (cid.isBlank()) return@withLock ""
+            val (storedCid, storedDid) = identityStore.get(env)
+            if (storedCid == cid) storedDid.orEmpty() else ""
+        }
     }
 
     /**
@@ -158,7 +164,7 @@ class BillingBackendClient(
             Logger.d(LOG_IAB, "$TAG $mname [${env.label}]: loaded from SecureIdentityStore (cidLen=${storedAcc.length}, didLen=${storedDev.length})")
             return RefreshIdentityResult.Success(storedAcc, storedDev)
         }
-        val result = refreshIdentity()
+        val result = refreshIdentity(env)
         when (result) {
             is RefreshIdentityResult.Success -> Logger.i(LOG_IAB, "$TAG $mname [${env.label}]: obtained from server and persisted (cidLen=${result.cid.length}, didLen=${result.did.length})")
             is RefreshIdentityResult.Unauthorized -> Logger.e(LOG_IAB, "$TAG $mname [${env.label}]: 401 unauthorized; identity unavailable")
@@ -168,13 +174,16 @@ class BillingBackendClient(
         return result
     }
 
-    suspend fun createOrRegisterCid(existingCid: String = ""): CidResult =
-        entitlementApi.createOrRegisterCid(existingCid)
+    suspend fun createOrRegisterCid(
+        existingCid: String = "",
+        env: SecureIdentityStore.Env = currentEnv(),
+    ): CidResult = entitlementApi.createOrRegisterCid(existingCid, env)
 
     suspend fun createOrRegisterDid(
         accountId: String,
-        existingDeviceId: String = ""
-    ): DidResult = entitlementApi.createOrRegisterDid(accountId, existingDeviceId)
+        existingDeviceId: String = "",
+        env: SecureIdentityStore.Env = currentEnv(),
+    ): DidResult = entitlementApi.createOrRegisterDid(accountId, existingDeviceId, env)
 
     /**
      * One-time migration for users upgrading from a build that stored the identity in the
@@ -184,13 +193,13 @@ class BillingBackendClient(
      * the tunnel is up; otherwise [PersistentState.appTestMode]. Idempotent once the
      * legacy file is gone.
      */
-    private suspend fun migrateIdentityIfNeeded() = withContext(identityDispatcher) {
+    private suspend fun migrateIdentityIfNeeded(fallbackEnv: SecureIdentityStore.Env) = withContext(identityDispatcher) {
         if (!identityStore.hasLegacyIdentity()) return@withContext
 
         val (legacyCid, legacyDid) = identityStore.readLegacy()
         if (legacyCid.isNullOrBlank() || legacyDid.isNullOrBlank()) {
             Logger.w(LOG_IAB, "$TAG migrateIdentityIfNeeded: legacy identity blank/corrupt; deleting without migration")
-            identityStore.migrateFromLegacy(currentEnv())
+            identityStore.migrateFromLegacy(fallbackEnv)
             return@withContext
         }
 
@@ -202,19 +211,18 @@ class BillingBackendClient(
                     "(cidLen=${legacyCid.length}, didLen=${legacyDid.length})")
                 if (isTest) SecureIdentityStore.Env.TEST else SecureIdentityStore.Env.PROD
             } else {
-                val isTest = persistentState.appTestMode
-                Logger.i(LOG_IAB, "$TAG migrateIdentityIfNeeded: tunnel unavailable, using appTestMode=$isTest as env " +
+                Logger.i(LOG_IAB, "$TAG migrateIdentityIfNeeded: tunnel unavailable, using captured env=${fallbackEnv.label} " +
                     "(cidLen=${legacyCid.length}, didLen=${legacyDid.length})")
-                if (isTest) SecureIdentityStore.Env.TEST else SecureIdentityStore.Env.PROD
+                fallbackEnv
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: IOException) {
-            val isTest = persistentState.appTestMode
-            Logger.w(LOG_IAB, "$TAG migrateIdentityIfNeeded: entitlement lookup failed (${e.message}); falling back to appTestMode=$isTest", e)
-            if (isTest) SecureIdentityStore.Env.TEST else SecureIdentityStore.Env.PROD
+            Logger.w(LOG_IAB, "$TAG migrateIdentityIfNeeded: entitlement lookup failed (${e.javaClass.simpleName}); falling back to captured env=${fallbackEnv.label}")
+            fallbackEnv
         } catch (e: IllegalStateException) {
-            val isTest = persistentState.appTestMode
-            Logger.w(LOG_IAB, "$TAG migrateIdentityIfNeeded: entitlement lookup failed (${e.message}); falling back to appTestMode=$isTest", e)
-            if (isTest) SecureIdentityStore.Env.TEST else SecureIdentityStore.Env.PROD
+            Logger.w(LOG_IAB, "$TAG migrateIdentityIfNeeded: entitlement lookup failed (${e.javaClass.simpleName}); falling back to captured env=${fallbackEnv.label}")
+            fallbackEnv
         }
 
         identityStore.migrateFromLegacy(env)
@@ -228,20 +236,21 @@ class BillingBackendClient(
      *   [RefreshIdentityResult.Conflict] when the server returns HTTP 409 on either step.
      *   [RefreshIdentityResult.Failure] for all other failures (transient, network, etc.).
      */
-    suspend fun refreshIdentity(): RefreshIdentityResult =
-        identityMutex.withLock { refreshIdentityLocked() }
+    suspend fun refreshIdentity(): RefreshIdentityResult = refreshIdentity(currentEnv())
+
+    internal suspend fun refreshIdentity(env: SecureIdentityStore.Env): RefreshIdentityResult =
+        identityMutex.withLock { refreshIdentityLocked(env) }
 
     // Caller holds identityMutex. Mutex is deliberately not reentrant.
-    private suspend fun refreshIdentityLocked(): RefreshIdentityResult {
-        migrateIdentityIfNeeded()
-        val env = currentEnv()
+    private suspend fun refreshIdentityLocked(env: SecureIdentityStore.Env): RefreshIdentityResult {
+        migrateIdentityIfNeeded(env)
         val (storedCid, storedDid) = identityStore.get(env)
-        val cid = if (storedCid.isNullOrBlank()) createOrRegisterCid() else CidResult(storedCid)
+        val cid = if (storedCid.isNullOrBlank()) createOrRegisterCid(env = env) else CidResult(storedCid)
         if (!cid.isSuccess) return identityFailure(cid.errorCode)
         val did = if (storedCid == cid.accountId && !storedDid.isNullOrBlank()) {
             DidResult(storedDid)
         } else {
-            createOrRegisterDid(cid.accountId, "")
+            createOrRegisterDid(cid.accountId, "", env)
         }
         if (!did.isSuccess) return identityFailure(did.errorCode)
         if (storedCid != cid.accountId || storedDid != did.deviceId) {

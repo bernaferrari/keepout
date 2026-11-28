@@ -54,6 +54,7 @@ import android.net.Uri
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [28])
+@org.robolectric.annotation.SQLiteMode(org.robolectric.annotation.SQLiteMode.Mode.NATIVE)
 class RestoreAgentTest {
 
     @get:Rule
@@ -164,6 +165,7 @@ class RestoreAgentTest {
         mockkObject(RestoreIdentityPolicy)
         every { RestoreIdentityPolicy.preferences(any()) } answers { firstArg() }
         every { RestoreIdentityPolicy.prepareDatabase(any(), any(), any()) } returns Unit
+        every { RestoreIdentityPolicy.validateWireguardArchive(any(), any(), any()) } returns Unit
         coEvery { persistentState.restorePreferencesAndAwait(any()) } throws IOException("preference restore failed")
         val backup = restorableBackupZip()
         val restoreDirectory = File(context.filesDir, "restore-$RESTORE_WORKER_ID")

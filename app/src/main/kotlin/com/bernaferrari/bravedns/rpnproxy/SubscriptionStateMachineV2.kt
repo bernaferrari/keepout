@@ -549,7 +549,7 @@ class SubscriptionStateMachineV2(
                     ) ?: return@mapNotNull null
 
                     val targetState = deriveStateFromPlay(detail, purchase)
-                    Logger.d(LOG_IAB, "$TAG: reconcile token=${purchase.purchaseToken.take(8)}, playExpiry=$playExpiry, targetState=${targetState.name}, currentState=${currentMachineState.name}")
+                    Logger.d(LOG_IAB, "$TAG: reconcile tokenLen=${purchase.purchaseToken.length}, playExpiry=$playExpiry, targetState=${targetState.name}, currentState=${currentMachineState.name}")
 
                     val isInApp = detail.productType == BillingProductType.INAPP ||
                         isInAppProduct(detail.productId)
@@ -600,7 +600,7 @@ class SubscriptionStateMachineV2(
 
                     val reconciledDetail = detail.copy(expiryTime = effectiveExpiry)
                     if (isResubscription) {
-                        Logger.i(LOG_IAB, "$TAG: reconcile: SUBS resubscription detected, DB is CANCELLED but Play isAutoRenewing=true for token=${detail.purchaseToken.take(8)}, proceeding with PaymentSuccessful")
+                        Logger.i(LOG_IAB, "$TAG: reconcile: SUBS resubscription detected, DB is CANCELLED but Play isAutoRenewing=true for tokenLen=${detail.purchaseToken.length}, proceeding with PaymentSuccessful")
                     }
 
                     val isPlayCancelled = targetState == SubscriptionState.Cancelled
@@ -618,7 +618,7 @@ class SubscriptionStateMachineV2(
                         SubscriptionState.Revoked  -> SubscriptionEvent.SubscriptionRevoked
 
                         else -> {
-                            Logger.w(LOG_IAB, "$TAG: reconcile: unmapped state ${targetState.name} for token ${detail.purchaseToken.take(8)}, skipping")
+                            Logger.w(LOG_IAB, "$TAG: reconcile: unmapped state ${targetState.name} for tokenLen=${detail.purchaseToken.length}, skipping")
                             null
                         }
                     } ?: return@mapNotNull null
@@ -638,7 +638,7 @@ class SubscriptionStateMachineV2(
         }).first()
 
         Logger.i(LOG_IAB, "$TAG: reconcile: electing best action for state machine: " +
-            "token=${bestAction.detail.purchaseToken.take(8)}, prod=${bestAction.detail.productId}, " +
+            "tokenLen=${bestAction.detail.purchaseToken.length}, prod=${bestAction.detail.productId}, " +
             "type=${bestAction.detail.productType}, expiry=${bestAction.detail.expiryTime}")
 
         actions.forEach { action ->
@@ -662,7 +662,7 @@ class SubscriptionStateMachineV2(
                     }
                 }
             } catch (e: Exception) {
-                Logger.e(LOG_IAB, "$TAG: reconcile: error processing action for token ${action.detail.purchaseToken.take(8)}: ${e.message}", e)
+                Logger.e(LOG_IAB, "$TAG: reconcile: error processing action for tokenLen=${action.detail.purchaseToken.length}: ${e.message}", e)
             }
         }
 

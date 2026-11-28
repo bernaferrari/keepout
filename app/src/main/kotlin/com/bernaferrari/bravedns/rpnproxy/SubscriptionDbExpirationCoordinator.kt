@@ -62,7 +62,7 @@ internal class SubscriptionDbExpirationCoordinator(
                 if (currentInMemoryStatus != SubscriptionStatus.SubscriptionState.STATE_CANCELLED.id) {
                     Logger.d(LOG_IAB, "$tag: updateCancelledStatusInDb: correcting in-memory status " +
                         "from ${SubscriptionStatus.SubscriptionState.fromId(currentInMemoryStatus ?: -1).name} " +
-                        "to CANCELLED for token ${detail.purchaseToken.take(8)}")
+                        "to CANCELLED for tokenLen=${detail.purchaseToken.length}")
                     stateMachine.updateData(SubscriptionStateMachineV2.SubscriptionData(existing, detail))
                 }
                 return
@@ -81,7 +81,7 @@ internal class SubscriptionDbExpirationCoordinator(
                 toStatusId     = SubscriptionStatus.SubscriptionState.STATE_CANCELLED.id,
                 reason         = "Play: autoRenewing=false (cancelled, access until billingExpiry=${existing.billingExpiry})"
             )
-            Logger.i(LOG_IAB, "$tag: updateCancelledStatusInDb: status updated to CANCELLED for token ${detail.purchaseToken.take(8)}, billingExpiry=${existing.billingExpiry}")
+            Logger.i(LOG_IAB, "$tag: updateCancelledStatusInDb: status updated to CANCELLED for tokenLen=${detail.purchaseToken.length}, billingExpiry=${existing.billingExpiry}")
         } catch (e: Exception) {
             Logger.e(LOG_IAB, "$tag: updateCancelledStatusInDb: ${e.message}", e)
         }
@@ -161,7 +161,7 @@ internal class SubscriptionDbExpirationCoordinator(
                         toStatusId     = SubscriptionStatus.SubscriptionState.STATE_EXPIRED.id,
                         reason         = "Play returned empty SUBS snapshot; subscription no longer active on Play"
                     )
-                    Logger.i(LOG_IAB, "$tag: expireStaleSubsFromDb: expired row id=${sub.id}, productId=${sub.productId}, token=${sub.purchaseToken.take(8)}")
+                    Logger.i(LOG_IAB, "$tag: expireStaleSubsFromDb: expired row id=${sub.id}, productId=${sub.productId}, tokenLen=${sub.purchaseToken.length}")
                 } catch (e: Exception) {
                     Logger.e(LOG_IAB, "$tag: expireStaleSubsFromDb: error expiring row id=${sub.id}: ${e.message}", e)
                 }
@@ -250,7 +250,7 @@ internal class SubscriptionDbExpirationCoordinator(
                         toStatusId = SubscriptionStatus.SubscriptionState.STATE_EXPIRED.id,
                         reason = "Token absent from Play SUBS snapshot (revoked, refunded, or superseded)"
                     )
-                    Logger.i(LOG_IAB, "$tag: expireOrphanedSubsFromDb: expired id=${sub.id}, token=${sub.purchaseToken.take(8)}")
+                    Logger.i(LOG_IAB, "$tag: expireOrphanedSubsFromDb: expired id=${sub.id}, tokenLen=${sub.purchaseToken.length}")
                 } catch (e: Exception) {
                     Logger.e(LOG_IAB, "$tag: expireOrphanedSubsFromDb: error expiring id=${sub.id}: ${e.message}", e)
                 }
@@ -360,7 +360,7 @@ internal class SubscriptionDbExpirationCoordinator(
                         reason = reason
                     )
                     Logger.i(LOG_IAB, "$tag: expireStaleInAppFromDb: expired id=${sub.id}, " +
-                        "productId=${sub.productId}, token=${sub.purchaseToken.take(8)}, reason=$reason")
+                        "productId=${sub.productId}, tokenLen=${sub.purchaseToken.length}, reason=$reason")
                     expiredCount++
                     expiredTokens.add(sub.purchaseToken)
                 } catch (e: Exception) {
@@ -385,7 +385,7 @@ internal class SubscriptionDbExpirationCoordinator(
                                 LOG_IAB,
                                 "$tag: expireStaleInAppFromDb: state machine re-pointed to " +
                                 "still-valid sub id=${validSub.id}, " +
-                                "token=${validSub.purchaseToken.take(8)}"
+                                "tokenLen=${validSub.purchaseToken.length}"
                             )
                             // activate RPN with the elected valid subscription
                             scope.launch {

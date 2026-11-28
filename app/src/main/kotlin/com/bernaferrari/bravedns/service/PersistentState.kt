@@ -72,6 +72,8 @@ class PersistentState(context: Context) {
         const val NOTIFICATION_PERMISSION = "notification_permission_request"
         const val EXCLUDE_APPS_IN_PROXY = "exclude_apps_in_proxy"
         const val BIOMETRIC_AUTH = "biometric_authentication"
+        const val BIOMETRIC_AUTH_TIME = "biometric_auth_time"
+        const val APP_TRIGGER_PACKAGES = "app_trigger_packages"
         const val ANTI_CENSORSHIP_TYPE = "dial_strategy"
         const val RETRY_STRATEGY = "retry_strategy"
         const val ENDPOINT_INDEPENDENCE = "endpoint_independence"
@@ -292,7 +294,7 @@ class PersistentState(context: Context) {
     var privateIps by store.boolean("private_ips", false)
 
     // biometric last auth time
-    var biometricAuthTime by store.long("biometric_auth_time", INIT_TIME_MS)
+    var biometricAuthTime by store.long(BIOMETRIC_AUTH_TIME, INIT_TIME_MS)
 
     // go logger level, default 3 -> info
     var goLoggerLevel by store.long("go_logger_level", 3)
@@ -412,7 +414,7 @@ class PersistentState(context: Context) {
     var downloadIpInfo by store.boolean("download_ip_info", Utilities.isPlayStoreFlavour())
 
     // user setting to allow only added packages can trigger the app
-    var appTriggerPackages by store.string("app_trigger_packages", "")
+    var appTriggerPackages by store.string(APP_TRIGGER_PACKAGES, "")
 
     // last key rotation time
     var pipKeyRotationTime by store.long("pip_key_rotation_time", INIT_TIME_MS)

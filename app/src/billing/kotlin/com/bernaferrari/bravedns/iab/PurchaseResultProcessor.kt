@@ -108,7 +108,7 @@ internal class PurchaseResultProcessor(
                                                 var isRegistered = false
 
                                                 if (accountId.isNullOrBlank()) {
-                                                    loge(mname, "obfuscatedAccountId missing from purchase ${purchase.purchaseToken.take(8)}; skipping registerDevice")
+                                                    loge(mname, "obfuscatedAccountId missing from purchase ${purchase.purchaseToken.length}; skipping registerDevice")
                                                     return@forEach
                                                 }
                                                 if (deviceId == null || accountId != storedAccId) {
@@ -127,9 +127,9 @@ internal class PurchaseResultProcessor(
                                                     isRegistered = true
                                                 }
                                                 try {
-                                                    logd(mname, "registerDevice for new token=${purchase.purchaseToken.take(8)}, accountId-len=${accountId.length}, deviceId-len=${deviceId?.length}")
+                                                    logd(mname, "registerDevice for new tokenLen=${purchase.purchaseToken.length}, accountId-len=${accountId.length}, deviceId-len=${deviceId?.length}")
                                                     if (deviceId == null) {
-                                                        loge(mname, "deviceId missing from purchase ${purchase.purchaseToken.take(8)}; skipping registerDevice")
+                                                        loge(mname, "deviceId missing from purchase ${purchase.purchaseToken.length}; skipping registerDevice")
                                                     } else {
                                                         if (!isRegistered) registerDevice(accountId, deviceId)
                                                     }
@@ -286,13 +286,13 @@ internal class PurchaseResultProcessor(
                                 val updatedDetail = try {
                                     queryEntitlementFromServer(effectiveAccountId, deviceId, purchaseDetailForQuery)
                                 } catch (serverEx: java.io.IOException) {
-                                    loge(mname, "server entitlement check failed for token=${sub.purchaseToken.take(8)}: ${serverEx.message}", serverEx)
+                                    loge(mname, "server entitlement check failed for tokenLen=${sub.purchaseToken.length}: ${serverEx.message}", serverEx)
                                     serverConfirmedValidTokens.add(sub.purchaseToken)
                                     continue
                                 }
 
                                 if (updatedDetail.payload.isNotEmpty() && updatedDetail.payload != sub.developerPayload) {
-                                    logd(mname, "INAPP token=${sub.purchaseToken.take(8)}: payload updated from server, syncing...")
+                                    logd(mname, "INAPP tokenLen=${sub.purchaseToken.length}: payload updated from server, syncing...")
                                     subscriptionStateMachine.paymentSuccessful(updatedDetail)
                                 }
 
@@ -300,27 +300,27 @@ internal class PurchaseResultProcessor(
                                     updatedDetail.payload.isEmpty() &&
                                     sub.billingExpiry > 0L
                                 if (serverAuthoritativelyExpired) {
-                                    logd(mname, "INAPP token=${sub.purchaseToken.take(8)}: server authoritatively " +
+                                    logd(mname, "INAPP tokenLen=${sub.purchaseToken.length}: server authoritatively " +
                                         "confirmed expired (expiryTime=0, payload cleared); will expire")
                                 } else {
                                     val tunnelExpiry: Long = com.bernaferrari.bravedns.rpnproxy.RpnProxyManager.getExpiryFromPayload(updatedDetail.payload) ?: 0L
                                     val billingKnownExpired = sub.billingExpiry > 0L &&
                                         sub.billingExpiry != Long.MAX_VALUE &&
                                         sub.billingExpiry <= now
-                                    logd(mname, "INAPP entitlement for token=${sub.purchaseToken.take(8)}: " +
+                                    logd(mname, "INAPP entitlement for tokenLen=${sub.purchaseToken.length}: " +
                                         "tunnelExpiry=$tunnelExpiry, billingExpiry=${sub.billingExpiry}, " +
-                                        "now=$now, billingKnownExpired=$billingKnownExpired, did=${deviceId.take(8)}")
+                                        "now=$now, billingKnownExpired=$billingKnownExpired, did=${deviceId.length}")
                                     if (tunnelExpiry > now) {
-                                        logd(mname, "INAPP token=${sub.purchaseToken.take(8)} server-confirmed valid " +
+                                        logd(mname, "INAPP tokenLen=${sub.purchaseToken.length} server-confirmed valid " +
                                             "(tunnelExpiry=$tunnelExpiry); skipping expire")
                                         serverConfirmedValidTokens.add(sub.purchaseToken)
                                     } else if (!billingKnownExpired) {
-                                        logd(mname, "INAPP token=${sub.purchaseToken.take(8)}: tunnelExpiry expired/zero " +
+                                        logd(mname, "INAPP tokenLen=${sub.purchaseToken.length}: tunnelExpiry expired/zero " +
                                             "but billing window not expired (billingExpiry=${sub.billingExpiry}); " +
                                             "preserving (fail-safe — internet/server issues must not expire a valid purchase)")
                                         serverConfirmedValidTokens.add(sub.purchaseToken)
                                     } else {
-                                        logd(mname, "INAPP token=${sub.purchaseToken.take(8)}: tunnelExpiry=$tunnelExpiry " +
+                                        logd(mname, "INAPP tokenLen=${sub.purchaseToken.length}: tunnelExpiry=$tunnelExpiry " +
                                             "and billing=${sub.billingExpiry} both expired; will expire")
                                     }
                                 }
@@ -434,7 +434,7 @@ internal class PurchaseResultProcessor(
         val purchaseExpiryMap: Map<String, Long> = normalized.associate { purchase ->
             val offerDetails = detailFactory.resolveOfferDetailsForPurchase(purchase)
             val expiry = detailFactory.calculateExpiryTime(purchase, offerDetails)
-            logd(mname, "expiry for ${purchase.purchaseToken.take(8)}: " +
+            logd(mname, "expiry for ${purchase.purchaseToken.length}: " +
                     "productId=${purchase.products.firstOrNull()}, " +
                     "expiry=$expiry")
             purchase.purchaseToken to expiry
@@ -461,7 +461,7 @@ internal class PurchaseResultProcessor(
             for (purchase in unackedSubs) {
                 val count = unackedSeenCount.merge(purchase.purchaseToken, 1, Int::plus) ?: 1
                 val escalate = count >= InAppBillingHandler.UNACK_ESCALATION_THRESHOLD
-                logd(mname, "SUBS token=${purchase.purchaseToken.take(8)} unacked: " +
+                logd(mname, "SUBS tokenLen=${purchase.purchaseToken.length} unacked: " +
                         "seenCount=$count/${InAppBillingHandler.UNACK_ESCALATION_THRESHOLD}, escalate=$escalate")
                 if (escalate) {
                     unackedSeenCount.remove(purchase.purchaseToken)
@@ -490,11 +490,11 @@ internal class PurchaseResultProcessor(
                     loge(mname, "subsProcessor not ready; cannot escalate ${subsToEscalate.size} SUBS token(s)")
                 } else {
                     subsToEscalate.forEach { purchase ->
-                        logd(mname, "SUBS token=${purchase.purchaseToken.take(8)} escalating to server ack")
+                        logd(mname, "SUBS tokenLen=${purchase.purchaseToken.length} escalating to server ack")
                         try {
                             processor.process(purchase, shouldEscalateToServer = true)
                         } catch (e: IllegalStateException) {
-                            loge(mname, "err escalating SUBS token=${purchase.purchaseToken.take(8)}: ${e.message}", e)
+                            loge(mname, "err escalating SUBS tokenLen=${purchase.purchaseToken.length}: ${e.message}", e)
                         }
                     }
                 }
@@ -525,7 +525,7 @@ internal class PurchaseResultProcessor(
                 try {
                     processSinglePurchase(purchase)
                 } catch (e: IllegalStateException) {
-                    loge(mname, "err processing one-time purchase ${purchase.purchaseToken.take(8)}: ${e.message}", e)
+                    loge(mname, "err processing one-time purchase ${purchase.purchaseToken.length}: ${e.message}", e)
                 }
             }
             val oneTimePlayTokens = oneTimePurchases.map { it.purchaseToken }.toSet()
@@ -552,7 +552,7 @@ internal class PurchaseResultProcessor(
 
         val count = unackedSeenCount.merge(purchase.purchaseToken, 1, Int::plus) ?: 1
         val escalate = count >= InAppBillingHandler.UNACK_ESCALATION_THRESHOLD
-        logd(mname, "INAPP token=${purchase.purchaseToken.take(8)} unacked: " +
+        logd(mname, "INAPP tokenLen=${purchase.purchaseToken.length} unacked: " +
                 "seenCount=$count/${InAppBillingHandler.UNACK_ESCALATION_THRESHOLD}, escalate=$escalate")
 
         if (escalate) {

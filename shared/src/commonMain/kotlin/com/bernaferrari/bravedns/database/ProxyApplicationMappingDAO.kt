@@ -49,6 +49,9 @@ interface ProxyApplicationMappingDAO {
     @Query("select * from ProxyApplicationMapping")
     suspend fun getWgAppMapping(): List<ProxyApplicationMapping>
 
+    @Query("select * from ProxyApplicationMapping where uid = :uid and packageName = :packageName")
+    suspend fun mappingsForPackage(uid: Int, packageName: String): List<ProxyApplicationMapping>
+
     @Query("select * from ProxyApplicationMapping order by lower(appName), lower(packageName), uid")
     fun getWgAppMappingFlow(): Flow<List<ProxyApplicationMapping>>
 
@@ -81,36 +84,36 @@ interface ProxyApplicationMappingDAO {
     fun observeAppCountById(id: String): Flow<Int>
 
     @Query(
-        "update ProxyApplicationMapping set proxyId = :cfgId, proxyName = :cfgName where uid = :uid"
+        "update or replace ProxyApplicationMapping set proxyId = :cfgId, proxyName = :cfgName where uid = :uid"
     )
     suspend fun updateProxyIdForApp(uid: Int, cfgId: String, cfgName: String)
 
     @Query(
-        "update ProxyApplicationMapping set proxyId = :cfgId, proxyName = :cfgName where uid = :uid and packageName = :packageName"
+        "update or replace ProxyApplicationMapping set proxyId = :cfgId, proxyName = :cfgName where uid = :uid and packageName = :packageName"
     )
     suspend fun updateProxyIdForPackage(uid: Int, packageName: String, cfgId: String, cfgName: String)
 
-    @Query("update ProxyApplicationMapping set proxyId = '', proxyName = '' where proxyId = :cfgId")
+    @Query("update or replace ProxyApplicationMapping set proxyId = '', proxyName = '' where proxyId = :cfgId")
     suspend fun removeAllAppsForProxy(cfgId: String)
 
-    @Query("update ProxyApplicationMapping set proxyId = '', proxyName = '' where proxyId = 'wg%'")
+    @Query("update or replace ProxyApplicationMapping set proxyId = '', proxyName = '' where proxyId glob 'wg[0-9]*' and substr(proxyId,3) not glob '*[^0-9]*'")
     suspend fun removeAllWgProxies()
 
-    @Query("update ProxyApplicationMapping set proxyId = :cfgId, proxyName = :cfgName")
+    @Query("update or replace ProxyApplicationMapping set proxyId = :cfgId, proxyName = :cfgName")
     suspend fun updateProxyForAllApps(cfgId: String, cfgName: String = "")
 
     @Query("update ProxyApplicationMapping set proxyName = :proxyName where proxyId = :proxyId")
     suspend fun updateProxyNameForProxyId(proxyId: String, proxyName: String)
 
     @Query(
-        "update ProxyApplicationMapping set proxyId = :cfgId, proxyName = :cfgName where proxyId = ''"
+        "update or replace ProxyApplicationMapping set proxyId = :cfgId, proxyName = :cfgName where proxyId = ''"
     )
     suspend fun updateProxyForUnselectedApps(cfgId: String, cfgName: String = "")
 
-    @Query("update ProxyApplicationMapping set uid = :uid where packageName = :packageName")
-    suspend fun updateUidForApp(uid: Int, packageName: String)
+    @Query("update or replace ProxyApplicationMapping set uid = :newUid where uid = :oldUid and packageName = :packageName")
+    suspend fun updateUidForApp(oldUid: Int, newUid: Int, packageName: String)
 
-    @Query("update ProxyApplicationMapping set uid = :newUid where uid = :oldUid")
+    @Query("update or replace ProxyApplicationMapping set uid = :newUid where uid = :oldUid")
     suspend fun tombstoneApp(oldUid: Int, newUid: Int)
 
     @Query(

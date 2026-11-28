@@ -71,7 +71,7 @@ internal class PurchaseDetailFactory(
 
         val accountId = purchase.accountIdentifiers?.obfuscatedAccountId.orEmpty()
         if (accountId.isBlank()) {
-            loge("buildSubsPurchaseDetailInline", "obfuscatedAccountId blank for SUBS token=${purchase.purchaseToken.take(8)}; was launchFlow called?")
+            loge("buildSubsPurchaseDetailInline", "obfuscatedAccountId blank for SUBS tokenLen=${purchase.purchaseToken.length}; was launchFlow called?")
         }
         return PurchaseDetail(
             productId = purchase.products.firstOrNull().orEmpty(),
@@ -101,7 +101,7 @@ internal class PurchaseDetailFactory(
         val storeEntry = storeProductDetails.find { it.productDetail.productId == productId }
         val accountId = purchase.accountIdentifiers?.obfuscatedAccountId.orEmpty()
         if (accountId.isBlank()) {
-            loge("buildInAppPurchaseDetailInline", "obfuscatedAccountId blank for INAPP token=${purchase.purchaseToken.take(8)}, was launchFlow called?")
+            loge("buildInAppPurchaseDetailInline", "obfuscatedAccountId blank for INAPP tokenLen=${purchase.purchaseToken.length}, was launchFlow called?")
         }
         return PurchaseDetail(
             productId = productId,

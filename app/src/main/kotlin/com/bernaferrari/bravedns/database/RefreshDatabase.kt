@@ -535,7 +535,7 @@ internal constructor(
             FirewallManager.updateUidAndResetTombstone(oldUid, ai.uid, pkg)
             IpRulesManager.updateUids(listOf(oldUid), listOf(ai.uid))
             DomainRulesManager.updateUids(listOf(oldUid), listOf(ai.uid))
-            ProxyManager.updateApp(ai.uid, ai.packageName)
+            ProxyManager.updateApp(oldUid, ai.uid, ai.packageName)
             Logger.i(LOG_TAG_APP_DB, "insertApp: $uid is tombstone ($oldUid), reset ts")
             return
         }
@@ -622,7 +622,7 @@ internal constructor(
 
         packagesToUpdate.forEach { old ->
             val newInfo = FirewallManager.getAppInfoByPackage(old.packageName) ?: return@forEach
-            ProxyManager.updateApp(newInfo.uid, old.packageName)
+            ProxyManager.updateApp(old.uid, newInfo.uid, old.packageName)
         }
 
         packagesToTombstone.forEach {

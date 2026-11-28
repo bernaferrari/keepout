@@ -180,7 +180,7 @@ internal class SubscriptionPurchaseProcessor(
         val accountId   = purchase.accountIdentifiers?.obfuscatedAccountId.orEmpty()
 
         if (accountId.isEmpty()) {
-            loge(mname, "accountId empty for purchase token ${purchase.purchaseToken.take(8)}")
+            loge(mname, "accountId empty for purchase")
         } else {
             reconcileCidDid(accountId)
         }
@@ -222,7 +222,7 @@ internal class SubscriptionPurchaseProcessor(
      */
     suspend fun process(purchase: Purchase, shouldEscalateToServer: Boolean = false) {
         val mname = "process"
-        logd(mname, "SUBS token=${purchase.purchaseToken.take(8)}, " +
+        logd(mname, "SUBS tokenLen=${purchase.purchaseToken.length}, " +
                 "state=${purchase.purchaseState}, ack=${purchase.isAcknowledged}, " +
                 "escalate=$shouldEscalateToServer")
 
@@ -230,7 +230,7 @@ internal class SubscriptionPurchaseProcessor(
             Purchase.PurchaseState.PURCHASED -> processSubsPurchased(purchase, shouldEscalateToServer)
 
             Purchase.PurchaseState.PENDING -> {
-                logd(mname, "SUBS pending for token=${purchase.purchaseToken.take(8)}")
+                logd(mname, "SUBS pending for tokenLen=${purchase.purchaseToken.length}")
                 try {
                     val pd = buildPurchaseDetail(purchase) ?: return
                     subscriptionStateMachine.completePurchase(pd)
@@ -240,12 +240,12 @@ internal class SubscriptionPurchaseProcessor(
             }
 
             Purchase.PurchaseState.UNSPECIFIED_STATE -> {
-                loge(mname, "SUBS state UNSPECIFIED for token=${purchase.purchaseToken.take(8)}")
+                loge(mname, "SUBS state UNSPECIFIED for tokenLen=${purchase.purchaseToken.length}")
                 safeNotifyFailed("SUBS purchase state unspecified", null)
             }
 
             else -> {
-                loge(mname, "SUBS unknown state ${purchase.purchaseState} for token=${purchase.purchaseToken.take(8)}")
+                loge(mname, "SUBS unknown state ${purchase.purchaseState} for tokenLen=${purchase.purchaseToken.length}")
                 safeNotifyFailed("Unknown SUBS purchase state: ${purchase.purchaseState}", null)
             }
         }
@@ -275,7 +275,7 @@ internal class SubscriptionPurchaseProcessor(
             // Record the pending state so the state machine doesn't get stuck, then
             // wait for the next queryPurchasesAsync cycle will re-deliver this purchase
             // and InAppBillingHandler will increment the seen-count until escalation.
-            logd(mname, "SUBS token=${purchase.purchaseToken.take(8)} unacknowledged " +
+            logd(mname, "SUBS tokenLen=${purchase.purchaseToken.length} unacknowledged " +
                     "but below escalation threshold, staying PurchasePending, " +
                     "waiting for next Play query cycle")
             try {
@@ -288,7 +288,7 @@ internal class SubscriptionPurchaseProcessor(
         }
 
         // Threshold crossed: server acknowledgement required.
-        logd(mname, "SUBS token=${purchase.purchaseToken.take(8)} unacknowledged after " +
+        logd(mname, "SUBS tokenLen=${purchase.purchaseToken.length} unacknowledged after " +
                 "threshold reached, calling server ack")
         try {
             val accountId = purchase.accountIdentifiers?.obfuscatedAccountId ?: ""
@@ -308,17 +308,15 @@ internal class SubscriptionPurchaseProcessor(
             )
 
             if (ackOk) {
-                logd(mname, "SUBS token=${purchase.purchaseToken.take(8)} server ack succeeded")
+                logd(mname, "SUBS tokenLen=${purchase.purchaseToken.length} server ack succeeded")
                 // paymentSuccessful -> handlePaymentSuccessful handles the full DB
                 // upsert, state-machine transition to Active, and RPN activation.
                 // Skip completePurchase to prevent a redundant DB write + the
                 // transient PurchasePending state between the two calls.
                 subscriptionStateMachine.paymentSuccessful(pdWithPayload)
             } else {
-                loge(mname, "SUBS token=${purchase.purchaseToken.take(8)} server ack failed, payload: $developerPayload")
-                subscriptionStateMachine.purchaseFailed(
-                    "Server acknowledgement failed: $developerPayload", null
-                )
+                loge(mname, "SUBS tokenLen=${purchase.purchaseToken.length} server ack failed")
+                subscriptionStateMachine.purchaseFailed("Server acknowledgement failed", null)
             }
         } catch (e: java.io.IOException) {
             loge(mname, "error acknowledging SUBS: ${e.message}", e)
