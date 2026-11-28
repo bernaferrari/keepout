@@ -21,6 +21,8 @@ import java.io.IOException
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.net.URI
+import java.net.URISyntaxException
 
 object ConnectivityCheckHelper {
 
@@ -192,7 +194,7 @@ object ConnectivityCheckHelper {
             probeFunction = {
                 probeConnectivity(ipOrUrls, config)
             },
-            fallbackTarget = ipOrUrls.firstOrNull()
+            fallbackTarget = null
         ).also { result ->
             logProbeResult("probeConnectivityInManualMode", id, ipOrUrls.toString(), result, nw)
         }
@@ -210,8 +212,7 @@ object ConnectivityCheckHelper {
         val config = ProbeConfig(null, useKotlinChecks)
 
         if (nws.isEmpty()) {
-            val success = probeConnectivity(listOf(ipOrUrl), config) ||
-                    performFallbackCheck(config, ipOrUrl)
+            val success = probeConnectivity(listOf(ipOrUrl), config)
 
             Logger.i(LOG_TAG_CONNECTION, "$TAG probeIpOrUrl: $ipOrUrl, ok? $success, cap: $activeNwCapabilities")
             return ProbeResult(ipOrUrl, success, activeNwCapabilities)
@@ -219,8 +220,7 @@ object ConnectivityCheckHelper {
 
         return nws.firstNotNullOfOrNull { nw ->
             val networkConfig = ProbeConfig(nw.network, useKotlinChecks)
-            val success = probeConnectivity(listOf(ipOrUrl), networkConfig) ||
-                    performFallbackCheck(networkConfig, ipOrUrl)
+            val success = probeConnectivity(listOf(ipOrUrl), networkConfig)
 
             if (success) {
                 Logger.i(
@@ -237,6 +237,20 @@ object ConnectivityCheckHelper {
     /**
      * Generic TCP connection checker
      */
+    internal fun extractProbeHost(target: String): String {
+        if (!target.contains("://")) return target
+        return try {
+            URI(target).host
+                ?.takeIf { it.isNotBlank() }
+                ?.removeSurrounding("[", "]")
+                ?: target
+        } catch (_: URISyntaxException) {
+            target
+        } catch (_: IllegalArgumentException) {
+            target
+        }
+    }
+
     private suspend fun checkTcpConnection(
         nw: Network?,
         host: String,
@@ -246,7 +260,7 @@ object ConnectivityCheckHelper {
         var socket: Socket? = null
         try {
             socket = Socket()
-            val socketAddress = InetSocketAddress(host, port)
+            val socketAddress = InetSocketAddress(extractProbeHost(host), port)
             nw?.bindSocket(socket)
             VpnController.protectSocket(socket)
             socket.connect(socketAddress, DEFAULT_TIMEOUT)
@@ -294,6 +308,8 @@ object ConnectivityCheckHelper {
         } catch (e: SecurityException) {
             Logger.w(LOG_TAG_CONNECTION, "$TAG err isReachableTcpUdp: ${e.message}", e)
             false
+        } finally {
+            TrafficStats.clearThreadStatsTag()
         }
     }
 
@@ -304,7 +320,7 @@ object ConnectivityCheckHelper {
         return try {
             @Suppress("DEPRECATION")
             TrafficStats.setThreadStatsTag(Thread.currentThread().id.toIntOrDefault())
-            val result = InetAddress.getByName(host).isReachable(DEFAULT_TIMEOUT)
+            val result = InetAddress.getByName(extractProbeHost(host)).isReachable(DEFAULT_TIMEOUT)
             Logger.d(LOG_TAG_CONNECTION, "$TAG $host isReachable via ICMP: $result")
             result
         } catch (e: CancellationException) {
@@ -318,6 +334,8 @@ object ConnectivityCheckHelper {
         } catch (e: IllegalArgumentException) {
             Logger.w(LOG_TAG_CONNECTION, "$TAG err isReachable: ${e.message}", e)
             false
+        } finally {
+            TrafficStats.clearThreadStatsTag()
         }
     }
 

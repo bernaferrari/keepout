@@ -78,6 +78,9 @@ class PcapCaptureManager(
             appConfig.setPcap(PcapMode.NONE.id)
             persistentState.pcapStartedAt = 0L
             persistentState.pcapCaptureId = ""
+            if (expectedCaptureId == null) {
+                runCatching { getScheduler().cancelUniqueWork(STOP_WORK) }
+            }
             true
         } finally { transitionInProgress = false }
     }

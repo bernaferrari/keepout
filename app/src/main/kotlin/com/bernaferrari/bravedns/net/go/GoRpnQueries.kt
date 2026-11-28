@@ -41,6 +41,10 @@ internal class GoRpnQueries(private val host: GoVpnAdapter) {
 
     private fun logEvent(severity: Severity, msg: String, details: String) = host.logEvent(severity, msg, details)
 
+    private fun rethrowIfCancellation(error: Exception) {
+        if (error is kotlinx.coroutines.CancellationException) throw error
+    }
+
     suspend fun getRpnProps(rpnType: RpnProxyManager.RpnType): Pair<RpnProxyManager.RpnProps?, String?> {
         if (!tunnel.isConnected) {
             Logger.i(LOG_TAG_PROXY, "$TAG no tunnel, skip fetching rpn props")
@@ -59,6 +63,7 @@ internal class GoRpnQueries(private val host: GoVpnAdapter) {
                     }
                 }
             } catch (e: Exception) {
+                rethrowIfCancellation(e)
                 Logger.w(LOG_TAG_PROXY, "$TAG err rpn proxy($rpnType): ${e.message}")
                 errMsg = e.message
                 null
@@ -79,6 +84,7 @@ internal class GoRpnQueries(private val host: GoVpnAdapter) {
             val prop = RpnProxyManager.RpnProps(id, status, type, addr, created, expires, who, locations)
             return Pair(prop, errMsg)
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.w(LOG_TAG_PROXY, "$TAG err rpn props($rpnType): ${e.message}")
             return Pair(null, e.message)
         }
@@ -102,6 +108,7 @@ internal class GoRpnQueries(private val host: GoVpnAdapter) {
                     }
                 }
             } catch (e: Exception) {
+                rethrowIfCancellation(e)
                 Logger.w(LOG_TAG_PROXY, "$TAG err rpn locations($rpnType): ${e.message}")
                 errMsg = e.message
                 null
@@ -114,6 +121,7 @@ internal class GoRpnQueries(private val host: GoVpnAdapter) {
             val locations = rpn.locations()
             return Pair(locations, errMsg)
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.w(LOG_TAG_PROXY, "$TAG err rpn locations($rpnType): ${e.message}")
             return Pair(null, e.message)
         }
@@ -133,6 +141,7 @@ internal class GoRpnQueries(private val host: GoVpnAdapter) {
                 tunnel.proxies.rpn().win().get(id).client()
             }
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.w(LOG_TAG_PROXY, "$TAG err get rpn client info by id($id): ${e.message}")
             null
         }
@@ -149,6 +158,7 @@ internal class GoRpnQueries(private val host: GoVpnAdapter) {
             logEvent(Severity.LOW, "test rpn proxy", "test rpn-win proxy, $ippcsv")
             return !ippcsv.isNullOrEmpty()
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.e(LOG_TAG_PROXY, "$TAG err test rpn-win proxy: ${e.message}")
         }
         return false
@@ -165,6 +175,7 @@ internal class GoRpnQueries(private val host: GoVpnAdapter) {
             Logger.i(LOG_TAG_PROXY, "$TAG entitlement details: $rpnEnt")
             return rpnEnt
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.w(LOG_TAG_PROXY, "$TAG err get entitlement details: ${e.message}")
             return null
         }
@@ -180,7 +191,8 @@ internal class GoRpnQueries(private val host: GoVpnAdapter) {
             val res = tunnel.proxies.rpn().win() != null
             Logger.i(LOG_TAG_PROXY, "$TAG is win(rpn) registered? $res")
             res
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            rethrowIfCancellation(e)
             false
         }
     }
@@ -194,6 +206,7 @@ internal class GoRpnQueries(private val host: GoVpnAdapter) {
             val id = tunnel.proxies.rpn().win().id()
             id
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.w(LOG_TAG_PROXY, "$TAG err get win proxy id: ${e.message}")
             null
         }
@@ -208,6 +221,7 @@ internal class GoRpnQueries(private val host: GoVpnAdapter) {
         try {
             return tunnel.proxies.rpn().win().who()
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.w(LOG_TAG_PROXY, "$TAG err get win(rpn): ${e.message}")
             return null
         }
@@ -222,6 +236,7 @@ internal class GoRpnQueries(private val host: GoVpnAdapter) {
             return try {
                 tunnel.proxies.rpn().win()
             } catch (e: Exception) {
+                rethrowIfCancellation(e)
                 Logger.w(LOG_TAG_PROXY, "$TAG err get win(rpn): ${e.message}")
                 null
             }
@@ -231,6 +246,7 @@ internal class GoRpnQueries(private val host: GoVpnAdapter) {
             Logger.i(LOG_TAG_PROXY, "$TAG win(rpn) found by key: $key")
             win
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.e(LOG_TAG_PROXY, "$TAG err get win(rpn) by key($key): ${e.message}")
             null
         }
@@ -253,6 +269,7 @@ internal class GoRpnQueries(private val host: GoVpnAdapter) {
             Logger.d(LOG_TAG_PROXY, "$TAG active win(rpn) proxies: $set")
             set
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.w(LOG_TAG_PROXY, "$TAG err get active win(rpn) proxies: ${e.message}")
             emptySet()
         }
@@ -268,6 +285,7 @@ internal class GoRpnQueries(private val host: GoVpnAdapter) {
                 tunnel.proxies.rpn().win().ping()
                 true
             } catch (e: Exception) {
+                rethrowIfCancellation(e)
                 Logger.w(LOG_TAG_PROXY, "$TAG err get win(rpn): ${e.message}")
                 false
             }
@@ -276,6 +294,7 @@ internal class GoRpnQueries(private val host: GoVpnAdapter) {
             tunnel.proxies.rpn().win().get(id).ping()
             true
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.e(LOG_TAG_PROXY, "$TAG err ping win(rpn) proxy by id($id): ${e.message}")
             false
         }
@@ -289,6 +308,7 @@ internal class GoRpnQueries(private val host: GoVpnAdapter) {
         try {
             return tunnel.proxies.rpn().win().expires()
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.e(LOG_TAG_PROXY, "$TAG err get win(rpn) expires: ${e.message}")
             return null
         }
@@ -299,6 +319,7 @@ internal class GoRpnQueries(private val host: GoVpnAdapter) {
     } catch (cancelled: kotlinx.coroutines.CancellationException) {
         throw cancelled
     } catch (error: Exception) {
+        rethrowIfCancellation(error)
         Logger.w(LOG_TAG_PROXY, "$TAG active entitlement unavailable", error)
         null
     }
@@ -313,6 +334,7 @@ internal class GoRpnQueries(private val host: GoVpnAdapter) {
             Logger.i(LOG_TAG_PROXY, "$TAG ping rpn? ($csv) $res")
             res
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.w(LOG_TAG_PROXY, "$TAG err ping rpn: ${e.message}")
             false
         }

@@ -23,6 +23,7 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import com.bernaferrari.bravedns.util.Utilities
 import com.bernaferrari.bravedns.util.ExpiringCache
+import com.bernaferrari.bravedns.wireguard.InetAddresses
 import kotlinx.coroutines.runBlocking
 
 /**
@@ -45,7 +46,10 @@ class FavIconDownloader(val context: Context, private val url: String) : Runnabl
             ExpiringCache(maxSize = CACHE_BUILDER_MAX_SIZE, expireAfterWriteMs = Long.MAX_VALUE / 2)
 
         fun getDomainUrlFromFdqnDuckduckgo(url: String): String {
-            val domainUrl = Utilities.getETldPlus1(url).toString()
+            val host = url.trim().trimEnd('.')
+            if (InetAddresses.isNumericAddress(host)) return ""
+            val domainUrl = Utilities.getETldPlus1(url)?.takeIf { it.isNotBlank() } ?: return ""
+            if (!domainUrl.contains('.') || InetAddresses.isNumericAddress(domainUrl)) return ""
             return constructFavUrlDuckDuckGo(domainUrl)
         }
 
@@ -58,7 +62,10 @@ class FavIconDownloader(val context: Context, private val url: String) : Runnabl
 
     override fun run() {
         Process.setThreadPriority(Process.THREAD_PRIORITY_LOWEST)
+        runBlocking { fetch() }
+    }
 
+    suspend fun fetch() {
         val fdqnUrl = url.dropLastWhile { it == '.' }
 
         if (failedFavIconUrls.getIfPresent(fdqnUrl) == null) {
@@ -66,7 +73,7 @@ class FavIconDownloader(val context: Context, private val url: String) : Runnabl
         }
     }
 
-    private fun fetchFromNextDns(url: String) {
+    private suspend fun fetchFromNextDns(url: String) {
         val subUrl = constructFavIcoUrlNextDns(url)
         val success = downloadToCache(subUrl)
         if (!success) {
@@ -82,14 +89,14 @@ class FavIconDownloader(val context: Context, private val url: String) : Runnabl
         }
     }
 
-    private fun updateImage(fdqnUrl: String, subUrl: String, url: String, retry: Boolean) {
+    private suspend fun updateImage(fdqnUrl: String, subUrl: String, url: String, retry: Boolean) {
         val success = downloadToCache(subUrl)
         if (success) {
             Logger.d(LOG_TAG_DNS, "Coil, downloaded from duckduckgo $subUrl, $url")
             return
         }
 
-        if (retry) {
+        if (retry && url.isNotEmpty() && url != subUrl) {
             Logger.d(LOG_TAG_DNS, "Coil, download failed from duckduckgo $subUrl")
             updateImage(fdqnUrl, url, "", false)
         } else {
@@ -98,15 +105,14 @@ class FavIconDownloader(val context: Context, private val url: String) : Runnabl
         }
     }
 
-    private fun downloadToCache(imageUrl: String): Boolean =
-        runBlocking {
-            val loader = FavIconImageLoader.get(context)
-            val result =
-                loader.execute(
-                    ImageRequest.Builder(context.applicationContext)
-                        .data(imageUrl)
-                        .build(),
-                )
-            result is SuccessResult
-        }
+    private suspend fun downloadToCache(imageUrl: String): Boolean {
+        val loader = FavIconImageLoader.get(context)
+        val result =
+            loader.execute(
+                ImageRequest.Builder(context.applicationContext)
+                    .data(imageUrl)
+                    .build(),
+            )
+        return result is SuccessResult
+    }
 }

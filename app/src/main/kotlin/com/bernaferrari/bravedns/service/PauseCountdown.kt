@@ -28,14 +28,16 @@ internal class PauseCountdown(
         job = scope.launch {
             while (true) {
                 delay(1_000L)
+                var expired = false
                 val finished = synchronized(lock) tick@{
                     if (session != generation) return@tick true
                     remaining.value = (deadline - now()).coerceAtLeast(0L)
                     if (remaining.value == 0L) {
-                        onExpired()
+                        expired = true
                         true
                     } else false
                 }
+                if (expired) onExpired()
                 if (finished) break
             }
         }

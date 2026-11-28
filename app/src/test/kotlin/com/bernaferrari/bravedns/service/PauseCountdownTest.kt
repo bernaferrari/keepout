@@ -28,6 +28,22 @@ class PauseCountdownTest {
         assertEquals(1, expirations)
     }
 
+    @Test fun `stop inside expiration callback completes cleanly`() = runTest {
+        var expirations = 0
+        lateinit var timer: PauseCountdown
+        timer = PauseCountdown(backgroundScope, { testScheduler.currentTime }, {
+            expirations++
+            timer.stop()
+        })
+
+        timer.start(1_000)
+        advanceTimeBy(1_000)
+        runCurrent()
+
+        assertEquals(1, expirations)
+        assertEquals(0L, timer.state.value)
+    }
+
     @Test fun `duration changes publish immediately and stopped timer cannot expire`() = runTest {
         var expirations = 0
         val timer = PauseCountdown(backgroundScope, { testScheduler.currentTime }, { expirations++ })

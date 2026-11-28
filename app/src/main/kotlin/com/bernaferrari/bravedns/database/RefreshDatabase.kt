@@ -200,8 +200,9 @@ internal constructor(
             val packagesToDelete =
                 findPackagesToDelete(trackedApps, installedApps, action == ACTION_REFRESH_RESTORE || !canTombstone)
             // remove packages from delete list which are part of the probable tombstone
+            val deletePackageNames = packagesToDelete.map { it.packageName }.toSet()
             val packagesToTombstone = probableTombstonePkgs.filter {
-                !packagesToDelete.map { x -> x.packageName }.contains(it.packageName)
+                it.packageName !in deletePackageNames
             }.toSet()
             val packagesToUpdate =
                 findPackagesToUpdate(trackedApps, installedApps, action == ACTION_REFRESH_RESTORE)
@@ -619,8 +620,9 @@ internal constructor(
             }
         }
 
-        packagesToUpdate.forEach {
-            ProxyManager.updateApp(it.uid, it.packageName)
+        packagesToUpdate.forEach { old ->
+            val newInfo = FirewallManager.getAppInfoByPackage(old.packageName) ?: return@forEach
+            ProxyManager.updateApp(newInfo.uid, old.packageName)
         }
 
         packagesToTombstone.forEach {

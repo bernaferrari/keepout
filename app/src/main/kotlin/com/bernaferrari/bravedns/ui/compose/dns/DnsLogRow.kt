@@ -235,18 +235,18 @@ private suspend fun displayFavIcon(
         onShowFlag()
         return
     }
-    if (FavIconDownloader.isUrlAvailableInFailedCache(log.queryStr.dropLast(1)) != null) {
+    val trim = log.queryStr.dropLastWhile { it == '.' }
+    if (FavIconDownloader.isUrlAvailableInFailedCache(trim) != null) {
         onShowFlag()
         return
     }
 
-    val trim = log.queryStr.dropLastWhile { it == '.' }
     val urls =
         listOf(
             FavIconDownloader.constructFavIcoUrlNextDns(trim),
             FavIconDownloader.constructFavUrlDuckDuckGo(trim),
             FavIconDownloader.getDomainUrlFromFdqnDuckduckgo(trim),
-        )
+        ).filter { it.isNotEmpty() }.distinct()
 
     try {
         val drawable = urls.firstNotNullOfOrNull { loadCachedFavIcon(context, it) }
@@ -255,6 +255,8 @@ private suspend fun displayFavIcon(
         } else {
             onShowFlag()
         }
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
     } catch (_: Exception) {
         Logger.d(LOG_TAG_UI, "err loading icon, load flag instead")
         onShowFlag()
