@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Play purchase callbacks, queryPurchases, and [handlePurchase] reconciliation.
@@ -56,8 +57,8 @@ internal class PurchaseResultProcessor(
 
     private val emptyQueryThreshold = 3
 
-    @Volatile private var consecutiveEmptySubsQueries = 0
-    @Volatile private var consecutiveEmptyInAppQueries = 0
+    private val consecutiveEmptySubsQueries = AtomicInteger(0)
+    private val consecutiveEmptyInAppQueries = AtomicInteger(0)
     private val unackedSeenCount: ConcurrentHashMap<String, Int> = ConcurrentHashMap()
 
     private fun logd(methodName: String, msg: String) = BillingHandlerLog.d(methodName, msg)
@@ -67,8 +68,8 @@ internal class PurchaseResultProcessor(
     private fun log(methodName: String, msg: String) = BillingHandlerLog.i(methodName, msg)
 
     fun resetEmptyQueryCounters() {
-        consecutiveEmptySubsQueries = 0
-        consecutiveEmptyInAppQueries = 0
+        consecutiveEmptySubsQueries.set(0)
+        consecutiveEmptyInAppQueries.set(0)
     }
 
     val purchasesUpdatedListener: PurchasesUpdatedListener =
@@ -225,29 +226,29 @@ internal class PurchaseResultProcessor(
             if (queriedProductType == null) return
 
             if (queriedProductType == ProductType.SUBS) {
-                consecutiveEmptySubsQueries++
-                if (consecutiveEmptySubsQueries < emptyQueryThreshold) {
-                    logd(mname, "SUBS, empty purchase, ignoring (consecutive=$consecutiveEmptySubsQueries/$emptyQueryThreshold)")
+                val emptySubsQueries = consecutiveEmptySubsQueries.incrementAndGet()
+                if (emptySubsQueries < emptyQueryThreshold) {
+                    logd(mname, "SUBS, empty purchase, ignoring (consecutive=$emptySubsQueries/$emptyQueryThreshold)")
                     queryPurchases(queriedProductType, false)
                     return
                 }
-                logd(mname, "SUBS query returned empty, threshold reached ($consecutiveEmptySubsQueries/$emptyQueryThreshold), reconcile...")
+                logd(mname, "SUBS query returned empty, threshold reached ($emptySubsQueries/$emptyQueryThreshold), reconcile...")
 
-                consecutiveEmptySubsQueries = 0
+                consecutiveEmptySubsQueries.set(0)
                 subscriptionStateMachine.reconcileWithPlayBilling(
                     purchases = emptyList<BillingPurchaseRecord>(),
                     queriedProductType = queriedProductType
                 )
             } else {
-                consecutiveEmptyInAppQueries++
-                if (consecutiveEmptyInAppQueries < emptyQueryThreshold) {
-                    logd(mname, "INAPP, empty purchase, ignoring (consecutive=$consecutiveEmptyInAppQueries/$emptyQueryThreshold)")
+                val emptyInAppQueries = consecutiveEmptyInAppQueries.incrementAndGet()
+                if (emptyInAppQueries < emptyQueryThreshold) {
+                    logd(mname, "INAPP, empty purchase, ignoring (consecutive=$emptyInAppQueries/$emptyQueryThreshold)")
                     queryPurchases(queriedProductType, false)
                     return
                 }
-                logd(mname, "INAPP query returned empty, threshold reached ($consecutiveEmptyInAppQueries/$emptyQueryThreshold), expire old purchases...")
+                logd(mname, "INAPP query returned empty, threshold reached ($emptyInAppQueries/$emptyQueryThreshold), expire old purchases...")
 
-                consecutiveEmptyInAppQueries = 0
+                consecutiveEmptyInAppQueries.set(0)
 
                 val serverConfirmedValidTokens = mutableSetOf<String>()
                 try {
@@ -369,28 +370,28 @@ internal class PurchaseResultProcessor(
 
         when (queriedProductType) {
             ProductType.SUBS -> {
-                logd(mname, "non-empty SUBS response, size=${purchasesList?.size}; resetting SUBS empty counter (was $consecutiveEmptySubsQueries)")
-                consecutiveEmptySubsQueries = 0
+                logd(mname, "non-empty SUBS response, size=${purchasesList?.size}; resetting SUBS empty counter (was ${consecutiveEmptySubsQueries.get()})")
+                consecutiveEmptySubsQueries.set(0)
             }
             ProductType.INAPP -> {
-                logd(mname, "non-empty INAPP response, size=${purchasesList?.size}; resetting INAPP empty counter (was $consecutiveEmptyInAppQueries)")
-                consecutiveEmptyInAppQueries = 0
+                logd(mname, "non-empty INAPP response, size=${purchasesList?.size}; resetting INAPP empty counter (was ${consecutiveEmptyInAppQueries.get()})")
+                consecutiveEmptyInAppQueries.set(0)
             }
             else -> {
                 val hasSubs = normalized.any { detailFactory.getProductType(it, null) == ProductType.SUBS }
                 val hasInApp = normalized.any { detailFactory.getProductType(it, null) == ProductType.INAPP }
                 if (hasSubs) {
-                    logd(mname, "non-empty SUBS (inferred), size=${purchasesList?.size}; resetting SUBS empty counter (was $consecutiveEmptySubsQueries)")
-                    consecutiveEmptySubsQueries = 0
+                    logd(mname, "non-empty SUBS (inferred), size=${purchasesList?.size}; resetting SUBS empty counter (was ${consecutiveEmptySubsQueries.get()})")
+                    consecutiveEmptySubsQueries.set(0)
                 }
                 if (hasInApp) {
-                    logd(mname, "non-empty INAPP (inferred), size=${purchasesList?.size}; resetting INAPP empty counter (was $consecutiveEmptyInAppQueries)")
-                    consecutiveEmptyInAppQueries = 0
+                    logd(mname, "non-empty INAPP (inferred), size=${purchasesList?.size}; resetting INAPP empty counter (was ${consecutiveEmptyInAppQueries.get()})")
+                    consecutiveEmptyInAppQueries.set(0)
                 }
                 if (!hasSubs && !hasInApp) {
                     logd(mname, "non-empty response, size=${purchasesList?.size}; resetting both empty counters")
-                    consecutiveEmptySubsQueries = 0
-                    consecutiveEmptyInAppQueries = 0
+                    consecutiveEmptySubsQueries.set(0)
+                    consecutiveEmptyInAppQueries.set(0)
                 }
             }
         }
@@ -446,7 +447,7 @@ internal class PurchaseResultProcessor(
         logd(mname, "Handling ${oneTimePurchases.size} one-time purchases")
 
         if (subsPurchases.isNotEmpty()) {
-            consecutiveEmptySubsQueries = 0
+            consecutiveEmptySubsQueries.set(0)
 
             val (unackedSubs, ackedSubs) = subsPurchases.partition { !it.isAcknowledged }
 
@@ -499,12 +500,12 @@ internal class PurchaseResultProcessor(
                 }
             }
         } else if (queriedProductType == ProductType.SUBS) {
-            consecutiveEmptySubsQueries++
-            if (consecutiveEmptySubsQueries >= emptyQueryThreshold) {
+            val emptySubsQueries = consecutiveEmptySubsQueries.incrementAndGet()
+            if (emptySubsQueries >= emptyQueryThreshold) {
                 logd(mname, "No SUBS in purchase list despite SUBS query;" +
-                    "threshold reached ($consecutiveEmptySubsQueries/$emptyQueryThreshold), " +
+                    "threshold reached ($emptySubsQueries/$emptyQueryThreshold), " +
                     "expiring stale SUBS DB rows")
-                consecutiveEmptySubsQueries = 0
+                consecutiveEmptySubsQueries.set(0)
                 try {
                     subscriptionStateMachine.reconcileWithPlayBilling(
                         purchases = emptyList<BillingPurchaseRecord>(),
@@ -515,7 +516,7 @@ internal class PurchaseResultProcessor(
                 }
             } else {
                 logd(mname, "No SUBS in purchase list despite SUBS query;" +
-                    "ignoring (consecutive=$consecutiveEmptySubsQueries/$emptyQueryThreshold)")
+                    "ignoring (consecutive=$emptySubsQueries/$emptyQueryThreshold)")
             }
         }
 

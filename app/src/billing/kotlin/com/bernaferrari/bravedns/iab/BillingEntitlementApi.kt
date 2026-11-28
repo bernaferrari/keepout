@@ -227,7 +227,7 @@ internal class BillingEntitlementApi(
                 }
                 val bodyStr = response.body?.toString()
                 val rawForParsing = bodyStr?.takeIf { it.isNotBlank() } ?: errorBody
-                if (DEBUG) Logger.d(LOG_IAB, "$TAG $caller [${env.envLabel}]: body=$rawForParsing")
+                if (DEBUG) Logger.d(LOG_IAB, "$TAG $caller [${env.envLabel}]: hasBody=${!rawForParsing.isNullOrBlank()}")
                 return when (val result = RpnPurchaseAckServerResponse.from(rawForParsing, httpCode)) {
                     is RpnPurchaseAckServerResponse.Ok -> {
                         Logger.d(LOG_IAB, "$TAG $caller [${env.envLabel}]: ack ok, hasEntitlement=${result.payload.hasEntitlement}")
@@ -280,7 +280,7 @@ internal class BillingEntitlementApi(
             )
             val response = apiFactory.execute(spec, env)
             val bodyStr = response.body?.toString() ?: response.errorBody
-            Logger.d(LOG_IAB, "$TAG $mname [${env.envLabel}]: code=${response.code}, body? $bodyStr")
+            Logger.d(LOG_IAB, "$TAG $mname [${env.envLabel}]: code=${response.code}, hasBody=${response.body != null}")
             if (response.code == 401) {
                 Logger.e(LOG_IAB, "$TAG $mname [${env.envLabel}]: 401 unauthorized; accLen=${accountId.length}, devLen=${deviceId.length}")
                 return@withContext QueryEntitlementResult.Unauthorized(accountId, deviceId)

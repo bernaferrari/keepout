@@ -195,6 +195,15 @@ internal class WgConfigStore(
         }
     }
 
+    internal fun resolveRestoredConfigTarget(configDir: File, configId: Int, importedPath: String): File {
+        val canonicalDir = configDir.canonicalFile
+        val importedFile = File(importedPath).canonicalFile
+        if (importedFile.parentFile == canonicalDir && importedFile.name.isNotBlank()) {
+            return File(canonicalDir, importedFile.name)
+        }
+        return File(canonicalDir, "wg${configId}-${java.util.UUID.randomUUID()}.conf")
+    }
+
     private suspend fun restoreOneConfig(c: WgConfigFiles, tempDir: File): Boolean {
         val file = File(tempDir, "${c.id}.conf")
         if (file.exists()) {
@@ -206,38 +215,13 @@ internal class WgConfigStore(
         }
         val bytes = file.readBytes()
         Logger.i(LOG_TAG_PROXY, "performRestore: read ${bytes.size} bytes from ${file.name}")
-        val targetFile = File(c.configPath)
-        val parentDir = targetFile.parentFile
-        if (parentDir == null) {
-            Logger.e(LOG_TAG_PROXY, "performRestore: wg restore failed, invalid path: ${c.configPath}")
-            db.deleteConfig(c.id)
-            return false
-        }
-        val created = runCatching {
-            if (!targetFile.exists()) {
-                parentDir.mkdirs()
-                targetFile.createNewFile()
-            } else {
-                true
-            }
-        }.getOrElse { ex ->
-            Logger.w(
-                LOG_TAG_PROXY,
-                "performRestore: wg restore failed, unable to create file: ${targetFile.absolutePath}, err: ${ex.message}"
-            )
-            db.deleteConfig(c.id)
-            return false
-        }
-        if (!created) {
-            Logger.e(
-                LOG_TAG_PROXY,
-                "performRestore: wg restore failed, createNewFile returned false: ${targetFile.absolutePath}"
-            )
-            db.deleteConfig(c.id)
-            return false
-        }
+        val targetFile = resolveRestoredConfigTarget(File(configDirPath()), c.id, c.configPath)
         return try {
+            targetFile.parentFile?.mkdirs()
             targetFile.writeBytes(bytes)
+            if (targetFile.absolutePath != c.configPath) {
+                db.updateConfiguration(c.id, c.name, targetFile.absolutePath, c.serverResponse)
+            }
             Logger.i(LOG_TAG_PROXY, "performRestore: restored wg config: ${c.id}, ${c.name} -> ${targetFile.absolutePath}")
             true
         } catch (e: java.io.IOException) {

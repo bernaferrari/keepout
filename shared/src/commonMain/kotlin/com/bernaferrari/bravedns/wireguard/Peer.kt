@@ -134,7 +134,8 @@ class Peer private constructor(builder: Builder) {
         fun parseUnresolvedEndpoint(d: String): Builder {
             if (d.isEmpty()) return this
             return try {
-                if (InetAddresses.isNumericAddress(d.substringBeforeLast(':'))) return this
+                val host = d.substringBeforeLast(':').removeSurrounding("[", "]")
+                if (InetAddresses.isNumericAddress(host)) return this
                 setUnresolvedEndpoint(d)
                 this
             } catch (_: Exception) {

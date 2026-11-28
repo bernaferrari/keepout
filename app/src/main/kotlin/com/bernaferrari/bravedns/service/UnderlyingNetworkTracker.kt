@@ -61,6 +61,24 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.max
 import kotlin.math.min
 
+internal fun hasDnsServerSetChanged(
+    currNws: Set<ConnectionMonitor.NetworkProperties>,
+    newNws: Set<ConnectionMonitor.NetworkProperties>
+): Boolean {
+    val currDnsServers = currNws.flatMap { it.linkProperties?.dnsServers.orEmpty() }.toSet()
+    val newDnsServers = newNws.flatMap { it.linkProperties?.dnsServers.orEmpty() }.toSet()
+    return newDnsServers != currDnsServers
+}
+
+internal fun hasLinkAddressSetChanged(
+    currNws: Set<ConnectionMonitor.NetworkProperties>,
+    newNws: Set<ConnectionMonitor.NetworkProperties>
+): Boolean {
+    val currLinkAddresses = currNws.flatMap { it.linkProperties?.linkAddresses.orEmpty() }.map { it.address }.toSet()
+    val newLinkAddresses = newNws.flatMap { it.linkProperties?.linkAddresses.orEmpty() }.map { it.address }.toSet()
+    return newLinkAddresses != currLinkAddresses
+}
+
 /**
  * Callback registration, [UnderlyingNetworks] mutation, and network-change
  * diffing for [ConnectionMonitor].
@@ -277,8 +295,8 @@ class UnderlyingNetworkTracker(
             val newNetworks = createNetworksSet(newActiveNetwork, opPrefs.networkSet)
             val isNewNetwork = hasDifference(currentNetworks, newNetworks)
             val vpnRoutes = probe.determineVpnProtos(opPrefs.networkSet)
-            val isDnsChanged = hasNwDnsChanged(currentNetworks, newNetworks)
-            val isLinkAddressChanged = hasLinkAddrChanged(currentNetworks, newNetworks)
+            val isDnsChanged = hasDnsServerSetChanged(currentNetworks, newNetworks)
+            val isLinkAddressChanged = hasLinkAddressSetChanged(currentNetworks, newNetworks)
             var activeSsid = newNetworks.firstOrNull { it.network.networkHandle == newActiveNetwork?.networkHandle }?.ssid
             if (activeSsid == null) {
                 activeSsid = newNetworks.firstOrNull { it.ssid != null }?.ssid
@@ -300,18 +318,6 @@ class UnderlyingNetworkTracker(
             informListener(true, isActiveNetworkMetered, isActiveNetworkCellular, activeSsid, vpnRoutes)
         }
 
-        private suspend fun hasNwDnsChanged(currNws: Set<NetworkProperties>, newNws: Set<NetworkProperties>): Boolean {
-            val currDnsServers = currNws.map { it.linkProperties }.mapNotNull { it?.dnsServers }.flatMap { it }.map { it.address }.toSet()
-            val newDnsServers = newNws.map { it.linkProperties }.mapNotNull { it?.dnsServers }.flatMap { it }.map { it.address }.toSet()
-            return newDnsServers == currDnsServers
-        }
-
-        private suspend fun hasLinkAddrChanged(currNws: Set<NetworkProperties>, newNws: Set<NetworkProperties>): Boolean {
-            val currLinkAddresses = currNws.map { it.linkProperties }.mapNotNull { it?.linkAddresses }.flatMap { it }.map { it.address.address }.toSet()
-            val newLinkAddresses = newNws.map { it.linkProperties }.mapNotNull { it?.linkAddresses }.flatMap { it }.map { it.address.address }.toSet()
-            return newLinkAddresses == currLinkAddresses
-        }
-
         private suspend fun processAllNetworks(opPrefs: OpPrefs) {
             val newActiveNetwork = cm.activeNetwork
             val isActiveNetworkMetered = probe.isActiveConnectionMetered()
@@ -319,8 +325,8 @@ class UnderlyingNetworkTracker(
             val isNewNetwork = hasDifference(currentNetworks, newNetworks)
             val vpnRoutes = probe.determineVpnProtos(opPrefs.networkSet)
             val isActiveNetworkCellular = probe.isNetworkCellular(newActiveNetwork)
-            val isDnsChanged = hasNwDnsChanged(currentNetworks, newNetworks)
-            val isLinkAddressChanged = hasLinkAddrChanged(currentNetworks, newNetworks)
+            val isDnsChanged = hasDnsServerSetChanged(currentNetworks, newNetworks)
+            val isLinkAddressChanged = hasLinkAddressSetChanged(currentNetworks, newNetworks)
             var activeSsid = newNetworks.firstOrNull { it.network.networkHandle == newActiveNetwork?.networkHandle }?.ssid
             if (activeSsid == null) {
                 activeSsid = newNetworks.firstOrNull { it.ssid != null }?.ssid
@@ -371,7 +377,7 @@ class UnderlyingNetworkTracker(
                         isActiveNetworkMetered,
                         isActiveNetworkCellular,
                         activeSsid,
-                        SystemClock.elapsedRealtimeNanos(),
+                        SystemClock.elapsedRealtime(),
                         Collections.unmodifiableMap(dnsServers)
                     )
                 listener.onNetworkChange(underlyingNetworks)
@@ -386,7 +392,7 @@ class UnderlyingNetworkTracker(
                         isActiveNetworkMetered = false,
                         isActiveNetworkCellular = false,
                         null,
-                        SystemClock.elapsedRealtimeNanos(),
+                        SystemClock.elapsedRealtime(),
                         LinkedHashMap()
                     )
                 listener.onNetworkChange(underlyingNetworks)

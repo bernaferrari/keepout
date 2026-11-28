@@ -1,11 +1,23 @@
 package com.bernaferrari.bravedns.util
 
+import android.app.Application
+import android.content.ContextWrapper
+import android.widget.Toast
+import androidx.test.core.app.ApplicationProvider
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLooper
+import org.robolectric.shadows.ShadowToast
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28])
 class UtilitiesTest {
     @Test
     fun `copyWithStream continues after a zero byte read`() {
@@ -15,6 +27,17 @@ class UtilitiesTest {
 
         assertTrue(Utilities.copyWithStream(input, output))
         assertArrayEquals(payload, output.toByteArray())
+    }
+
+    @Test
+    fun `showToastUiCentered unwraps application context wrappers`() {
+        val application = ApplicationProvider.getApplicationContext<Application>()
+        val wrapped = ContextWrapper(application)
+
+        Utilities.showToastUiCentered(wrapped, "wrapped toast", Toast.LENGTH_SHORT)
+        ShadowLooper.idleMainLooper()
+
+        assertEquals("wrapped toast", ShadowToast.getTextOfLatestToast())
     }
 
     private class ZeroOnceInputStream(private val bytes: ByteArray) : InputStream() {

@@ -201,12 +201,19 @@ object UIUtils {
                 putExtra(Intent.EXTRA_EMAIL, arrayOf(context.getString(R.string.about_mail_to)))
                 putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.about_mail_subject))
             }
-        context.startActivity(
-            Intent.createChooser(
-                intent,
-                context.getString(R.string.about_mail_bugreport_share_title)
+        try {
+            context.startActivity(
+                Intent.createChooser(
+                    intent,
+                    context.getString(R.string.about_mail_bugreport_share_title)
+                )
             )
-        )
+        } catch (e: ActivityNotFoundException) {
+            val email = context.getString(R.string.about_mail_to)
+            val message = context.getString(R.string.intent_launch_error, email)
+            Logger.w(LOG_TAG_UI, "err launching email client: ${e.message}", e)
+            Utilities.showToastUiCentered(context, message, Toast.LENGTH_SHORT)
+        }
     }
 
     fun openAndroidAppInfo(context: Context, packageName: String?) {

@@ -27,6 +27,7 @@ import androidx.annotation.RequiresApi
 import com.bernaferrari.bravedns.util.Daemons
 import com.bernaferrari.bravedns.util.Utilities.isAtleastS
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExecutorCoroutineDispatcher
 import kotlinx.coroutines.launch
 
 @RequiresApi(Build.VERSION_CODES.R)
@@ -49,6 +50,7 @@ class DiagnosticsManager(
     }
 
     private var cdm: ConnectivityDiagnosticsManager? = null
+    private var executorDispatcher: ExecutorCoroutineDispatcher? = null
 
     // clear-cap ref: github.com/celzero/rethink-app/issues/347
     private val diagRequest: NetworkRequest = NetworkRequest.Builder().clearCapabilities()
@@ -133,10 +135,14 @@ class DiagnosticsManager(
             return
         }
 
+        val dispatcher = Daemons.make("conndiag")
+        var registered = false
         try {
-            cdm = context.getSystemService("connectivity_diagnostics") as ConnectivityDiagnosticsManager
-            val executor = Daemons.make("conndiag").executor
-            cdm?.registerConnectivityDiagnosticsCallback(diagRequest, executor, this)
+            val diagnosticsManager = context.getSystemService("connectivity_diagnostics") as ConnectivityDiagnosticsManager
+            diagnosticsManager.registerConnectivityDiagnosticsCallback(diagRequest, dispatcher.executor, this)
+            cdm = diagnosticsManager
+            executorDispatcher = dispatcher
+            registered = true
             logd("$TAG; nw diags mgr registered")
         } catch (e: ClassCastException) {
             Logger.w(LOG_TAG_CONNECTION, "$TAG; err reg diagnostics mgr", e)
@@ -146,6 +152,12 @@ class DiagnosticsManager(
             Logger.w(LOG_TAG_CONNECTION, "$TAG; err reg diagnostics mgr", e)
         } catch (e: IllegalStateException) {
             Logger.w(LOG_TAG_CONNECTION, "$TAG; err reg diagnostics mgr", e)
+        } finally {
+            if (!registered) {
+                dispatcher.close()
+                cdm = null
+                executorDispatcher = null
+            }
         }
     }
 
@@ -159,6 +171,10 @@ class DiagnosticsManager(
             Logger.w(LOG_TAG_CONNECTION, "$TAG; err unreg diagnostics mgr", e)
         } catch (e: IllegalStateException) {
             Logger.w(LOG_TAG_CONNECTION, "$TAG; err unreg diagnostics mgr", e)
+        } finally {
+            cdm = null
+            executorDispatcher?.close()
+            executorDispatcher = null
         }
     }
 }

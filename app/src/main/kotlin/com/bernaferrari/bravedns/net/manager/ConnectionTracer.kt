@@ -106,6 +106,8 @@ class ConnectionTracer(ctx: Context) {
             Logger.e(LOG_TAG_VPN, "err getUidQ: " + secEx.message, secEx)
         } catch (ex: InterruptedException) { // InterruptedException is thrown by runBlocking
             Logger.e(LOG_TAG_VPN, "err getUidQ: " + ex.message, ex)
+        } catch (ex: kotlinx.coroutines.CancellationException) {
+            throw ex
         } catch (ex: Exception) {
             Logger.e(LOG_TAG_VPN, "err getUidQ: " + ex.message, ex)
         }
@@ -174,16 +176,18 @@ class ConnectionTracer(ctx: Context) {
         uidCache.put(key, uid)
     }
 
-    private fun makeCacheKey(
+    internal fun makeCacheKey(
         protocol: Int,
         local: InetSocketAddress,
         remote: InetSocketAddress
     ): String {
+        val localHost = local.address?.hostAddress ?: local.hostString
+        val remoteHost = remote.address?.hostAddress ?: remote.hostString
         return protocol.toString() +
             SEPARATOR +
-            local.address.hostAddress +
+            localHost +
             SEPARATOR +
-            remote.address.hostAddress +
+            remoteHost +
             SEPARATOR +
             remote.port
     }

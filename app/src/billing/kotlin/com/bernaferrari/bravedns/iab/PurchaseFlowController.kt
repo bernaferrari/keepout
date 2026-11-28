@@ -265,11 +265,19 @@ internal class PurchaseFlowController(
         val billingResult = client.launchBillingFlow(activity, flowParams)
         val isSuccess = billingResult.responseCode == BillingResponseCode.OK
 
-        billingListener()?.purchasesResult(isSuccess, emptyList())
-
         if (!isSuccess) {
             loge(mname, "err launch billing flow: ${billingResult.responseCode}")
+            try {
+                subscriptionStateMachine.purchaseFailed(
+                    "Billing flow failed: ${billingResult.responseCode}",
+                    billingResult.responseCode
+                )
+            } catch (e: IllegalStateException) {
+                loge(mname, "purchaseFailed notify failed: ${e.message}", e)
+            }
             transactionErrorLiveData.postValue(billingResult)
         }
+
+        billingListener()?.purchasesResult(isSuccess, emptyList())
     }
 }

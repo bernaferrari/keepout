@@ -56,8 +56,11 @@ internal class BillingApiFactory(
     /** Latest session bookmark received from the test server. */
     @Volatile private var dbSessionTestBookmark: String? = null
 
-    /** Latest DID token received from the server; echoed on every subsequent request. */
+    /** Latest DID token received from the production server. */
     @Volatile private var didToken: String? = null
+
+    /** Latest DID token received from the test server. */
+    @Volatile private var didTestToken: String? = null
 
     /**
      * Billing environment for one logical call: `test` calls carry the `test`
@@ -166,7 +169,7 @@ internal class BillingApiFactory(
             spec.headers.forEach { (name, value) ->
                 header(name, substituteSession(name, value, sessionHeaderName, test))
             }
-            didToken?.let { header(BillingRequestCodec.HEADER_DID_TOKEN, it) }
+            didToken(test)?.let { header(BillingRequestCodec.HEADER_DID_TOKEN, it) }
             spec.jsonBody?.let { bodyText ->
                 header(HttpHeaders.ContentType, BillingRequestCodec.JSON_MEDIA_TYPE)
                 setBody(bodyText)
@@ -178,7 +181,7 @@ internal class BillingApiFactory(
             if (DEBUG) Logger.d(LOG_IAB, "$TAG interceptor(${envLabel(test)}): bookmark updated (len=${it.length})")
         }
         response.headers[BillingRequestCodec.HEADER_DID_TOKEN]?.takeIf { it.isNotBlank() }?.let {
-            didToken = it
+            setDidToken(test, it)
             if (DEBUG) Logger.d(LOG_IAB, "$TAG interceptor(${envLabel(test)}): didToken updated (len=${it.length})")
         }
 
@@ -208,6 +211,13 @@ internal class BillingApiFactory(
         if (name != sessionHeaderName) return value
         if (value != BillingRequestCodec.SESSION_UNCONSTRAINED) return value
         return sessionBookmark(test) ?: value
+    }
+
+    internal fun didToken(test: Boolean): String? =
+        if (test) didTestToken else didToken
+
+    internal fun setDidToken(test: Boolean, value: String) {
+        if (test) didTestToken = value else didToken = value
     }
 
     private fun sessionBookmark(test: Boolean): String? =

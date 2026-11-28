@@ -5,6 +5,8 @@
  */
 package com.bernaferrari.bravedns.wireguard
 
+import com.bernaferrari.bravedns.platform.PlatformLock
+
 /**
  * External endpoint (host + port). DNS resolution is a platform expect/actual.
  */
@@ -13,7 +15,7 @@ class InetEndpoint private constructor(
     private val isResolved: Boolean,
     val port: Int,
 ) {
-    private val lock = Any()
+    private val lock = PlatformLock()
     private var lastResolutionMs: Long = 0L
     private var resolved: InetEndpoint? = null
 
@@ -24,13 +26,15 @@ class InetEndpoint private constructor(
 
     fun getResolved(): InetEndpoint? {
         if (isResolved) return this
-        val now = currentTimeMillisCompat()
-        if (now - lastResolutionMs > 60_000L) {
-            val numeric = resolveHostToNumeric(host)
-            resolved = numeric?.let { InetEndpoint(it, true, port) }
-            lastResolutionMs = now
+        return lock.withLock {
+            val now = currentTimeMillisCompat()
+            if (now - lastResolutionMs > 60_000L) {
+                val numeric = resolveHostToNumeric(host)
+                resolved = numeric?.let { InetEndpoint(it, true, port) }
+                lastResolutionMs = now
+            }
+            resolved
         }
-        return resolved
     }
 
     override fun hashCode(): Int = host.hashCode() xor port
@@ -63,6 +67,7 @@ class InetEndpoint private constructor(
                 host = endpoint.substring(0, colon)
                 portStr = endpoint.substring(colon + 1)
             }
+            if (host.isBlank()) throw ParseException("InetEndpoint", endpoint, "Empty host")
             val port = portStr.toIntOrNull()
                 ?: throw ParseException("InetEndpoint", endpoint, "Missing/invalid port number")
             if (port < 0 || port > 65535)

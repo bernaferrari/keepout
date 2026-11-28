@@ -39,9 +39,9 @@ class InetNetwork private constructor(val address: String, val mask: Int) {
             }
             val address = InetAddresses.parse(rawAddress)
             val maxMask = if (InetAddresses.isIpv4(address)) 32 else 128
-            if (rawMask > maxMask)
+            if (slash >= 0 && (rawMask < 0 || rawMask > maxMask))
                 throw ParseException("InetNetwork", maskString, "Invalid network mask")
-            val mask = if (rawMask >= 0) rawMask else maxMask
+            val mask = if (slash < 0) maxMask else rawMask
             return InetNetwork(address, mask)
         }
     }

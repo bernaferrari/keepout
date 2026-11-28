@@ -167,7 +167,7 @@ class VpnDnsTransportController(
                     // on null dns servers, show toast
                     scope.launch(Dispatchers.Main) {
                         showToastUiCentered(
-                            ctx,
+                            ctx.applicationContext,
                             ctx.getString(R.string.system_dns_connection_failure),
                             Toast.LENGTH_LONG
                         )

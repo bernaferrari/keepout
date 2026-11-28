@@ -108,14 +108,19 @@ internal class BillingProductCatalog(
             ).build()
 
         logd(mname, "launching INAPP product query")
-        client.queryProductDetailsAsync(inAppParams) { br, result ->
-            logd(mname, "INAPP result: code=${br.responseCode}, items=${result.productDetailsList.size}")
-            if (br.responseCode == BillingResponseCode.OK) {
-                inAppResult.complete(result.productDetailsList)
-            } else {
-                loge(mname, "INAPP query failed: ${br.responseCode}, ${br.debugMessage}")
-                inAppResult.complete(emptyList())
+        try {
+            client.queryProductDetailsAsync(inAppParams) { br, result ->
+                logd(mname, "INAPP result: code=${br.responseCode}, items=${result.productDetailsList.size}")
+                if (br.responseCode == BillingResponseCode.OK) {
+                    inAppResult.complete(result.productDetailsList)
+                } else {
+                    loge(mname, "INAPP query failed: ${br.responseCode}, ${br.debugMessage}")
+                    inAppResult.complete(emptyList())
+                }
             }
+        } catch (e: IllegalStateException) {
+            loge(mname, "INAPP query launch failed: ${e.message}", e)
+            inAppResult.complete(emptyList())
         }
 
         val subsParams = QueryProductDetailsParams.newBuilder()
@@ -129,14 +134,19 @@ internal class BillingProductCatalog(
             ).build()
 
         logd(mname, "launching SUBS product query")
-        client.queryProductDetailsAsync(subsParams) { br, result ->
-            logd(mname, "SUBS result: code=${br.responseCode}, items=${result.productDetailsList.size}")
-            if (br.responseCode == BillingResponseCode.OK) {
-                subsResult.complete(result.productDetailsList)
-            } else {
-                loge(mname, "SUBS query failed: ${br.responseCode}, ${br.debugMessage}")
-                subsResult.complete(emptyList())
+        try {
+            client.queryProductDetailsAsync(subsParams) { br, result ->
+                logd(mname, "SUBS result: code=${br.responseCode}, items=${result.productDetailsList.size}")
+                if (br.responseCode == BillingResponseCode.OK) {
+                    subsResult.complete(result.productDetailsList)
+                } else {
+                    loge(mname, "SUBS query failed: ${br.responseCode}, ${br.debugMessage}")
+                    subsResult.complete(emptyList())
+                }
             }
+        } catch (e: IllegalStateException) {
+            loge(mname, "SUBS query launch failed: ${e.message}", e)
+            subsResult.complete(emptyList())
         }
 
         val inAppList = inAppResult.await()
@@ -293,8 +303,8 @@ internal class BillingProductCatalog(
             }
         }
 
-        val s = storeProductDetails.distinctBy { it.productDetail.planId }
-        val p = productDetails.distinctBy { it.planId }
+        val s = storeProductDetails.distinctBy { it.productDetail.productId to it.productDetail.planId }
+        val p = productDetails.distinctBy { it.productId to it.planId }
 
         storeProductDetails.clear()
         storeProductDetails.addAll(s)
@@ -306,6 +316,6 @@ internal class BillingProductCatalog(
             "final storeProductDetails: ${storeProductDetails.size}, productDetails: ${productDetails.size}"
         )
 
-        productDetailsLiveData.postValue(productDetails)
+        productDetailsLiveData.postValue(productDetails.toList())
     }
 }

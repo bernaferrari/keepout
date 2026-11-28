@@ -456,7 +456,7 @@ class VpnPrefObservers(
                         R.string.toast_allow_bypass_disabled,
                         context.getString(R.string.settings_allow_bypass_heading)
                     )
-                showToastUiCentered(context, message, Toast.LENGTH_LONG)
+                showToastUiCentered(context.applicationContext, message, Toast.LENGTH_LONG)
             }
             persistentState.allowBypass = false
         }

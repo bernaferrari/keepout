@@ -23,9 +23,12 @@ import Logger.LOG_TAG_UI
 import Logger.LOG_TAG_VPN
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.app.Activity
+import android.app.Application
 import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
@@ -297,14 +300,14 @@ object Utilities {
     fun showToastUiCentered(context: Context, message: String, toastLength: Int) {
         try {
             val isMainThread = Looper.myLooper() == Looper.getMainLooper()
-            when (context) {
-                is androidx.activity.ComponentActivity,
-                is androidx.fragment.app.FragmentActivity,
-                is android.app.Activity -> {
-                    showToastForActivity(context, message, toastLength, isMainThread)
+            val activity = findActivity(context)
+            val application = (context as? Application) ?: (context.applicationContext as? Application)
+            when {
+                activity != null && !activity.isFinishing && !activity.isDestroyed -> {
+                    showToastForActivity(activity, message, toastLength, isMainThread)
                 }
-                is android.app.Application -> {
-                    showToastForApplication(context, message, toastLength, isMainThread)
+                application != null -> {
+                    showToastForApplication(application, message, toastLength, isMainThread)
                 }
                 else -> {
                     handleUnsupportedContext(context, message, toastLength, isMainThread)
@@ -319,6 +322,17 @@ object Utilities {
         } catch (e: Exception) {
             Logger.w(LOG_TAG_VPN, "toast err: ${e.message}")
         }
+    }
+
+    private fun findActivity(context: Context): Activity? {
+        var current: Context? = context
+        while (current is ContextWrapper) {
+            if (current is Activity) return current
+            val base = current.baseContext
+            if (base == null || base === current) return null
+            current = base
+        }
+        return null
     }
 
     private fun showToastForActivity(activity: android.app.Activity, message: String, toastLength: Int, isMainThread: Boolean) {

@@ -598,7 +598,7 @@ class OrbotHelper(
 
     private fun openOrbotAppInfo() {
         val text = context.getString(R.string.orbot_app_issue)
-        Utilities.showToastUiCentered(context, text, Toast.LENGTH_SHORT)
+        Utilities.showToastUiCentered(context.applicationContext, text, Toast.LENGTH_SHORT)
         try {
             val intent = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
             intent.data = Uri.fromParts("package", ORBOT_PACKAGE_NAME, null)

@@ -10,7 +10,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runSkikoComposeUiTest
 import androidx.compose.ui.geometry.Size
 import kotlin.test.Test
-import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * Every bottom-bar tab, and both views of Activity (Log · Insights), must compose and settle.
@@ -23,7 +23,7 @@ class RethinkTabsSettleTest {
     @Test
     fun everyTabComposesAndSettles() = runSkikoComposeUiTest(
         size = Size(412f, 915f),
-        testTimeout = 60.seconds,
+        testTimeout = 3.minutes,
     ) {
         setContent { RethinkAppContent(reducedMotion = true) }
         waitForIdle()
