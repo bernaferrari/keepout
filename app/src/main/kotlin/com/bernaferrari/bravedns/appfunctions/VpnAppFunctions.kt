@@ -26,6 +26,9 @@ import com.bernaferrari.bravedns.ui.compose.home.HomePauseDuration
 import com.bernaferrari.bravedns.ui.compose.home.VpnControllerPauseControls
 import com.bernaferrari.bravedns.ui.compose.home.pauseProtection
 import com.bernaferrari.bravedns.util.BioMetricType
+import java.net.URI
+import java.net.URISyntaxException
+import java.util.Locale
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import com.bernaferrari.bravedns.service.VpnController
@@ -118,7 +121,7 @@ abstract class VpnAppFunctions : AppFunctionService(), KoinComponent {
     suspend fun stopVpn(): VpnActionResult =
         withContext(Dispatchers.IO) {
             lockedResult()?.let { return@withContext it }
-            if (!VpnController.hasTunnel()) {
+            if (!VpnController.hasTunnel() && !VpnController.sessionActive.value) {
                 return@withContext VpnActionResult(
                     success = true,
                     message = "VPN protection is already stopped",
@@ -128,7 +131,7 @@ abstract class VpnAppFunctions : AppFunctionService(), KoinComponent {
             VpnController.stop("appfunction", applicationContext)
             VpnActionResult(
                 success = true,
-                message = "VPN protection stopped",
+                message = "VPN stop requested",
                 status = toVpnStatus(VpnController.state()),
             )
         }
@@ -213,8 +216,20 @@ abstract class VpnAppFunctions : AppFunctionService(), KoinComponent {
             isActive = state.on,
             status = state.statusText,
             activationRequested = state.activationRequested,
-            serverName = state.serverName.takeUnless { isLocked() },
+            serverName = publicResolverHost(state.serverName).takeUnless { isLocked() },
             isPaused = state.isPaused,
         )
+    }
+}
+
+internal fun publicResolverHost(value: String?): String? {
+    if (value.isNullOrBlank()) return null
+    return try {
+        val uri = URI(if (value.contains("://")) value else "//$value")
+        uri.host?.takeIf {
+            uri.scheme == null || uri.scheme.lowercase(Locale.ROOT) in setOf("https", "http", "tls", "quic")
+        }
+    } catch (_: URISyntaxException) {
+        null
     }
 }

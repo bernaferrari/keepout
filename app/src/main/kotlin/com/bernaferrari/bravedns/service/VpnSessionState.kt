@@ -36,7 +36,7 @@ internal class VpnSessionState<T : Any> {
 
     @Synchronized fun cancelPending() {
         canceledOwner = owner
-        request = if (request == Request.DISPATCHED && owner == null) Request.CANCELED else Request.NONE
+        request = if (owner == null && request in setOf(Request.DISPATCHED, Request.CANCELED)) Request.CANCELED else Request.NONE
         publish()
     }
 

@@ -46,6 +46,7 @@ class VpnSessionStateTest {
         val service = Any()
         session.beginStart(false)
         session.cancelPending()
+        session.cancelPending()
         assertFalse(session.state.value)
         session.created(service)
         assertFalse(session.state.value)

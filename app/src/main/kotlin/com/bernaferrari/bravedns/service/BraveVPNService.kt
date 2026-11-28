@@ -819,7 +819,7 @@ class BraveVPNService : VpnService(), ConnectionMonitor.NetworkListener, Bridge 
             "onStartCommand, us: $rethinkUid / pid: $pid, primary? ${isPrimaryUser()}"
         )
 
-        VpnController.onConnectionStateChanged(State.NEW)
+        VpnController.onConnectionStateChanged(this, State.NEW)
 
         // startForeground must run synchronously in onStartCommand (not posted via ui {}).
         // https://developer.android.com/guide/components/fg-service-types
@@ -1231,7 +1231,7 @@ class BraveVPNService : VpnService(), ConnectionMonitor.NetworkListener, Bridge 
     private fun notifyConnectionStateChangeIfNeeded() {
         // Case: Set state to working in case of Firewall mode
         if (appConfig.getBraveMode().isFirewallMode()) {
-            VpnController.onConnectionStateChanged(State.WORKING)
+            VpnController.onConnectionStateChanged(this, State.WORKING)
         }
     }
 
@@ -1365,7 +1365,7 @@ class BraveVPNService : VpnService(), ConnectionMonitor.NetworkListener, Bridge 
         pauseMobileOnlyWireGuardOnNoNw()
         pauseSsidEnabledWireGuardOnNoNw()
         vpnDnsTransportController.setNetworkAndDefaultDnsIfNeeded(true)
-        VpnController.onConnectionStateChanged(null)
+        VpnController.onConnectionStateChanged(this, null)
     }
 
     override suspend fun onNetworkChange(networks: ConnectionMonitor.UnderlyingNetworks) {
@@ -1759,7 +1759,7 @@ class BraveVPNService : VpnService(), ConnectionMonitor.NetworkListener, Bridge 
             val marker = "firewall=$it"
             if (!summary.msg.orEmpty().contains(marker)) summary.msg = "${summary.msg.orEmpty()}; $marker"
         }
-        netLogTracker.processDnsLog(summary)
+        netLogTracker.processDnsLog(this, summary)
         setRegionIfRequired(summary)
     }
 

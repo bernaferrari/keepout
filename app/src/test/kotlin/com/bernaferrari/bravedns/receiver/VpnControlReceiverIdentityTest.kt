@@ -51,7 +51,8 @@ class VpnControlReceiverIdentityTest {
 
             VpnControlReceiver().onReceive(context, intent)
 
-            verify(exactly = 0) { VpnController.isOn() }
+            verify(exactly = 0) { VpnController.hasTunnel() }
+            verify(exactly = 0) { VpnController.stop(any(), any(), any()) }
         } finally {
             unmockkObject(VpnController)
             stopKoin()

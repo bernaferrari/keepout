@@ -7,6 +7,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 
 /** Coalesces restart requests while old native resources and queued log writes are draining. */
 internal class VpnStartGate(private val scope: CoroutineScope) {
@@ -25,6 +26,9 @@ internal class VpnStartGate(private val scope: CoroutineScope) {
                     start()
                 }
             } catch (e: CancellationException) {
+                synchronized(lock) {
+                    if (pending === coroutineContext[Job] && coroutineContext.isActive) onFailure()
+                }
                 throw e
             } catch (e: Exception) {
                 synchronized(lock) {

@@ -258,7 +258,7 @@ internal constructor(
         dnsLogRepository.insertBatch(dnsLogs)
     }
 
-    fun updateVpnConnectionState(transaction: Transaction?) {
+    fun updateVpnConnectionState(service: BraveVPNService, transaction: Transaction?) {
         if (transaction == null) return
 
         // Update the connection state.  If the transaction succeeded, then the connection is
@@ -275,12 +275,10 @@ internal constructor(
 
             if (isLocallyResolved(transaction)) return
 
-            VpnController.onConnectionStateChanged(BraveVPNService.State.WORKING)
-            // only update the server name if it is not empty as its only used to show ech
-            VpnController.onEchUpdate(transaction.isEch)
+            VpnController.onRemoteDnsConnection(service, transaction.serverName, transaction.isEch)
         } else {
             val vpnState = vpnStateMap[transaction.status] ?: BraveVPNService.State.FAILING
-            VpnController.onConnectionStateChanged(vpnState)
+            VpnController.onConnectionStateChanged(service, vpnState)
         }
     }
 

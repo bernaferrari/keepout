@@ -208,12 +208,12 @@ internal constructor(
 
     // now, this method is doing multiple things which should be removed.
     // fixme: should intend to only write the logs to database.
-    fun processDnsLog(summary: DNSSummary) {
+    fun processDnsLog(service: BraveVPNService, summary: DNSSummary) {
         val transaction = dnsdb.processOnResponse(summary)
 
         transaction.responseCalendar = Calendar.getInstance()
 
-        dnsdb.updateVpnConnectionState(transaction)
+        dnsdb.updateVpnConnectionState(service, transaction)
 
         if (!persistentState.logsEnabled) return
 

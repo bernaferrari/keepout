@@ -46,4 +46,29 @@ class VpnColdStartTest {
             unmockkAll()
         }
     }
+    @Test fun controllerPublishesPauseBeforeServiceReadsItAndResumeBeforeServiceReadsThat() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val preferences = PersistentState(context)
+        startKoin { modules(module { single { preferences } }) }
+        val service = mockk<BraveVPNService>(relaxed = true)
+        var pauseRead: Boolean? = null
+        var resumeRead: Boolean? = null
+        every { service.pauseApp() } answers { pauseRead = VpnController.isAppPaused() }
+        every { service.resumeApp() } answers { resumeRead = VpnController.isAppPaused() }
+        try {
+            VpnController.onVpnCreated(service)
+            VpnController.pauseApp()
+            assertEquals(true, pauseRead)
+            assertTrue(VpnController.isAppPaused())
+            VpnController.resumeApp()
+            assertEquals(false, resumeRead)
+            assertFalse(VpnController.isAppPaused())
+        } finally {
+            VpnController.onVpnDestroyed(service)
+            VpnController.onVpnTeardownComplete(service)
+            stopKoin()
+            unmockkAll()
+        }
+    }
+
 }

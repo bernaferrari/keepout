@@ -41,16 +41,11 @@ import com.celzero.firestack.intra.Controller
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.channels.consumeEach
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import java.net.Socket
-import kotlin.coroutines.cancellation.CancellationException
 
 object VpnController : KoinComponent {
 
@@ -60,27 +55,17 @@ object VpnController : KoinComponent {
     /** Live service or authorized in-process start; saved activation intent alone is insufficient. */
     val sessionActive: StateFlow<Boolean> = session.state
     private val startGate = VpnStartGate(CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate))
-    @Volatile
-    private var connectionState: BraveVPNService.State? = null
-    private var lastConnectedServerName: String? = null
-    private var isLastConnectionEch = false
+    private val connection = VpnConnectionState<BraveVPNService>()
+    private val connectionState get() = connectionStatus.value
     private val persistentState by inject<PersistentState>()
     private val appConfig by inject<com.bernaferrari.bravedns.data.AppConfig>()
-    @Volatile
-    private var states: Channel<BraveVPNService.State?>? = null
     private var protocol: Pair<Boolean, Boolean> = Pair(false, false)
     private const val URL4 = "IPv4"
     private const val URL6 = "IPv6"
 
-    // usually same as vpnScope from BraveVPNService
-    var externalScope: CoroutineScope? = null
-        private set
-
     private var vpnStartElapsedTime: Long = SystemClock.elapsedRealtime()
 
-    // FIXME: Publish VpnState through this state-flow to relieve direct access
-    // into VpnController's state(), isOn(), hasTunnel() etc.
-    var connectionStatus: MutableStateFlow<BraveVPNService.State?> = MutableStateFlow(null)
+    val connectionStatus = connection.status
 
     /**
      * Pins what [state] and [hasTunnel] report without a running tunnel. Only the store-capture
@@ -97,34 +82,11 @@ object VpnController : KoinComponent {
     // TODO: make clients listen on create, start, stop, destroy from vpn-service
     fun onVpnCreated(b: BraveVPNService) {
         braveVpnService = b
-        val scope = CoroutineScope(Dispatchers.IO)
-        externalScope = scope
-        val stateChannel = Channel<BraveVPNService.State?>(Channel.CONFLATED) // drop unconsumed states
-        states = stateChannel
+        connection.attach(b)
         session.created(b)
 
         // store app start time, used in HomeScreenBottomSheet
         vpnStartElapsedTime = SystemClock.elapsedRealtime()
-
-        scope.launch {
-            stateChannel.consumeEach { state ->
-                // transition from paused connection state only on NEW/NULL
-                when (state) {
-                    null -> {
-                        updateState(null)
-                    }
-                    BraveVPNService.State.NEW -> {
-                        updateState(state)
-                    }
-                    else -> {
-                        // do not update if in paused-state unless state is new / null
-                        if (!isAppPaused()) {
-                            updateState(state)
-                        }
-                    }
-                }
-            }
-        }
     }
 
     fun onVpnDestroyed(service: BraveVPNService) {
@@ -132,17 +94,8 @@ object VpnController : KoinComponent {
         stoppingService = braveVpnService
         braveVpnService = null
         session.destroyed(service)
-        states?.cancel()
-        states = null
+        connection.detach(service)
         vpnStartElapsedTime = SystemClock.elapsedRealtime()
-        try {
-            // externalScope?.coroutineContext?.get(Job)?.cancel("VPNController - onVpnDestroyed")
-            externalScope?.cancel("VPNController - onVpnDestroyed")
-        } catch (e: CancellationException) {
-            Logger.w(LOG_TAG_VPN, "VPNController; scope already cancelled: ${e.message}")
-        } catch (e: IllegalStateException) {
-            Logger.w(LOG_TAG_VPN, "VPNController; scope cancel failed: ${e.message}")
-        }
     }
 
     fun mayStart(service: BraveVPNService): Boolean = session.mayStart(service)
@@ -161,8 +114,7 @@ object VpnController : KoinComponent {
             return
         }
         Logger.i(LOG_TAG_VPN, "VPN Controller stop and await with context: $context")
-        connectionState = null
-        onConnectionStateChanged(null)
+        connection.detach(service)
         service.signalStopService(reason, userInitiated = true)
         service.awaitStopped()
     }
@@ -178,22 +130,11 @@ object VpnController : KoinComponent {
         }
     }
 
-    fun onConnectionStateChanged(state: BraveVPNService.State?) {
-        states?.trySend(state)
-    }
+    fun onConnectionStateChanged(service: BraveVPNService, state: BraveVPNService.State?) =
+        connection.health(service, state)
 
-    fun onServerNameUpdated(name: String?) {
-        lastConnectedServerName = name
-    }
-
-    fun onEchUpdate(isEch: Boolean) {
-        isLastConnectionEch = isEch
-    }
-
-    private fun updateState(state: BraveVPNService.State?) {
-        connectionState = state
-        connectionStatus.value = state
-    }
+    fun onRemoteDnsConnection(service: BraveVPNService, serverName: String, isEch: Boolean) =
+        connection.remoteDns(service, serverName, isEch)
 
     fun start(context: Context, autoAttempt: Boolean = false) = requestStart(context, autoAttempt, false)
 
@@ -209,7 +150,7 @@ object VpnController : KoinComponent {
         }
         // if the tunnel has the go-adapter then there's nothing to do
         if (hasTunnel()) {
-            Logger.w(LOG_TAG_VPN, "braveVPNService is already on, resending vpn enabled state")
+            Logger.w(LOG_TAG_VPN, "braveVPNService is already on")
             return
         }
         Logger.d("TEST", "vpn start: ${braveVpnService != null}, reboot: $autoAttempt")
@@ -235,7 +176,6 @@ object VpnController : KoinComponent {
                 return
             }
 
-            onConnectionStateChanged(connectionState)
             Logger.i(LOG_TAG_VPN, "VPNController; Start(sync) executed")
         } catch (e: IllegalStateException) {
             session.startFailed()
@@ -250,9 +190,8 @@ object VpnController : KoinComponent {
         startGate.cancelPending()
         session.cancelPending()
         Logger.i(LOG_TAG_VPN, "VPN Controller stop with context: $context")
-        connectionState = null
-        onConnectionStateChanged(null)
         val service = braveVpnService
+        if (service != null) connection.detach(service)
         if (service == null && userInitiated) persistentState.setVpnEnabled(false)
         service?.signalStopService(reason, userInitiated = userInitiated)
     }
@@ -262,7 +201,7 @@ object VpnController : KoinComponent {
         pinnedState?.let { return it }
         val requested: Boolean = persistentState.getVpnEnabled()
         val on = isOn()
-        return VpnState(requested, on, connectionState, lastConnectedServerName, isLastConnectionEch)
+        return connection.snapshot(requested, on)
     }
 
     @Deprecated(message = "use hasTunnel() instead", replaceWith = ReplaceWith("hasTunnel()"))
@@ -297,17 +236,13 @@ object VpnController : KoinComponent {
     }
 
     fun pauseApp() {
-        braveVpnService?.let {
-            onConnectionStateChanged(BraveVPNService.State.PAUSED)
-            it.pauseApp()
-        }
+        val service = braveVpnService ?: return
+        if (connection.setPaused(service, true)) service.pauseApp()
     }
 
     fun resumeApp() {
-        braveVpnService?.let {
-            onConnectionStateChanged(BraveVPNService.State.NEW)
-            it.resumeApp()
-        }
+        val service = braveVpnService ?: return
+        if (connection.setPaused(service, false)) service.resumeApp()
     }
 
     fun pauseCountDownFlow(): StateFlow<Long>? {

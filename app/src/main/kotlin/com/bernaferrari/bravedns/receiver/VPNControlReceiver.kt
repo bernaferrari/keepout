@@ -96,7 +96,7 @@ class VpnControlReceiver: BroadcastReceiver(), KoinComponent {
 
     @Suppress("DEPRECATION")
     private fun handleVpnStop(context: Context) {
-        if (!VpnController.isOn()) {
+        if (!VpnController.hasTunnel() && !VpnController.sessionActive.value) {
             Logger.i(LOG_TAG_VPN, "$TAG VPN is not running, ignoring stop intent")
             return
         }

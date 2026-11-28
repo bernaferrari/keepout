@@ -42,4 +42,26 @@ class VpnStartGateFailureTest {
         newRelease.complete(Unit)
         assertEquals(1, starts)
     }
+    @Test fun cancelledDependencyWhileWaiterIsActiveReportsFailureExactlyOnce() = runTest {
+        val gate = VpnStartGate(CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)))
+        val dependency = CompletableDeferred<Unit>()
+        var failures = 0
+        var starts = 0
+        gate.afterStopped({ dependency.await() }, onFailure = { failures++ }) { starts++ }
+        dependency.completeExceptionally(kotlinx.coroutines.CancellationException("dependency cancelled"))
+        assertEquals(1, failures)
+        assertEquals(0, starts)
+    }
+
+    @Test fun explicitCancelOfActiveWaiterDoesNotReportFailure() = runTest {
+        val gate = VpnStartGate(CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)))
+        val never = CompletableDeferred<Unit>()
+        var failures = 0
+        var starts = 0
+        gate.afterStopped({ never.await() }, onFailure = { failures++ }) { starts++ }
+        gate.cancelPending()
+        assertEquals(0, failures)
+        assertEquals(0, starts)
+    }
+
 }
