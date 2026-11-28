@@ -41,6 +41,7 @@ import com.celzero.firestack.backend.RDNS
 import com.bernaferrari.bravedns.util.ValueMultimap
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.serialization.SerializationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -144,20 +145,13 @@ object RethinkBlocklistManager : KoinComponent {
                 t.group = t.group.lowercase()
                 val l = getRethinkLocalObj(t)
 
-                if (l.pack?.isNotEmpty() == true) {
-                    l.pack?.forEachIndexed { index, s ->
-                        // if the pack is empty or level is empty, then skip
-                        if (s.isEmpty() || l.level == null || l.level?.isEmpty() == true) {
-                            l.level = arrayListOf()
-                            packsBlocklistMapping.put(PacksMappingKey(s, 0), l.value)
-                            return@forEachIndexed
-                        }
-                        val level = l.level?.getOrNull(index) ?: 2
-                        packsBlocklistMapping.put(PacksMappingKey(s, level), l.value)
-                    }
-                }
+                l.level = addPackMappings(l.pack, l.level, l.value, packsBlocklistMapping)
 
                 dbFileTagLocal.add(l)
+            }
+            if (dbFileTagLocal.isEmpty()) {
+                Logger.w(LOG_TAG_DNS, "local blocklist filetag json is empty, timestamp: $timestamp")
+                return false
             }
             val selectedTags = localFileTagRepository.getSelectedTags()
             // edge case: found a residual block list entry still available in the database
@@ -184,9 +178,13 @@ object RethinkBlocklistManager : KoinComponent {
         } catch (ioException: IOException) {
             Logger.e(
                 LOG_TAG_DNS,
-                "Failure reading json file, blocklist type: remote, timestamp: $timestamp",
+                "Failure reading json file, blocklist type: local, timestamp: $timestamp",
                 ioException
             )
+        } catch (e: SerializationException) {
+            Logger.e(LOG_TAG_DNS, "Malformed local filetag json, timestamp: $timestamp", e)
+        } catch (e: IllegalArgumentException) {
+            Logger.e(LOG_TAG_DNS, "Malformed local filetag json, timestamp: $timestamp", e)
         }
         return false
     }
@@ -216,25 +214,17 @@ object RethinkBlocklistManager : KoinComponent {
                 t.group = t.group.lowercase()
                 val r = getRethinkRemoteObj(t)
 
-                if (r.pack?.isNotEmpty() == true) {
-                    r.pack?.forEachIndexed { index, s ->
-                        // if the pack is empty or the level is null, skip the entry
-                        if (s.isEmpty() || r.level == null || r.level?.isEmpty() == true) {
-                            r.level = arrayListOf()
-                            packsBlocklistMapping.put(PacksMappingKey(s, 0), r.value)
-                            return@forEachIndexed
-                        }
-                        // if the level is empty, then set the level to 2 (assume highest) #756
-                        val level = r.level?.getOrNull(index) ?: 2
-                        packsBlocklistMapping.put(PacksMappingKey(s, level), r.value)
-                    }
-                }
+                r.level = addPackMappings(r.pack, r.level, r.value, packsBlocklistMapping)
                 dbFileTagRemote.add(r)
                 // if (DEBUG) Log.d(Logger.LOG_TAG_DNS, "Remote file tag: $r")
                 Logger.i(
                     LOG_TAG_DNS,
                     "Remote file tag: ${r.group}, ${r.pack}, ${r.simpleTagId}, ${r.level}, ${r.value}, ${r.entries}, ${r.isSelected}, ${r.show}, ${r.subg}, ${r.uname}, ${r.url}, ${r.vname}"
                 )
+            }
+            if (dbFileTagRemote.isEmpty()) {
+                Logger.w(LOG_TAG_DNS, "remote blocklist filetag json is empty, timestamp: $timestamp")
+                return false
             }
             val selectedTags = remoteFileTagRepository.getSelectedTags()
             // edge case: found a residual block list entry still available in the database
@@ -264,8 +254,34 @@ object RethinkBlocklistManager : KoinComponent {
                 "Failure reading json file, blocklist type: remote, timestamp: $timestamp",
                 ioException
             )
+        } catch (e: SerializationException) {
+            Logger.e(LOG_TAG_DNS, "Malformed remote filetag json, timestamp: $timestamp", e)
+        } catch (e: IllegalArgumentException) {
+            Logger.e(LOG_TAG_DNS, "Malformed remote filetag json, timestamp: $timestamp", e)
         }
         return false
+    }
+
+    private fun addPackMappings(
+        pack: List<String>?,
+        level: List<Int>?,
+        value: Int,
+        packsBlocklistMapping: ValueMultimap<PacksMappingKey, Int>
+    ): List<Int>? {
+        if (pack.isNullOrEmpty()) return level
+
+        var updatedLevel = level
+        pack.forEachIndexed { index, s ->
+            if (s.isEmpty()) return@forEachIndexed
+            if (updatedLevel == null || updatedLevel?.isEmpty() == true) {
+                updatedLevel = arrayListOf()
+                packsBlocklistMapping.put(PacksMappingKey(s, 0), value)
+                return@forEachIndexed
+            }
+            val packLevel = updatedLevel?.getOrNull(index) ?: 2
+            packsBlocklistMapping.put(PacksMappingKey(s, packLevel), value)
+        }
+        return updatedLevel
     }
 
     private fun getRethinkLocalObj(t: FileTag): RethinkLocalFileTag {

@@ -167,7 +167,7 @@ class GoVpnAdapterTest : KoinTest {
 
         val out = constructSocks5ViaReflection(adapter)
 
-        assertEquals("socks5://u%40ser:p+a%3Ass@127.0.0.1:9050", out)
+        assertEquals("socks5://u%40ser:p%20a%3Ass@127.0.0.1:9050", out)
     }
 
     @Test

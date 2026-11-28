@@ -16,11 +16,12 @@
 package com.bernaferrari.bravedns.util
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 
 object JsonHelper {
@@ -35,21 +36,24 @@ object JsonHelper {
 
     fun encodeObject(obj: JsonObject): String = json.encodeToString(JsonObject.serializer(), obj)
 
+    private fun primitive(obj: JsonObject, key: String): JsonPrimitive? =
+        (obj[key] as? JsonPrimitive)?.takeIf { it !is JsonNull }
+
     fun getString(obj: JsonObject, key: String): String? =
-        obj[key]?.jsonPrimitive?.content
+        primitive(obj, key)?.content
 
     fun getString(obj: JsonObject, key: String, default: String): String =
         getString(obj, key) ?: default
 
     fun getInt(obj: JsonObject, key: String, default: Int = 0): Int =
-        obj[key]?.jsonPrimitive?.intOrNull ?: default
+        primitive(obj, key)?.intOrNull ?: default
 
     fun getLong(obj: JsonObject, key: String, default: Long = 0L): Long =
-        obj[key]?.jsonPrimitive?.longOrNull ?: default
+        primitive(obj, key)?.longOrNull ?: default
 
     fun getBoolean(obj: JsonObject, key: String, default: Boolean = false): Boolean =
-        obj[key]?.jsonPrimitive?.booleanOrNull ?: default
+        primitive(obj, key)?.booleanOrNull ?: default
 
     fun getObject(obj: JsonObject, key: String): JsonObject? =
-        obj[key]?.jsonObject
+        obj[key] as? JsonObject
 }

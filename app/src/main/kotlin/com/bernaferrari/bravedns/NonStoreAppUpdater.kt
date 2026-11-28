@@ -30,6 +30,7 @@ import com.bernaferrari.bravedns.util.JsonHelper
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -85,6 +86,8 @@ class NonStoreAppUpdater(
                 } else {
                     listener.onUpdateAvailable(AppUpdater.InstallSource.OTHER)
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 listener.onUpdateCheckFailed(AppUpdater.InstallSource.OTHER, isInteractive)
             }

@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.bernaferrari.bravedns.R
 import com.bernaferrari.bravedns.data.AppConfig
+import com.bernaferrari.bravedns.net.go.redactProxyUrlCredentials
 import com.bernaferrari.bravedns.service.PersistentState
 import com.bernaferrari.bravedns.service.VpnController
 import com.bernaferrari.bravedns.util.UIUtils
@@ -86,7 +87,7 @@ internal fun ProxyHttpDialogHost(
                     Toast.LENGTH_SHORT
                 )
                 onLogEvent(
-                    "Custom HTTP updated: ${state.host}, app=${state.selectedAppLabel()}"
+                    "Custom HTTP updated: ${redactProxyUrlCredentials(state.host)}, app=${state.selectedAppLabel()}"
                 )
                 onStateChange(null)
                 onReloadUi()

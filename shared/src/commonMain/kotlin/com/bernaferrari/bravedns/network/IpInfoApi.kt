@@ -35,6 +35,8 @@ object IpInfoApi {
                     null
                 }
             ApiResponse(response.status.value, body, response.status.description, requestUrl)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             ApiResponse(-1, null, e.message ?: "request failed", requestUrl)
         }

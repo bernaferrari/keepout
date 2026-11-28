@@ -21,12 +21,17 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.bernaferrari.bravedns.iab.InAppBillingHandler
 import com.bernaferrari.bravedns.rpnproxy.RpnProxyManager
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.koin.core.annotation.KoinViewModel
+
+private fun rethrowIfCancellation(e: Exception) {
+    if (e is CancellationException) throw e
+}
 
 @KoinViewModel
 class ManagePurchaseViewModel : ViewModel() {
@@ -139,6 +144,7 @@ class ManagePurchaseViewModel : ViewModel() {
                         listOf(InAppBillingHandler.PRODUCT_TYPE_SUBS, InAppBillingHandler.PRODUCT_TYPE_INAPP)
                     )
                 } catch (e: Exception) {
+                    rethrowIfCancellation(e)
                     // Non-fatal: server call already succeeded; Play will reconcile on next launch.
                     Logger.w(LOG_TAG_UI, "$TAG: fetchPurchases failed after ${if (isCancel) "cancel" else "revoke"}: ${e.message}")
                 }
@@ -154,6 +160,7 @@ class ManagePurchaseViewModel : ViewModel() {
                 emit(OperationState.Success(isCancel, successMsg))
 
             } catch (e: Exception) {
+                rethrowIfCancellation(e)
                 Logger.e(LOG_TAG_UI, "$TAG: operation failed: ${e.message}", e)
                 emit(OperationState.Failure(isCancel, "Something went wrong. Please try again."))
             }

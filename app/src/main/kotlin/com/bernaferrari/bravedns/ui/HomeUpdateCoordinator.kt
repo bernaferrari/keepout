@@ -99,7 +99,13 @@ internal class HomeUpdateCoordinator(
             Logger.i(LOG_TAG_UI, "InstallStateUpdatedListener: state: " + state.status)
             when (state.status) {
                 AppUpdater.InstallStatus.DOWNLOADED -> onUpdateDownloaded()
-                else -> appUpdateManager.unregisterListener(this)
+                AppUpdater.InstallStatus.FAILED,
+                AppUpdater.InstallStatus.CANCELED,
+                AppUpdater.InstallStatus.INSTALLED -> appUpdateManager.unregisterListener(this)
+                AppUpdater.InstallStatus.PENDING,
+                AppUpdater.InstallStatus.DOWNLOADING,
+                AppUpdater.InstallStatus.INSTALLING,
+                AppUpdater.InstallStatus.UNKNOWN -> Unit
             }
         }
 

@@ -29,6 +29,9 @@ import com.bernaferrari.bravedns.data.DataUsage
 import com.bernaferrari.bravedns.data.DataUsageSummary
 import com.bernaferrari.bravedns.util.Constants.Companion.MAX_LOGS
 
+internal const val WG_TOTAL_USAGES_QUERY =
+    "select sum(downloadBytes) as totalDownload, sum(uploadBytes) as totalUpload, count(id) as connectionsCount, (select sum(downloadBytes + uploadBytes) from ConnectionTracker where connType = :meteredTxt and timeStamp > :to and proxyDetails = :wgId) as meteredDataUsage from ConnectionTracker as ct where ct.timeStamp > :to and ct.proxyDetails = :wgId"
+
 @Dao
 // Room requires a query method per SQL statement; transaction wrappers preserve atomic deletion.
 @Suppress("TooManyFunctions")
@@ -289,9 +292,7 @@ interface ConnectionTrackerDAO : StatsRebuildDao {
     @Query("SELECT uid AS uid, '' AS ipAddress, 0 AS port, COUNT(id) AS count, flag AS flag, 0 AS blocked, appName AS appOrDnsName, SUM(downloadBytes) AS downloadBytes, SUM(uploadBytes) AS uploadBytes, SUM(uploadBytes + downloadBytes) AS totalBytes FROM ConnectionTracker WHERE proxyDetails like :wgId AND timeStamp > :to GROUP BY appName ORDER BY totalBytes DESC")
     fun getWgAppNetworkActivity(wgId: String, to: Long): PagingSource<Int, AppConnection>
 
-    @Query(
-        "select sum(downloadBytes) as totalDownload, sum(uploadBytes) as totalUpload, count(id) as connectionsCount, ict.meteredDataUsage as meteredDataUsage from ConnectionTracker as ct join (select sum(downloadBytes + uploadBytes) as meteredDataUsage from ConnectionTracker where connType like :meteredTxt and timeStamp > :to) as ict where timeStamp > :to and proxyDetails = :wgId"
-    )
+    @Query(WG_TOTAL_USAGES_QUERY)
     suspend fun getTotalUsagesByWgId(to: Long, meteredTxt: String, wgId: String): DataUsageSummary
 
     @Query("update ConnectionTracker set message = :reason, duration = 0 where connId in (:connIds) and message = '' and uploadBytes = 0 and downloadBytes = 0 and synack = 0")

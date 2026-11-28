@@ -18,7 +18,6 @@ package com.bernaferrari.bravedns.ui.compose.settings
 import android.app.UiModeManager
 import android.content.Context
 import android.content.res.Configuration
-import android.os.SystemClock
 import android.widget.Toast
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
@@ -39,7 +38,6 @@ import com.bernaferrari.bravedns.util.BioMetricType
 import com.bernaferrari.bravedns.util.Utilities.showToastUiCentered
 import Logger
 import java.util.concurrent.TimeUnit
-import kotlin.math.abs
 import com.bernaferrari.bravedns.ui.compose.common.findActivity
 
 private const val TAG = "AppLockScreen"
@@ -125,7 +123,7 @@ fun AppLockScreen(
                     override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                         super.onAuthenticationSucceeded(result)
                         Logger.v(TAG, "$TAG biometric authentication succeeded")
-                        persistentState.biometricAuthTime = SystemClock.elapsedRealtime()
+                        persistentState.biometricAuthTime = System.currentTimeMillis()
                         authState = AppLockResult.Success
                         onAuthResult(AppLockResult.Success)
                     }
@@ -200,9 +198,18 @@ private fun AppLockContent(
  *
  * @return true if biometric prompt should be shown, false otherwise
  */
+internal fun isBiometricTimeoutElapsed(lastAuthTime: Long, delayMinutes: Long, nowMs: Long): Boolean {
+    if (lastAuthTime <= 0L) return true
+    if (delayMinutes <= 0L) return true
+    val elapsed = nowMs - lastAuthTime
+    if (elapsed < 0L) return true
+    return elapsed >= TimeUnit.MINUTES.toMillis(delayMinutes)
+}
+
 internal fun checkBiometricRequired(
     context: Context,
-    persistentState: PersistentState
+    persistentState: PersistentState,
+    nowMillis: () -> Long = System::currentTimeMillis
 ): Boolean {
     // Check if biometric is enabled
     val bioMetricType = BioMetricType.fromValue(persistentState.biometricAuthType)
@@ -229,9 +236,8 @@ internal fun checkBiometricRequired(
     }
 
     Logger.d(TAG, "$TAG timeout: $delay, last auth: $lastAuthTime")
-    val timeSinceLastAuth = abs(SystemClock.elapsedRealtime() - lastAuthTime)
-    if (timeSinceLastAuth < TimeUnit.MINUTES.toMillis(delay)) {
-        Logger.i(TAG, "$TAG biometric auth skipped, time since last auth: $timeSinceLastAuth")
+    if (!isBiometricTimeoutElapsed(lastAuthTime, delay, nowMillis())) {
+        Logger.i(TAG, "$TAG biometric auth skipped")
         return false
     }
 

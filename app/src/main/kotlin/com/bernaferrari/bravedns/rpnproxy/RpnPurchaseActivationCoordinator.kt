@@ -29,6 +29,10 @@ import com.bernaferrari.bravedns.iab.PurchaseDetail
 import com.bernaferrari.bravedns.service.PersistentState
 import com.bernaferrari.bravedns.service.VpnController
 
+private fun rethrowIfCancellation(error: Exception) {
+    if (error is kotlinx.coroutines.CancellationException) throw error
+}
+
 @Suppress("TooGenericExceptionCaught")
 internal class RpnPurchaseActivationCoordinator(
     private val persistentStateProvider: () -> PersistentState,
@@ -72,7 +76,6 @@ internal class RpnPurchaseActivationCoordinator(
             }
             purchase.payload.isNotEmpty() -> {
                 Logger.i(LOG_TAG_PROXY, "$tag; activateRpn: using purchase.payload")
-                if (DEBUG) Logger.d(LOG_TAG_PROXY, "$tag; activateRpn: purchase.payload content: ${purchase.payload}")
                 purchase.payload
             }
             else -> {
@@ -81,6 +84,7 @@ internal class RpnPurchaseActivationCoordinator(
                 try {
                     subscriptionStatusRepository.getCurrentSubscription()?.developerPayload.orEmpty()
                 } catch (e: Exception) {
+                    rethrowIfCancellation(e)
                     Logger.e(LOG_TAG_PROXY, "$tag; activateRpn: failed to read DB developerPayload: ${e.message}", e)
                     ""
                 }
@@ -94,6 +98,7 @@ internal class RpnPurchaseActivationCoordinator(
             try {
                 storeWinEntitlement(candidatePayload)
             } catch (e: Exception) {
+                rethrowIfCancellation(e)
                 Logger.e(LOG_TAG_PROXY, "$tag; activateRpn: storeWinEntitlement threw: ${e.message}", e)
                 // Non-fatal: continue activation; registerProxy will use getWinEntitlement as fallback
             }
@@ -128,6 +133,7 @@ internal class RpnPurchaseActivationCoordinator(
                 "$tag; activateRpn: rpn activated, mode: ${rpnMode()}, product: ${purchase.productId}"
             )
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.e(LOG_TAG_PROXY, "$tag; activateRpn: error activating RPN: ${e.message}", e)
             persistentState.rpnState = RpnProxyManager.RpnState.DISABLED.id
             throw e
@@ -195,6 +201,7 @@ internal class RpnPurchaseActivationCoordinator(
             winServerController.clearUserSelectionsInCache()
             Logger.i(LOG_TAG_PROXY, "$tag; resetAndRefetchRpn: user selections cleared from DB and cache")
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.w(LOG_TAG_PROXY, "$tag; resetAndRefetchRpn: resetUserSelections failed (non-fatal): ${e.message}")
         }
 
@@ -258,6 +265,7 @@ internal class RpnPurchaseActivationCoordinator(
             if (ok) Logger.i(LOG_TAG_PROXY, "$tag; updateBillingAndAccountExpiry: billing=$newBillingExpiry, account=$newAccountExpiry for id=${current.id}")
             ok
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.e(LOG_TAG_PROXY, "$tag; updateBillingAndAccountExpiry: error: ${e.message}", e)
             false
         }
@@ -293,6 +301,7 @@ internal class RpnPurchaseActivationCoordinator(
         val linkedSub = try {
             subscriptionStatusRepository.getByPurchaseToken(linkedToken)
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.e(LOG_TAG_PROXY, "$tag; $mname: DB lookup failed for linkedToken=${linkedToken.take(8)}: ${e.message}", e)
             return false
         }
@@ -307,6 +316,7 @@ internal class RpnPurchaseActivationCoordinator(
         val result = try {
             billingBackendClient.queryEntitlement(accountId, deviceId, linkedPurchaseDetail, linkedToken)
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.e(LOG_TAG_PROXY, "$tag; $mname: entitlement query failed for linkedToken=${linkedToken.take(8)}: ${e.message}", e)
             return false
         }
@@ -322,6 +332,7 @@ internal class RpnPurchaseActivationCoordinator(
                     Logger.i(LOG_TAG_PROXY, "$tag; $mname: reactivation complete for linkedToken=${linkedToken.take(8)}, product=${updatedPurchase.productId}")
                     true
                 } catch (e: Exception) {
+                    rethrowIfCancellation(e)
                     Logger.e(LOG_TAG_PROXY, "$tag; $mname: reactivation state update failed for linkedToken=${linkedToken.take(8)}: ${e.message}", e)
                     false
                 }
@@ -364,6 +375,7 @@ internal class RpnPurchaseActivationCoordinator(
         if (purchase == null) {
             Logger.w(LOG_TAG_PROXY, "$tag; processRpnPurchase: no purchase to process")
             try { subscriptionStateMachine.subscriptionExpired(existingSubs.purchaseToken) } catch (e: Exception) {
+                rethrowIfCancellation(e)
                 Logger.e(LOG_TAG_PROXY, "$tag; processRpnPurchase: error notifying state machine: ${e.message}", e)
             }
             return false
@@ -372,6 +384,7 @@ internal class RpnPurchaseActivationCoordinator(
         if (purchase.productId.isEmpty()) {
             Logger.w(LOG_TAG_PROXY, "$tag; processRpnPurchase: productId empty")
             try { subscriptionStateMachine.purchaseFailed("Empty product ID", null) } catch (e: Exception) {
+                rethrowIfCancellation(e)
                 Logger.e(LOG_TAG_PROXY, "$tag; processRpnPurchase: error notifying state machine: ${e.message}", e)
             }
             return false
@@ -453,6 +466,7 @@ internal class RpnPurchaseActivationCoordinator(
                         }
                     }
                 } catch (e: Exception) {
+                    rethrowIfCancellation(e)
                     Logger.w(LOG_TAG_PROXY, "$tag; processRpnPurchase: server entitlement query failed: ${e.message}")
                     // Fall through, use DB payload if available
                     if (dbPayloadValid && !existingPayloadValid) {
@@ -495,6 +509,7 @@ internal class RpnPurchaseActivationCoordinator(
             if (!isUsable) Logger.d(LOG_TAG_PROXY, "$tag; isPayloadUsable: ws found but sessiontoken is empty")
             isUsable
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.w(LOG_TAG_PROXY, "$tag; isPayloadUsable: failed to parse payload: ${e.message}")
             false
         }

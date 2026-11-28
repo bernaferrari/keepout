@@ -246,6 +246,7 @@ object IpRulesManager : KoinComponent {
     }
 
     suspend fun updateProxyCC(c: CustomIp, proxyCC: String) {
+        if (proxyCC.isNotEmpty()) selectedCCs.add(proxyCC)
         c.proxyCC = proxyCC
         return updateRule(c)
     }
@@ -298,27 +299,28 @@ object IpRulesManager : KoinComponent {
 
 
     fun hasProxy(uid: Int, ipstr: String, port: Int): Pair<String, String> {
-        getMostSpecificMatchProxies(uid, ipstr, port).let {
+        val rules = snapshot
+        getMostSpecificMatchProxies(uid, ipstr, port, rules.tree).let {
             logv { "proxy for $uid $ipstr $port => ${it.first}, ${it.second}" }
-            if (it.first.isNotEmpty() && it.second.isNotEmpty()) {
+            if (it.first.isNotEmpty() || it.second.isNotEmpty()) {
                 return it
             }
         }
-        getMostSpecificMatchProxies(uid, ipstr).let {
+        getMostSpecificMatchProxies(uid, ipstr, tree = rules.tree).let {
             logv { "proxy for $uid $ipstr => ${it.first}, ${it.second}" }
-            if (it.first.isNotEmpty() && it.second.isNotEmpty()) {
+            if (it.first.isNotEmpty() || it.second.isNotEmpty()) {
                 return it
             }
         }
-        getMostSpecificRouteProxies(uid, ipstr, port).let {
+        getMostSpecificRouteProxies(uid, ipstr, port, rules.tree).let {
             logv { "route rule for $uid $ipstr $port => ${it.first}, ${it.second}" }
-            if (it.first.isNotEmpty() && it.second.isNotEmpty()) {
+            if (it.first.isNotEmpty() || it.second.isNotEmpty()) {
                 return it
             }
         }
-        getMostSpecificRouteProxies(uid, ipstr).let {
+        getMostSpecificRouteProxies(uid, ipstr, tree = rules.tree).let {
             logv { "route rule for $uid $ipstr => ${it.first}, ${it.second}" }
-            if (it.first.isNotEmpty() && it.second.isNotEmpty()) {
+            if (it.first.isNotEmpty() || it.second.isNotEmpty()) {
                 return it
             }
         }
@@ -383,13 +385,13 @@ object IpRulesManager : KoinComponent {
         return TreeVal(uid, port, status, proxyId, proxyCC)
     }
 
-    fun getMostSpecificMatchProxies(uid: Int, ipstr: String, port: Int = 0): Pair<String, String> {
+    fun getMostSpecificMatchProxies(uid: Int, ipstr: String, port: Int = 0, tree: IpTree = iptree): Pair<String, String> {
         val k = treeKey(ipstr)
         if (!k.isNullOrEmpty()) {
             val vlike = treeValLike(uid, port)
             // rules at the end of the list have higher precedence as they're more specific
             // (think: 0.0.0.0/0 vs 1.1.1.1/32)
-            val x = iptree.getLike(k.togs(), vlike).tos()
+            val x = tree.getLike(k.togs(), vlike).tos()
             if (DEBUG) logv { "getMostSpecificRuleMatch: $uid, $k, $vlike => $x" }
             val treeVals = x?.split(Backend.Vsep) ?: return Pair("","")
 
@@ -397,7 +399,7 @@ object IpRulesManager : KoinComponent {
                 val treeVal = convertStringToTreeVal(it)
                 if (treeVal == null) {
                     logv { "getMostSpecificMatchProxies: $uid, $k, $vlike => treeVal is null for $it" }
-                    return Pair("", "")
+                    return@forEach
                 }
                 if (treeVal.uid == uid && treeVal.port == port) {
                     logv { "getMostSpecificMatchProxies: $uid, $k, $vlike => found match for $it" }
@@ -434,13 +436,13 @@ object IpRulesManager : KoinComponent {
         return IpRuleStatus.NONE
     }
 
-    private fun getMostSpecificRouteProxies(uid: Int, ipstr: String, port: Int = 0): Pair<String, String> {
+    private fun getMostSpecificRouteProxies(uid: Int, ipstr: String, port: Int = 0, tree: IpTree): Pair<String, String> {
         val k = treeKey(ipstr)
         if (!k.isNullOrEmpty()) {
             val vlike = treeValLike(uid, port)
             // rules at the end of the list have higher precedence as they're more specific
             // (think: 0.0.0.0/0 vs 1.1.1.1/32)
-            val x = iptree.valuesLike(k.togs(), vlike).tos()
+            val x = tree.valuesLike(k.togs(), vlike).tos()
             // ex: uid: 10169, k: 142.250.67.78, vlike: 10169:443 => x: 10169:443:0
             // (10169:443:0) => (uid : port : rule[0->none, 1-> block, 2 -> trust, 3 -> bypass])
             logv { "getMostSpecificRouteMatch: $uid, $k, $vlike => $x" }
@@ -449,7 +451,7 @@ object IpRulesManager : KoinComponent {
                 val treeVal = convertStringToTreeVal(it)
                 if (treeVal == null) {
                     logv { "getMostSpecificRouteProxies: $uid, $k, $vlike => treeVal is null for $it" }
-                    return Pair("", "")
+                    return@forEach
                 }
                 if (treeVal.uid == uid && treeVal.port == port) {
                     logv { "getMostSpecificRouteProxies: $uid, $k, $vlike => $it" }

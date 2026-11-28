@@ -68,9 +68,9 @@ class ProxySettings(
     private val proxyEndpointRepository: ProxyEndpointRepository,
     private val firewallSettings: FirewallSettings,
 ) : ProxySettingsApi {
-    private var customSocks5Endpoint: ProxyEndpoint? = null
-    private var customHttpEndpoint: ProxyEndpoint? = null
-    private var orbotEndpoint: ProxyEndpoint? = null
+    @Volatile private var customSocks5Endpoint: ProxyEndpoint? = null
+    @Volatile private var customHttpEndpoint: ProxyEndpoint? = null
+    @Volatile private var orbotEndpoint: ProxyEndpoint? = null
 
     private data class ProxySelection(
         val provider: ProxyProvider,

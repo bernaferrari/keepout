@@ -3,6 +3,7 @@
  */
 package com.bernaferrari.bravedns.network
 
+import com.bernaferrari.bravedns.platform.PlatformLock
 import com.bernaferrari.bravedns.platform.platformHttpEngine
 import com.bernaferrari.bravedns.util.Constants
 import io.ktor.client.HttpClient
@@ -12,6 +13,7 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 object HttpClientManager {
+    private val lock = PlatformLock()
     private val clients = mutableMapOf<String, HttpClient>()
 
     fun blocklistClient(isRinRActive: Boolean): HttpClient =
@@ -42,15 +44,17 @@ object HttpClientManager {
      */
     fun billingClient(routeRethinkInRethink: Boolean): HttpClient {
         val key = "billing-$routeRethinkInRethink"
-        return clients.getOrPut(key) {
-            HttpClient(platformHttpEngine()) {
-                install(HttpTimeout) {
-                    connectTimeoutMillis = 1.minutes.inWholeMilliseconds
-                    socketTimeoutMillis = 20.minutes.inWholeMilliseconds
-                    requestTimeoutMillis = 20.minutes.inWholeMilliseconds
-                }
-                if (!routeRethinkInRethink) {
-                    install(DohDnsPlugin)
+        return lock.withLock {
+            clients.getOrPut(key) {
+                HttpClient(platformHttpEngine()) {
+                    install(HttpTimeout) {
+                        connectTimeoutMillis = 1.minutes.inWholeMilliseconds
+                        socketTimeoutMillis = 20.minutes.inWholeMilliseconds
+                        requestTimeoutMillis = 20.minutes.inWholeMilliseconds
+                    }
+                    if (!routeRethinkInRethink) {
+                        install(DohDnsPlugin)
+                    }
                 }
             }
         }
@@ -69,24 +73,26 @@ object HttpClientManager {
         shortTimeouts: Boolean = false,
     ): HttpClient {
         val key = "$baseUrl-$isRinRActive-$longTimeouts-$shortTimeouts"
-        return clients.getOrPut(key) {
-            HttpClient(platformHttpEngine()) {
-                install(HttpTimeout) {
-                    if (shortTimeouts) {
-                        connectTimeoutMillis = 3.seconds.inWholeMilliseconds
-                        socketTimeoutMillis = 5.seconds.inWholeMilliseconds
-                        requestTimeoutMillis = 5.seconds.inWholeMilliseconds
-                    } else if (longTimeouts) {
-                        connectTimeoutMillis = 1.minutes.inWholeMilliseconds
-                        socketTimeoutMillis = 20.minutes.inWholeMilliseconds
-                        requestTimeoutMillis = 20.minutes.inWholeMilliseconds
+        return lock.withLock {
+            clients.getOrPut(key) {
+                HttpClient(platformHttpEngine()) {
+                    install(HttpTimeout) {
+                        if (shortTimeouts) {
+                            connectTimeoutMillis = 3.seconds.inWholeMilliseconds
+                            socketTimeoutMillis = 5.seconds.inWholeMilliseconds
+                            requestTimeoutMillis = 5.seconds.inWholeMilliseconds
+                        } else if (longTimeouts) {
+                            connectTimeoutMillis = 1.minutes.inWholeMilliseconds
+                            socketTimeoutMillis = 20.minutes.inWholeMilliseconds
+                            requestTimeoutMillis = 20.minutes.inWholeMilliseconds
+                        }
                     }
-                }
-                install(HttpRequestRetry) {
-                    retryOnException(maxRetries = 2)
-                }
-                if (isRinRActive) {
-                    install(DohDnsPlugin)
+                    install(HttpRequestRetry) {
+                        retryOnException(maxRetries = 2)
+                    }
+                    if (isRinRActive) {
+                        install(DohDnsPlugin)
+                    }
                 }
             }
         }

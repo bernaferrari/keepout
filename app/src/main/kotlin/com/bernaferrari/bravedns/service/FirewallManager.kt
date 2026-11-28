@@ -357,7 +357,7 @@ object FirewallManager : KoinComponent {
                 appInfos.put(newUid, ai)
             }
         }
-        db.tombstoneApp(newUid, uid, packageName, ts)
+        db.tombstoneApp(uid, newUid, packageName, ts)
         Logger.d(LOG_TAG_FIREWALL, "tombstone app: $packageName, uid: $uid, ts: $ts, newUid: $newUid")
         publishAppList()
     }

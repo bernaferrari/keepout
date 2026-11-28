@@ -94,7 +94,10 @@ internal class VpnSocketBinder(private val host: BraveVPNService) {
         try {
             // split the addrPort to get the IP address and convert it to InetAddress
             val dest = IpRulesManager.splitHostPort(addrPort)
-            val destIp = IPAddressString(dest.first).address
+            val destIp = IPAddressString(dest.first).address ?: run {
+                logd("bind: unparseable destIp: $addrPort")
+                return
+            }
             val destPort = dest.second.toIntOrNull()
             val destAddr = destIp.toInetAddress()
 

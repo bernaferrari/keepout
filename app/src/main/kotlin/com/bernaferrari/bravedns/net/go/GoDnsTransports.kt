@@ -433,6 +433,8 @@ internal class GoDnsTransports(
                     "add dnscrypt relay",
                     "added dnscrypt relay $it"
                 )
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
             } catch (ex: Exception) {
                 Logger.e(LOG_TAG_VPN, "$TAG connect-tunnel: dnscrypt failure", ex)
                 appConfig.removeDnscryptRelay(it)

@@ -18,7 +18,6 @@ package com.bernaferrari.bravedns.customdownloader
 import Logger
 import Logger.LOG_TAG_DOWNLOAD
 import android.content.Context
-import android.os.SystemClock
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.bernaferrari.bravedns.download.BlocklistDownloadHelper
@@ -54,7 +53,7 @@ class RemoteBlocklistCoordinator(val context: Context, workerParams: WorkerParam
             val startTime = inputData.getLong("workerStartTime", 0)
             val timestamp = inputData.getLong("blocklistTimestamp", 0)
 
-            if (SystemClock.elapsedRealtime() - startTime > BLOCKLIST_DOWNLOAD_TIMEOUT_MS) {
+            if (startTime > 0L && System.currentTimeMillis() - startTime > BLOCKLIST_DOWNLOAD_TIMEOUT_MS) {
                 return Result.failure()
             }
 
@@ -88,6 +87,7 @@ class RemoteBlocklistCoordinator(val context: Context, workerParams: WorkerParam
                 "Local blocklist download, received cancellation exception: ${ex.message}",
                 ex
             )
+            throw ex
         }
         return Result.failure()
     }

@@ -26,6 +26,22 @@ import com.bernaferrari.bravedns.util.ResourceRecordTypes
 import com.celzero.firestack.backend.Backend
 import com.celzero.firestack.backend.DNSOpts
 
+
+internal fun selectDnsModeDomainRule(
+    uid: Int,
+    fqdn: String,
+    getDomainRule: (String, Int) -> Pair<DomainRulesManager.Status, String?>
+): Pair<DomainRulesManager.Status, String?>? {
+    if (uid != INVALID_UID) {
+        val appRule = getDomainRule(fqdn, uid)
+        if (appRule.first == DomainRulesManager.Status.TRUST || appRule.first == DomainRulesManager.Status.BLOCK) return appRule
+    }
+    val everyoneRule = getDomainRule(fqdn, UID_EVERYBODY)
+    return everyoneRule.takeIf {
+        it.first == DomainRulesManager.Status.TRUST || it.first == DomainRulesManager.Status.BLOCK
+    }
+}
+
 /**
  * onQuery transport-id / proxy-id decision tree for [BraveVPNService].
  */
@@ -143,22 +159,14 @@ class VpnDnsQueryRouter(
         }
     }
 
-    private suspend fun getTransportIdForDnsMode(uid: Int, fqdn: String, rinr: Boolean): DNSOpts {
+    internal suspend fun getTransportIdForDnsMode(uid: Int, fqdn: String, rinr: Boolean): DNSOpts {
         val tid = determineDnsTransportIdForDnsMode()
 
         if (uid == rethinkUid() && !rinr) {
             return makeNsOpts(uid, tid, fqdn, rinr = false)
         }
 
-        if (uid != INVALID_UID) {
-            when (DomainRulesManager.getDomainRule(fqdn, uid)) {
-                DomainRulesManager.Status.TRUST -> return makeNsOpts(uid, getTransportIdToBypass(tid), fqdn, true, rinr = rinr)
-                DomainRulesManager.Status.BLOCK -> return makeNsOpts(uid, Pair(Backend.BlockAll, ""), fqdn, false, rinr = rinr)
-                else -> {}
-            }
-        }
-
-        when (DomainRulesManager.getDomainRule(fqdn, UID_EVERYBODY)) {
+        when (selectDnsModeDomainRule(uid, fqdn, getDomainRule)?.first) {
             DomainRulesManager.Status.TRUST -> return makeNsOpts(uid, getTransportIdToBypass(tid), fqdn, true, rinr = rinr)
             DomainRulesManager.Status.BLOCK -> return makeNsOpts(uid, Pair(Backend.BlockAll, ""), fqdn, false, rinr = rinr)
             else -> {}

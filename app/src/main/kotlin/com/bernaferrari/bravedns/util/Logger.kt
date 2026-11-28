@@ -26,6 +26,7 @@ object Logger : KoinComponent {
     private val persistentState by inject<PersistentState>()
     private val application by inject<Application>()
 
+    @Volatile
     private var _logLevel: Long? = null
 
     /** Set once the preferences store is in memory; until then the default level applies. */
@@ -34,21 +35,22 @@ object Logger : KoinComponent {
 
     private var logLevel: Long
         get() {
-            if (_logLevel == null) {
-                if (!preferencesReady) return LoggerLevel.ERROR.id
-                _logLevel = try {
-                    persistentState.goLoggerLevel
-                } catch (e: Exception) {
-                    // Fallback for tests or when Koin is not initialized
-                    LoggerLevel.ERROR.id
-                }
+            val existing = _logLevel
+            if (existing != null) return existing
+            if (!preferencesReady) return LoggerLevel.ERROR.id
+            _logLevel = try {
+                persistentState.goLoggerLevel
+            } catch (e: Exception) {
+                // Fallback for tests or when Koin is not initialized
+                LoggerLevel.ERROR.id
             }
-            return _logLevel!!
+            return _logLevel ?: LoggerLevel.ERROR.id
         }
         set(value) {
             _logLevel = value
         }
 
+    @Volatile
     var uiLogLevel = LoggerLevel.ERROR.id
 
     const val LOG_TAG_APP_UPDATE = "NonStoreAppUpdater"

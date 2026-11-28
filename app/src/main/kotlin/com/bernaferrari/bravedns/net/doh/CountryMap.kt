@@ -43,6 +43,7 @@ class CountryMap(assetManager: AssetManager) {
         val key = address.address
         val db = if (key.size == 4) v4db else v6db
         val recordSize = key.size + COUNTRY_SIZE
+        if (db.size < recordSize) return null
         var low = 0
         var high = db.size / recordSize
         while (high - low > 1) {
@@ -65,13 +66,15 @@ class CountryMap(assetManager: AssetManager) {
 
         @Throws(IOException::class)
         private fun read(input: InputStream): ByteArray {
-            val buffer = ByteArrayOutputStream()
-            var n: Int
-            val temp = ByteArray(4096)
-            while (input.read(temp, 0, temp.size).also { n = it } != -1) {
-                buffer.write(temp, 0, n)
+            input.use { stream ->
+                val buffer = ByteArrayOutputStream()
+                var n: Int
+                val temp = ByteArray(4096)
+                while (stream.read(temp, 0, temp.size).also { n = it } != -1) {
+                    buffer.write(temp, 0, n)
+                }
+                return buffer.toByteArray()
             }
-            return buffer.toByteArray()
         }
 
         /**

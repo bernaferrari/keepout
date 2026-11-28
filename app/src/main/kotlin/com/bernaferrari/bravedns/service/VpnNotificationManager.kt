@@ -265,19 +265,23 @@ class VpnNotificationManager(
         )
     }
 
+    private fun ensureWarningChannel() {
+        if (!isAtleastO()) return
+        val name: CharSequence = context.getString(R.string.notif_channel_vpn_failure)
+        val description = context.getString(R.string.notif_channel_desc_vpn_failure)
+        val channel = NotificationChannel(WARNING_CHANNEL_ID, name, NotificationManager.IMPORTANCE_HIGH)
+        channel.description = description
+        channel.enableVibration(true)
+        channel.vibrationPattern = longArrayOf(1000)
+        notificationManager.createNotificationChannel(channel)
+    }
+
     fun showVpnFailureNotification() {
         val vibrationPattern = longArrayOf(1000) // Vibrate for one second.
         // Show revocation warning
         val builder: NotificationCompat.Builder
         if (isAtleastO()) {
-            val name: CharSequence = context.getString(R.string.notif_channel_vpn_failure)
-            val description = context.getString(R.string.notif_channel_desc_vpn_failure)
-            val importance = NotificationManager.IMPORTANCE_HIGH
-            val channel = NotificationChannel(WARNING_CHANNEL_ID, name, importance)
-            channel.description = description
-            channel.enableVibration(true)
-            channel.vibrationPattern = vibrationPattern
-            notificationManager.createNotificationChannel(channel)
+            ensureWarningChannel()
             builder = NotificationCompat.Builder(context, WARNING_CHANNEL_ID)
         } else {
             builder = NotificationCompat.Builder(context, WARNING_CHANNEL_ID)
@@ -308,6 +312,7 @@ class VpnNotificationManager(
             return
         }
 
+        ensureWarningChannel()
         val pendingIntent =
             Utilities.getActivityPendingIntent(
                 context,
@@ -328,6 +333,7 @@ class VpnNotificationManager(
     }
 
     fun showMemoryNotification() {
+        ensureWarningChannel()
         val pendingIntent =
             Utilities.getActivityPendingIntent(
                 context,

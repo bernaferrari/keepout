@@ -51,6 +51,7 @@ import com.bernaferrari.bravedns.util.Utilities.tempDownloadBasePath
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import java.io.BufferedInputStream
+import java.io.Closeable
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -109,7 +110,7 @@ class LocalBlocklistCoordinator(val context: Context, workerParams: WorkerParame
                 return Result.failure()
             }
 
-            if (SystemClock.elapsedRealtime() - startTime > BLOCKLIST_DOWNLOAD_TIMEOUT_MS) {
+            if (startTime > 0L && System.currentTimeMillis() - startTime > BLOCKLIST_DOWNLOAD_TIMEOUT_MS) {
                 Logger.w(LOG_TAG_DOWNLOAD, "Local blocklist download timeout")
                 return Result.failure()
             }
@@ -137,6 +138,7 @@ class LocalBlocklistCoordinator(val context: Context, workerParams: WorkerParame
                 ex
             )
             notifyDownloadCancelled(context)
+            throw ex
         } catch (ex: IOException) {
             Logger.e(
                 LOG_TAG_DOWNLOAD,
@@ -355,10 +357,18 @@ class LocalBlocklistCoordinator(val context: Context, workerParams: WorkerParame
         } catch (e: IOException) {
             Logger.e(LOG_TAG_DOWNLOAD, "$fileName download err: ${e.message}", e)
         } finally {
-            output?.close()
-            input?.close()
+            closeQuietly(output, fileName)
+            closeQuietly(input, fileName)
         }
         return false
+    }
+
+    private fun closeQuietly(closeable: Closeable?, fileName: String) {
+        try {
+            closeable?.close()
+        } catch (e: IOException) {
+            Logger.w(LOG_TAG_DOWNLOAD, "$fileName close err: ${e.message}", e)
+        }
     }
 
     private fun bytesToMB(sz: Int): Double {
@@ -409,7 +419,7 @@ class LocalBlocklistCoordinator(val context: Context, workerParams: WorkerParame
                     )
                 )
             if (!to.exists()) {
-                to.mkdir()
+                to.mkdirs()
             }
 
             from.listFiles()?.forEach {
@@ -445,7 +455,12 @@ class LocalBlocklistCoordinator(val context: Context, workerParams: WorkerParame
                 LOG_TAG_DOWNLOAD,
                 "tdmd5: $tdmd5, rdmd5: $rdmd5, remotetd: $remoteTdmd5, remoterd: $remoteRdmd5"
             )
-            val isDownloadValid = tdmd5 == remoteTdmd5 && rdmd5 == remoteRdmd5
+            val isDownloadValid = BlocklistDownloadHelper.areBlocklistChecksumsValid(
+                tdmd5,
+                rdmd5,
+                remoteTdmd5,
+                remoteRdmd5
+            )
             Logger.i(LOG_TAG_DOWNLOAD, "AppDownloadManager isDownloadValid? $isDownloadValid")
             return isDownloadValid
         } catch (e: IOException) {
@@ -485,32 +500,31 @@ class LocalBlocklistCoordinator(val context: Context, workerParams: WorkerParame
             val channel = NotificationChannel(DOWNLOAD_NOTIFICATION_TAG, name, importance)
             channel.description = description
             getNotificationManager(context).createNotificationChannel(channel)
-            builder = NotificationCompat.Builder(context, DOWNLOAD_NOTIFICATION_TAG)
-            val contentText = context.getString(R.string.notif_download_content_text)
-            val contentTitle = context.getString(R.string.notif_download_content_title)
-
-            builder
-                .setSmallIcon(R.drawable.ic_notification_icon)
-                .setContentTitle(contentTitle)
-                .setContentIntent(getPendingIntent(context))
-                .setContentText(contentText)
-            builder.setProgress(NOTIFICATION_PROGRESS_MAX, 0, false)
-            builder.setStyle(NotificationCompat.BigTextStyle().bigText(contentText))
-            builder.color =
-                ContextCompat.getColor(context, UIUtils.getAccentColor(persistentState.theme))
-
-            // Secret notifications are not shown on the lock screen.  No need for this app to show
-            // there.
-            // Only available in API >= 21
-            builder.setVisibility(NotificationCompat.VISIBILITY_SECRET)
-
-            // If true, silences this instance of the notification, regardless of the sounds or
-            // vibrations set on the notification or notification channel.
-            builder.setSilent(true)
-            builder.setAutoCancel(false)
-        } else {
-            builder = NotificationCompat.Builder(context, DOWNLOAD_NOTIFICATION_TAG)
         }
+
+        builder = NotificationCompat.Builder(context, DOWNLOAD_NOTIFICATION_TAG)
+        val contentText = context.getString(R.string.notif_download_content_text)
+        val contentTitle = context.getString(R.string.notif_download_content_title)
+
+        builder
+            .setSmallIcon(R.drawable.ic_notification_icon)
+            .setContentTitle(contentTitle)
+            .setContentIntent(getPendingIntent(context))
+            .setContentText(contentText)
+        builder.setProgress(NOTIFICATION_PROGRESS_MAX, 0, false)
+        builder.setStyle(NotificationCompat.BigTextStyle().bigText(contentText))
+        builder.color =
+            ContextCompat.getColor(context, UIUtils.getAccentColor(persistentState.theme))
+
+        // Secret notifications are not shown on the lock screen.  No need for this app to show
+        // there.
+        // Only available in API >= 21
+        builder.setVisibility(NotificationCompat.VISIBILITY_SECRET)
+
+        // If true, silences this instance of the notification, regardless of the sounds or
+        // vibrations set on the notification or notification channel.
+        builder.setSilent(true)
+        builder.setAutoCancel(false)
         return builder
     }
 

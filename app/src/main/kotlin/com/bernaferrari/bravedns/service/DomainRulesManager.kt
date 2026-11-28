@@ -225,39 +225,19 @@ object DomainRulesManager : KoinComponent {
         return res
     }
 
+    private fun parseProxyParts(match: String?): Pair<String, String> {
+        if (match.isNullOrEmpty()) return Pair("", "")
+        val parts = match.split(KV_SEP)
+        if (parts.size <= 2) return Pair("", "")
+        return Pair(parts[1], parts[2])
+    }
+
     fun getProxyForDomain(uid: Int, domain: String): Pair<String, String> {
         try {
             val key = mkTrieKey(domain, uid)
-            var proxyId = ""
-            var proxyCC = ""
-            val match = trie.get(key).tos()
-            if (match.isNullOrEmpty()) {
-                return Pair("", "")
-            }
-            val parts = match.split(KV_SEP)
-
-            if (parts.size <= 2) return Pair("", "")
-
-            // not expecting index out of bounds here, as the value is constructed while inserting
-            // still adding try-catch to avoid any crashes
-            // status:proxyId:proxyCC
-            proxyId = parts[1]
-            proxyCC = parts[2]
-
-            // empty proxyId means no proxy rule for the domain, check for wildcard
-            if (proxyId.isNotEmpty() || proxyCC.isNotEmpty()) {
-                return Pair(proxyId, proxyCC)
-            } else {
-                val wild = trie.getAny(key).tos()
-                if (wild.isNullOrEmpty()) return Pair("", "")
-
-                val wildParts = wild.split(KV_SEP)
-                if (wildParts.size <= 2) return Pair("", "")
-
-                proxyId = wildParts[1]
-                proxyCC = wildParts[2]
-                return Pair(proxyId, proxyCC)
-            }
+            val exact = parseProxyParts(trie.get(key).tos())
+            if (exact.first.isNotEmpty() || exact.second.isNotEmpty()) return exact
+            return parseProxyParts(trie.getAny(key).tos())
         } catch (e: Exception) {
             Logger.w(LOG_TAG_DNS, "getProxyForDomain parse err: ${e.message}", e)
             return Pair("", "")
@@ -341,7 +321,7 @@ object DomainRulesManager : KoinComponent {
         if (result == null) {
             trustedTrie.del(key)
         } else {
-            trustedTrie.set(key, status.id.toString().togs())
+            trustedTrie.set(key, Status.TRUST.id.toString().togs())
         }
     }
 
@@ -356,7 +336,7 @@ object DomainRulesManager : KoinComponent {
         removeFromTrie(prevDomain)
         removeIfInTrustedMap(prevDomain.uid, prevDomain.domain)
         updateTrie(cd)
-        maybeUpdateTrustedMap(cd.uid, cd.domain, Status.BLOCK)
+        maybeUpdateTrustedMap(cd.uid, cd.domain, status)
     }
 
     private suspend fun dbInsertOrUpdate(cd: CustomDomain) {
@@ -490,6 +470,7 @@ object DomainRulesManager : KoinComponent {
     }
 
     suspend fun setCC(cd: CustomDomain, cc: String) {
+        if (cc.isNotEmpty()) selectedCCs.add(cc)
         cd.proxyCC = cc
         val newCd = CustomDomain(cd.domain, cd.uid, cd.ips, cd.type, cd.status, cd.proxyId, cc, cd.modifiedTs, 0L, cd.version)
         Logger.d(LOG_TAG_DNS, "setCC: updating domain: ${cd.domain} to cc: $cc")

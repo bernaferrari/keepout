@@ -131,12 +131,14 @@ class ConnectionTrackerRepository(private val connectionTrackerDAO: ConnectionTr
         return connectionTrackerDAO.getBlockedUniversalRulesCount()
     }
 
-    suspend fun closeConnections( connIds: List<String>, reason: String) {
-        connectionTrackerDAO.closeConnections(connIds, reason)
+    suspend fun closeConnections(connIds: List<String>, reason: String) {
+        if (connIds.isEmpty()) return
+        connIds.chunked(SQLITE_BIND_LIMIT).forEach { connectionTrackerDAO.closeConnections(it, reason) }
     }
 
-    suspend fun closeConnectionForUids( uids: List<Int>, reason: String) {
-        connectionTrackerDAO.closeConnectionForUids(uids, reason)
+    suspend fun closeConnectionForUids(uids: List<Int>, reason: String) {
+        if (uids.isEmpty()) return
+        uids.chunked(SQLITE_BIND_LIMIT).forEach { connectionTrackerDAO.closeConnectionForUids(it, reason) }
     }
 
     private val BLOCKED_WINDOW_MS = 5 * 60 * 1000L // 5 minutes

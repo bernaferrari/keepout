@@ -59,7 +59,21 @@ import java.net.URLEncoder
 /**
  * Focused WireguardHopController collaborator extracted from GoVpnAdapter.
  */
-@Suppress("TooManyFunctions", "TooGenericExceptionCaught")
+private fun rethrowIfCancellation(error: Exception) {
+    if (error is kotlinx.coroutines.CancellationException) throw error
+}
+
+internal fun redactProxyUrlCredentials(rawUrl: String): String {
+    val schemeEnd = rawUrl.indexOf("://")
+    if (schemeEnd < 0) return rawUrl
+    val authorityStart = schemeEnd + 3
+    val authorityEnd = rawUrl.indexOf('/', authorityStart).takeIf { it >= 0 } ?: rawUrl.length
+    val authority = rawUrl.substring(authorityStart, authorityEnd)
+    if ('@' !in authority) return rawUrl
+    return rawUrl.replaceRange(authorityStart, authorityEnd, authority.substringAfterLast('@'))
+}
+
+@Suppress("TooManyFunctions", "TooGenericExceptionCaught", "LargeClass")
 internal class GoWireguardHopController(private val host: GoVpnAdapter) {
     companion object {
         private const val TAG = "TunAdapter;"
@@ -117,13 +131,14 @@ internal class GoWireguardHopController(private val host: GoVpnAdapter) {
                     ProxyManager.ID_S5_BASE
                 }
             val res = getProxies()?.addProxy(id, url)
-            Logger.i(LOG_TAG_VPN, "$TAG socks5 set with url($id): $url, success? ${res != null}")
+            Logger.i(LOG_TAG_VPN, "$TAG socks5 set ($id): $ipAddress:$port, auth=${!userName.isNullOrEmpty()}, success? ${res != null}")
             logEvent(
                 Severity.LOW,
                 "set socks5 proxy",
                 "set socks5 proxy $userName@$ipAddress:$port"
             )
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.e(
                 LOG_TAG_VPN,
                 "$TAG connect-tunnel: err start proxy $userName@$ipAddress:$port",
@@ -149,10 +164,10 @@ internal class GoWireguardHopController(private val host: GoVpnAdapter) {
             val proxyUrl = StringBuilder()
             proxyUrl.append("socks5://")
             if (!userName.isNullOrEmpty()) {
-                val encUser = URLEncoder.encode(userName, Charsets.UTF_8.name())
+                val encUser = URLEncoder.encode(userName, Charsets.UTF_8.name()).replace("+", "%20")
                 proxyUrl.append(encUser)
                 if (!password.isNullOrEmpty()) {
-                    val encPass = URLEncoder.encode(password, Charsets.UTF_8.name())
+                    val encPass = URLEncoder.encode(password, Charsets.UTF_8.name()).replace("+", "%20")
                     proxyUrl.append(":")
                     proxyUrl.append(encPass)
                 }
@@ -163,6 +178,7 @@ internal class GoWireguardHopController(private val host: GoVpnAdapter) {
             proxyUrl.append(port)
             return URI.create(proxyUrl.toString()).toASCIIString()
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.e(LOG_TAG_VPN, "$TAG err construct sock5 url: ${e.message}")
         }
         return ""
@@ -184,7 +200,7 @@ internal class GoWireguardHopController(private val host: GoVpnAdapter) {
         val hops = WgHopManager.getAllHop()
         Logger.d(LOG_TAG_VPN, "$TAG total active proxies: ${wgConfigs.size}")
         // separate the id, hop has WG1 where id is 1
-        val hopIds = hops.map { it.substring(ID_WG_BASE.length).toIntOrNull() }
+        val hopIds = hops.map { it.removePrefix(ID_WG_BASE).toIntOrNull() }
         val hopConfigs = wgConfigs.filter { it.getId() in hopIds }
         val nonHopConfigs = wgConfigs.filter { it.getId() !in hopIds }
         Logger.i(LOG_TAG_VPN, "$TAG added wireguards with hops: ${hopConfigs.size}")
@@ -212,6 +228,7 @@ internal class GoWireguardHopController(private val host: GoVpnAdapter) {
             logEvent(Severity.LOW, "set hop", "set hop for $origin -> $hop")
             Logger.i(LOG_TAG_VPN, "$TAG new hop for $origin -> $hop")
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.e(LOG_TAG_VPN, "$TAG err setting hop for $origin -> $hop; ${e.message}")
             showHopFailureNotification(origin, hop, err = e.message)
             logEvent(Severity.HIGH, "set hop error", "error setting hop for $origin -> $hop, reason: ${e.message}")
@@ -224,6 +241,7 @@ internal class GoWireguardHopController(private val host: GoVpnAdapter) {
             Logger.v(LOG_TAG_VPN, "$TAG hop $src -> $hop; status: $status")
             Pair(status, "")
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.w(LOG_TAG_VPN, "$TAG hop failing for $src -> $hop; ${e.message}")
             Pair(null, e.message ?: "failure")
         }
@@ -239,6 +257,7 @@ internal class GoWireguardHopController(private val host: GoVpnAdapter) {
             logEvent(Severity.LOW, "remove hop", "removed hop for $src")
             return Pair(true, context.getString(R.string.config_add_success_toast))
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.e(LOG_TAG_VPN, "$TAG err removing hop: $src -> empty; ${e.message}")
             err = e.message ?: "err removing hop"
             logEvent(Severity.HIGH, "remove hop error", "error removing hop for $src, reason: $err")
@@ -306,9 +325,8 @@ internal class GoWireguardHopController(private val host: GoVpnAdapter) {
             installProxyDns(tunnel, p) // dns transport has same id as the proxy (p)
             logEvent(Severity.LOW, "set wireguard dns", "set wireguard dns for id: $id")
             return true
-        } catch (cancelled: kotlinx.coroutines.CancellationException) {
-            throw cancelled
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.e(LOG_TAG_VPN, "$TAG wireguard dns failure($id)", e)
             removeResolver(id)
             showDnsFailureToast(id)
@@ -375,9 +393,11 @@ internal class GoWireguardHopController(private val host: GoVpnAdapter) {
             val httpProxyUrl = endpoint.proxyIP ?: return
 
             val p = getProxies()?.addProxy(id, httpProxyUrl)
-            logEvent(Severity.LOW, "set http proxy", "set http proxy with id: $id, url: $httpProxyUrl")
-            Logger.i(LOG_TAG_VPN, "$TAG http proxy set, url: $httpProxyUrl, success? ${p != null}")
+            val redactedProxyUrl = redactProxyUrlCredentials(httpProxyUrl)
+            logEvent(Severity.LOW, "set http proxy", "set http proxy with id: $id, url: $redactedProxyUrl")
+            Logger.i(LOG_TAG_VPN, "$TAG http proxy set, url: $redactedProxyUrl, success? ${p != null}")
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             if (tunProxyMode.isTunProxyOrbot()) {
                 appConfig.removeProxy(AppConfig.ProxyType.HTTP, AppConfig.ProxyProvider.ORBOT)
             } else {
@@ -405,6 +425,7 @@ internal class GoWireguardHopController(private val host: GoVpnAdapter) {
             logEvent(Severity.LOW, "remove wg proxy", "removed wg proxy with id: $wgId")
             Logger.i(LOG_TAG_VPN, "$TAG remove wireguard proxy with id: $id")
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.e(LOG_TAG_VPN, "$TAG err removing wireguard proxy: ${e.message}", e)
             logEvent(Severity.HIGH, "remove wg proxy error", "err removing wg proxy with id: $id, reason: ${e.message}" )
         }
@@ -427,7 +448,7 @@ internal class GoWireguardHopController(private val host: GoVpnAdapter) {
             return
         }
         try {
-            val proxyId: Int? = id.substring(ID_WG_BASE.length).toIntOrNull()
+            val proxyId: Int? = id.removePrefix(ID_WG_BASE).toIntOrNull()
             if (proxyId == null) {
                 Logger.e(LOG_TAG_VPN, "$TAG invalid wg proxy id: $id")
                 return
@@ -437,7 +458,8 @@ internal class GoWireguardHopController(private val host: GoVpnAdapter) {
                     Logger.i(LOG_TAG_VPN, "$TAG wg proxy already exists in tunnel $id")
                     return
                 }
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                rethrowIfCancellation(e)
                 Logger.i(LOG_TAG_VPN, "$TAG wg proxy not found in tunnel $id, proceed adding")
             }
 
@@ -449,6 +471,7 @@ internal class GoWireguardHopController(private val host: GoVpnAdapter) {
             Logger.i(LOG_TAG_VPN, "$TAG added wireguard proxy with $id; success? ${p != null}")
             logEvent(Severity.LOW, "add wg proxy", "added wg proxy with id: $id, oneWg? $isOneWg")
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.e(LOG_TAG_VPN, "$TAG err adding wireguard proxy: ${e.message}", e)
             // do not auto remove failed wg proxy, let the user decide hop UI
             showWireguardFailureToast(
@@ -480,9 +503,8 @@ internal class GoWireguardHopController(private val host: GoVpnAdapter) {
             Logger.i(LOG_TAG_VPN, "$TAG start hop config: $hop")
             // this will enable the config and initiate the add proxy to the tunnel
             WireguardManager.enableConfig(config)
-        } catch (cancelled: kotlinx.coroutines.CancellationException) {
-            throw cancelled
         } catch (error: Exception) {
+            rethrowIfCancellation(error)
             Logger.w(LOG_TAG_VPN, "$TAG could not activate WireGuard hop", error)
         }
     }
@@ -519,6 +541,7 @@ internal class GoWireguardHopController(private val host: GoVpnAdapter) {
             )
             Pair(true, context.getString(R.string.config_add_success_toast))
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.e(LOG_TAG_VPN, "$TAG err create hop: ${e.message}", e)
             logEvent(
                 Severity.HIGH,
@@ -538,6 +561,7 @@ internal class GoWireguardHopController(private val host: GoVpnAdapter) {
         return try {
             tunnel.proxies.getProxy(id).client()
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.w(LOG_TAG_PROXY, "$TAG err get wg client info by id($id): ${e.message}")
             null
         }
@@ -548,6 +572,7 @@ internal class GoWireguardHopController(private val host: GoVpnAdapter) {
             val res = getProxies()?.getProxy(proxyId)?.ping()
             Logger.i(LOG_TAG_VPN, "$TAG initiateWgPing($proxyId): $res")
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.e(LOG_TAG_VPN, "$TAG err initiateWgPing($proxyId): ${e.message}")
         }
     }
@@ -566,6 +591,7 @@ internal class GoWireguardHopController(private val host: GoVpnAdapter) {
                 "Set flood wg mode to ${persistentState.floodWireGuard}"
             )
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.e(LOG_TAG_VPN, "$TAG err set flood wg mode: ${e.message}", e)
         }
     }
@@ -585,6 +611,7 @@ internal class GoWireguardHopController(private val host: GoVpnAdapter) {
                 "Set experimental settings to $value"
             )
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.e(LOG_TAG_VPN, "$TAG err set experimental settings: ${e.message}", e)
             logEvent(
                 Severity.HIGH,
@@ -605,6 +632,7 @@ internal class GoWireguardHopController(private val host: GoVpnAdapter) {
             )
             res ?: false
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.e(LOG_TAG_VPN, "$TAG err pausing wg proxy($id): ${e.message}", e)
             logEvent(
                 Severity.MEDIUM,
@@ -621,6 +649,7 @@ internal class GoWireguardHopController(private val host: GoVpnAdapter) {
             Logger.i(LOG_TAG_VPN, "$TAG resumed wg proxy: $id, res: $res")
             res ?: false
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.e(LOG_TAG_VPN, "$TAG err resuming wg proxy($id): ${e.message}", e)
             false
         }
@@ -638,10 +667,13 @@ internal class GoWireguardHopController(private val host: GoVpnAdapter) {
             val ip6 = router?.iP6()
 
             WireguardManager.WgStats(stat, mtu, status, ip4, ip6, null, null)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
         } catch (_: java.util.concurrent.TimeoutException) {
             Logger.w(LOG_TAG_VPN, "$TAG timeout getting wg stats($id)")
             null
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.w(LOG_TAG_VPN, "$TAG err getting wg stats($id): ${e.message}")
             null
         }
@@ -656,6 +688,7 @@ internal class GoWireguardHopController(private val host: GoVpnAdapter) {
             Logger.d(LOG_TAG_VPN, "$TAG supported ip version($proxyId): has4? $has4, has6? $has6")
             return Pair(has4, has6)
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.e(LOG_TAG_VPN, "$TAG err supported ip version($proxyId): ${e.message}")
         }
         return Pair(false, false)
@@ -689,6 +722,7 @@ internal class GoWireguardHopController(private val host: GoVpnAdapter) {
             )
             res
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.e(LOG_TAG_VPN, "$TAG err isSplitTunnelProxy($proxyId): ${e.message}")
             false
         }

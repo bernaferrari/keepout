@@ -65,8 +65,8 @@ interface AppInfoDAO {
     @Query("delete from AppInfo where uid = :uid and packageName = :packageName")
     suspend fun deletePackage(uid: Int, packageName: String)
 
-    @Query("update AppInfo set uid = :newUid, tombstoneTs = :tombstoneTs, modifiedTs = :modifiedTs where uid = :uid and packageName = :packageName")
-    suspend fun tombstoneApp(newUid: Int, uid: Int, packageName: String, tombstoneTs: Long, modifiedTs: Long)
+    @Query("update AppInfo set uid = :newUid, tombstoneTs = :tombstoneTs, modifiedTs = :modifiedTs where uid = :oldUid and packageName = :packageName")
+    suspend fun tombstoneApp(oldUid: Int, newUid: Int, packageName: String, tombstoneTs: Long, modifiedTs: Long)
 
     @Query("update AppInfo set uid = :newUid, tombstoneTs = :tombstoneTs, modifiedTs = :modifiedTs where uid = :oldUid")
     suspend fun tombstoneApp(oldUid: Int, newUid: Int, tombstoneTs: Long, modifiedTs: Long)
@@ -206,11 +206,11 @@ interface AppInfoDAO {
     @Query("select uid from AppInfo where packageName = :packageName")
     suspend fun getAppInfoUidForPackageName(packageName: String): Int
 
-    @Query("update AppInfo set isProxyExcluded = :bypass where packageName = 'com.bernaferrari.bravedns'")
-    suspend fun setRethinkToBypassProxy(bypass: Boolean)
+    @Query("update AppInfo set isProxyExcluded = :bypass where packageName = :packageName")
+    suspend fun setRethinkToBypassProxy(packageName: String, bypass: Boolean)
 
-    @Query("update AppInfo set firewallStatus = 7, connectionStatus = 3 where packageName = 'com.bernaferrari.bravedns'")
-    suspend fun setRethinkToBypassDnsAndFirewall()
+    @Query("update AppInfo set firewallStatus = 7, connectionStatus = 3 where packageName = :packageName")
+    suspend fun setRethinkToBypassDnsAndFirewall(packageName: String)
 
     @Query("select * from AppInfo where tempAllowEnabled = 1 and tempAllowExpiryTime > 0")
     suspend fun getTempAllowedApps(): List<AppInfo>

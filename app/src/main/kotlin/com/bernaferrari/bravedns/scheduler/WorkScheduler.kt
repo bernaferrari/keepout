@@ -49,19 +49,22 @@ class WorkScheduler(val context: Context, private val persistentState: com.berna
         const val BLOCKLIST_UPDATE_CHECK_INTERVAL_DAYS: Long = 3
         const val DATA_USAGE_TIME_INTERVAL_MINS: Long = 20
 
+        internal fun hasRunningWork(workInfos: List<WorkInfo>?): Boolean {
+            return workInfos?.any { it.state == WorkInfo.State.RUNNING } == true
+        }
+
+        internal fun hasScheduledWork(workInfos: List<WorkInfo>?): Boolean {
+            return workInfos?.any {
+                it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.ENQUEUED
+            } == true
+        }
+
         fun isWorkRunning(context: Context, tag: String): Boolean {
             val instance = WorkManager.getInstance(context)
             val statuses = instance.getWorkInfosByTag(tag)
             Logger.i(LOG_TAG_SCHEDULER, "Job $tag already running check")
             return try {
-                var running = false
-                val workInfos = statuses.get()
-
-                if (workInfos.isNullOrEmpty()) return false
-
-                for (workStatus in workInfos) {
-                    running = workStatus.state == WorkInfo.State.RUNNING
-                }
+                val running = hasRunningWork(statuses.get())
                 Logger.i(LOG_TAG_SCHEDULER, "Job $tag already running? $running")
                 running
             } catch (e: ExecutionException) {
@@ -80,16 +83,7 @@ class WorkScheduler(val context: Context, private val persistentState: com.berna
             val statuses = instance.getWorkInfosByTag(tag)
             Logger.i(LOG_TAG_SCHEDULER, "Job $tag already scheduled check")
             return try {
-                var running = false
-                val workInfos = statuses.get()
-
-                if (workInfos.isNullOrEmpty()) return false
-
-                for (workStatus in workInfos) {
-                    running =
-                        workStatus.state == WorkInfo.State.RUNNING ||
-                                workStatus.state == WorkInfo.State.ENQUEUED
-                }
+                val running = hasScheduledWork(statuses.get())
                 Logger.i(LOG_TAG_SCHEDULER, "Job $tag already scheduled? $running")
                 running
             } catch (e: ExecutionException) {

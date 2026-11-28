@@ -43,6 +43,8 @@ object BlocklistApi {
             } else {
                 ApiResponse(response.status.value, null, response.status.description, url("/$fileName"))
             }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             ApiResponse(-1, null, e.message ?: "request failed", url("/$fileName"))
         }
@@ -69,6 +71,8 @@ object BlocklistApi {
                     null
                 }
             ApiResponse(response.status.value, body, response.status.description, requestPath)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             ApiResponse(-1, null, e.message ?: "request failed", requestPath)
         }
@@ -96,6 +100,8 @@ object BlocklistApi {
                     null
                 }
             ApiResponse(response.status.value, body, response.status.description, requestPath)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             ApiResponse(-1, null, e.message ?: "request failed", requestPath)
         }

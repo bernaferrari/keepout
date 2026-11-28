@@ -28,6 +28,10 @@ import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.milliseconds
 
+private fun rethrowIfCancellation(error: Exception) {
+    if (error is kotlinx.coroutines.CancellationException) throw error
+}
+
 @Suppress("TooGenericExceptionCaught")
 internal class RpnWinServerSyncCoordinator(
     private val db: RpnProxyRepository,
@@ -52,6 +56,7 @@ internal class RpnWinServerSyncCoordinator(
         val rp = try {
             db.getAllProxies()
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.e(LOG_TAG_PROXY, "$tag; init load, failed to get proxies from DB: ${e.message}", e)
             emptyList()
         }
@@ -77,6 +82,7 @@ internal class RpnWinServerSyncCoordinator(
                     }
                 }
             } catch (e: Exception) {
+                rethrowIfCancellation(e)
                 Logger.w(LOG_TAG_PROXY, "$tag; err loading rpn proxy: ${it.name}, ${e.message}")
             }
         }
@@ -90,6 +96,7 @@ internal class RpnWinServerSyncCoordinator(
             winServerControllerProvider().replaceCache(dbServers)
             Logger.i(LOG_TAG_PROXY, "$tag; load: cached ${dbServers.size}, WIN servers from DB (AUTO server ensured)")
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.w(LOG_TAG_PROXY, "$tag; load: failed to cache WIN servers: ${e.message}")
         }
 
@@ -181,6 +188,7 @@ internal class RpnWinServerSyncCoordinator(
             fetchResult = try {
                 fetchAndConstructWinLocations()
             } catch (e: Exception) {
+                rethrowIfCancellation(e)
                 Logger.e(LOG_TAG_PROXY, "$tag; updateWinProxy: fetchAndConstructWinLocations threw on attempt $attempt: ${e.message}", e)
                 Pair(emptySet(), emptyList())
             }
@@ -207,6 +215,7 @@ internal class RpnWinServerSyncCoordinator(
         try {
             syncWinServers(newServers)
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.e(LOG_TAG_PROXY, "$tag; updateWinProxy: syncWinServers threw: ${e.message}", e)
             // Non-fatal; continue to re-add servers and notify UI
         }
@@ -233,10 +242,12 @@ internal class RpnWinServerSyncCoordinator(
                             countryConfigRepo.update(dbConfig)
                         }
                     } catch (dbErr: Exception) {
+                        rethrowIfCancellation(dbErr)
                         Logger.w(LOG_TAG_PROXY, "$tag; updateWinProxy: could not mark server disabled in DB: ${dbErr.message}")
                     }
                 }
             } catch (e: Exception) {
+                rethrowIfCancellation(e)
                 Logger.e(LOG_TAG_PROXY, "$tag; updateWinProxy: exception re-adding server key=${config.key}: ${e.message}", e)
             }
         }
@@ -248,6 +259,7 @@ internal class RpnWinServerSyncCoordinator(
                 countryConfigRepo.getAllConfigs()
                     .filter { removedSelectedIds.contains(it.id) && !it.id.equals(autoServerId, true) }
             } catch (e: Exception) {
+                rethrowIfCancellation(e)
                 Logger.w(LOG_TAG_PROXY, "$tag; updateWinProxy: could not resolve removed configs: ${e.message}")
                 emptyList()
             }
@@ -277,6 +289,7 @@ internal class RpnWinServerSyncCoordinator(
          val locationsRes = try {
              VpnController.getRpnLocations(RpnProxyManager.RpnType.WIN)
          } catch (e: Exception) {
+             rethrowIfCancellation(e)
              Logger.e(LOG_TAG_PROXY, "$tag; fetchAndConstructWinLocations: exception getting RPN props: ${e.message}", e)
              return Pair(emptySet(), emptyList())
          }
@@ -290,6 +303,7 @@ internal class RpnWinServerSyncCoordinator(
          val count = try {
              locations.len()
          } catch (e: Exception) {
+             rethrowIfCancellation(e)
              Logger.e(LOG_TAG_PROXY, "$tag; fetchAndConstructWinLocations: exception getting locations count: ${e.message}", e)
              return Pair(emptySet(), emptyList())
          }
@@ -336,6 +350,7 @@ internal class RpnWinServerSyncCoordinator(
                  )
                  newServers.add(cfg)
              } catch (e: Exception) {
+                 rethrowIfCancellation(e)
                  Logger.w(LOG_TAG_PROXY, "$tag; err; error processing location at index $i: ${e.message}", e)
              }
          }
@@ -344,6 +359,7 @@ internal class RpnWinServerSyncCoordinator(
          val existingServers = try {
              countryConfigRepo.getAllConfigs()
          } catch (e: Exception) {
+             rethrowIfCancellation(e)
              Logger.e(LOG_TAG_PROXY, "$tag; err; failed to get existing servers: ${e.message}", e)
              emptyList()
          }

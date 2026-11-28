@@ -31,7 +31,7 @@ import com.bernaferrari.bravedns.util.Utilities.isAtleastO
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import java.io.File
-import java.io.InputStream
+import java.io.IOException
 
 class BugReportCollector(val context: Context, workerParameters: WorkerParameters) :
     CoroutineWorker(context, workerParameters), KoinComponent {
@@ -39,13 +39,24 @@ class BugReportCollector(val context: Context, workerParameters: WorkerParameter
     private val persistentState by inject<PersistentState>()
 
     companion object {
-        private const val LOGCAT_CMD = "logcat"
-        private const val LOGCAT_OPTIONS = "printable uid year descriptive"
-        private const val LOGCAT_OPTIONS_D = "-d"
-        private const val LOGCAT_OPTIONS_B = "-b"
-        private const val LOGCAT_OPTIONS_V = "-v"
-        private const val LOGCAT_OPTIONS_TIME = "threadtime"
-        private const val EVENT_TYPES = "main,crash,events,system"
+        internal fun buildLogcatCommand(): List<String> {
+            return listOf(
+                "logcat",
+                "-d",
+                "-v",
+                "threadtime",
+                "-v",
+                "printable",
+                "-v",
+                "uid",
+                "-v",
+                "year",
+                "-v",
+                "descriptive",
+                "-b",
+                "main,crash,events,system"
+            )
+        }
     }
 
     override suspend fun doWork(): Result {
@@ -123,27 +134,22 @@ class BugReportCollector(val context: Context, workerParameters: WorkerParameter
     }
 
     private fun dumpLogcat(file: File) {
+        var process: Process? = null
         try {
-            val s1 =
-                ProcessBuilder(
-                    LOGCAT_CMD,
-                    LOGCAT_OPTIONS_D,
-                    LOGCAT_OPTIONS_V,
-                    LOGCAT_OPTIONS_TIME,
-                    " ",
-                    LOGCAT_OPTIONS,
-                    LOGCAT_OPTIONS_B,
-                    EVENT_TYPES
-                )
-            val pd = s1.redirectErrorStream(true).start()
-            val ips: InputStream = pd.inputStream
-            BugReportZipper.fileWrite(ips, file)
-            val exitcode = pd.waitFor()
+            val startedProcess = ProcessBuilder(buildLogcatCommand()).redirectErrorStream(true).start()
+            process = startedProcess
+            startedProcess.inputStream.use { input -> BugReportZipper.fileWrite(input, file) }
+            val exitcode = startedProcess.waitFor()
             if (exitcode != 0) {
                 Logger.e(LOG_TAG_SCHEDULER, "logcat process exited with $exitcode")
             }
-        } catch (e: Exception) {
+        } catch (e: IOException) {
             Logger.e(LOG_TAG_SCHEDULER, "err while dumping logs", e)
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+            Logger.e(LOG_TAG_SCHEDULER, "interrupted while dumping logs", e)
+        } finally {
+            process?.destroy()
         }
     }
 }

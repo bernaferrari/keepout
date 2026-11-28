@@ -2,7 +2,6 @@
 package com.bernaferrari.bravedns.ui.compose.settings
 
 import androidx.compose.ui.Modifier
-import android.os.SystemClock
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.runtime.Composable
@@ -52,7 +51,7 @@ fun AppLockSettingSection(
     fun save(type: BioMetricType) {
         persistentState.biometricAuthType = type.action
         // Just unlocked (or switched it off): don't ask again the moment Keepout reopens.
-        persistentState.biometricAuthTime = SystemClock.elapsedRealtime()
+        persistentState.biometricAuthTime = System.currentTimeMillis()
         current = type
         eventLogger.log(EventType.UI_SETTING_CHANGED, Severity.LOW, "App lock", EventSource.UI, true, "App lock set to ${type.name.lowercase()}")
     }

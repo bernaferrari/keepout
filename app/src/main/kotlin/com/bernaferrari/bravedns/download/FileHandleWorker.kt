@@ -206,7 +206,12 @@ class FileHandleWorker(val context: Context, workerParameters: WorkerParameters)
                 LOG_TAG_DOWNLOAD,
                 "tdmd5: $tdmd5, rdmd5: $rdmd5, remotetd: $remoteTdmd5, remoterd: $remoteRdmd5"
             )
-            val isDownloadValid = tdmd5 == remoteTdmd5 && rdmd5 == remoteRdmd5
+            val isDownloadValid = BlocklistDownloadHelper.areBlocklistChecksumsValid(
+                tdmd5,
+                rdmd5,
+                remoteTdmd5,
+                remoteRdmd5
+            )
             Logger.i(LOG_TAG_DOWNLOAD, "FileHandleWorker, isDownloadValid? $isDownloadValid")
             return isDownloadValid
         } catch (e: IOException) {

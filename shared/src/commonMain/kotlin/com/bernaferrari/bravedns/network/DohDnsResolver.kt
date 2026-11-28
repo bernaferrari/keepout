@@ -45,6 +45,8 @@ internal object DohDnsResolver {
             try {
                 val addresses = resolveViaDoh(hostname, provider)
                 if (addresses.isNotEmpty()) return addresses
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
             } catch (_: Exception) {
                 // try next provider
             }
@@ -65,11 +67,13 @@ internal object DohDnsResolver {
                         }
                         headers.append(HttpHeaders.Host, provider.host)
                         headers.append(HttpHeaders.Accept, "application/dns-message")
-                        contentType(ContentType.Application.OctetStream)
+                        contentType(ContentType("application", "dns-message"))
                         setBody(query)
                     }.bodyAsBytes()
                 val addresses = DnsWireFormat.parseAddresses(response)
                 if (addresses.isNotEmpty()) return addresses
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
             } catch (_: Exception) {
                 continue
             }

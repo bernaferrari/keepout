@@ -275,8 +275,8 @@ object WireguardManager : KoinComponent {
         val n = name.ifEmpty { "${Backend.WG}$id" }
         val cfg = WgConfigParser.withIdentity(config, id, n)
         writeConfigAndUpdateDb(cfg)
-        Logger.d(LOG_TAG_PROXY, "config added: ${config.getId()}, ${config.getName()}")
-        return config
+        Logger.d(LOG_TAG_PROXY, "config added: ${cfg.getId()}, ${cfg.getName()}")
+        return cfg
     }
 
     suspend fun addOrUpdateInterface(
@@ -377,7 +377,7 @@ object WireguardManager : KoinComponent {
         Logger.i(LOG_TAG_PROXY, "updating catch all for config: $id, ${config.getName()}")
         db.updateCatchAllConfig(id, isEnabled)
         val newMap = registry.replaceMapping(id) { it.copy(name = config.getName(), isCatchAll = isEnabled) } ?: return
-        enableConfig(newMap)
+        if (isEnabled) enableConfig(newMap)
     }
 
     suspend fun updateOneWireGuardConfig(id: Int, owg: Boolean) {

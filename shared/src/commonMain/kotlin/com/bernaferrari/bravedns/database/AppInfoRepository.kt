@@ -53,7 +53,8 @@ class AppInfoRepository(private val appInfoDAO: AppInfoDAO) {
     }
 
     suspend fun deleteByPackageName(packageNames: List<String>) {
-        appInfoDAO.deleteByPackageName(packageNames)
+        if (packageNames.isEmpty()) return
+        packageNames.chunked(SQLITE_BIND_LIMIT).forEach { appInfoDAO.deleteByPackageName(it) }
     }
 
     suspend fun deletePackage(uid: Int, packageName: String?) {
@@ -72,6 +73,8 @@ class AppInfoRepository(private val appInfoDAO: AppInfoDAO) {
                 return
             }
             appInfoDAO.tombstoneApp(oldUid, newUid, packageName, tombstoneTs, modifiedTs)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
             // tombstoneApp is called when there is a package name change or uid change
             // in both the cases, we try to update the existing record with new uid or package name
@@ -155,12 +158,12 @@ class AppInfoRepository(private val appInfoDAO: AppInfoDAO) {
         return appInfoDAO.getAppInfoUidForPackageName(packageName)
     }
 
-    suspend fun setRethinkToBypassProxy(bypass: Boolean) {
-        appInfoDAO.setRethinkToBypassProxy(bypass)
+    suspend fun setRethinkToBypassProxy(packageName: String, bypass: Boolean) {
+        appInfoDAO.setRethinkToBypassProxy(packageName, bypass)
     }
 
-    suspend fun setRethinkToBypassDnsAndFirewall() {
-        appInfoDAO.setRethinkToBypassDnsAndFirewall()
+    suspend fun setRethinkToBypassDnsAndFirewall(packageName: String) {
+        appInfoDAO.setRethinkToBypassDnsAndFirewall(packageName)
     }
 
     /**

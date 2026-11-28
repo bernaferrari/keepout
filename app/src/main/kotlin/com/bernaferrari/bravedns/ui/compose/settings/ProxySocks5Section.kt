@@ -75,7 +75,7 @@ internal fun ProxySocks5DialogHost(
 
                     endpoint?.let {
                         it.proxyIP = state.host.trim()
-                        it.proxyPort = state.port.toInt()
+                        it.proxyPort = state.port.trim().toInt()
                         it.userName = state.username.ifBlank { null }
                         it.password = state.password.ifBlank { null }
                         it.proxyAppName = state.selectedAppPackage
@@ -189,19 +189,20 @@ internal fun validateSocks5Input(
     invalidPortError: String,
     portRangeError: String
 ): String? {
-    if (host.isBlank()) {
+    val trimmedHost = host.trim()
+    if (trimmedHost.isBlank()) {
         return emptyHostError
     }
 
     val port =
         try {
-            portText.toInt()
+            portText.trim().toInt()
         } catch (_: NumberFormatException) {
             return invalidPortError
         }
 
     val valid =
-        if (Utilities.isLanIpv4(host)) {
+        if (Utilities.isLanIpv4(trimmedHost)) {
             Utilities.isValidLocalPort(port)
         } else {
             Utilities.isValidPort(port)

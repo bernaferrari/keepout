@@ -21,7 +21,6 @@ import Logger.LOG_TAG_DNS
 import Logger.LOG_TAG_DOWNLOAD
 import android.app.DownloadManager
 import android.content.Context
-import android.os.SystemClock
 import androidx.core.net.toUri
 import androidx.work.BackoffPolicy
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -255,12 +254,13 @@ class AppDownloadManager(
         Logger.i(LOG_TAG_DNS, "local blocklist download is not in progress, starting the download")
         purge(context, timestamp, DownloadType.LOCAL)
         val downloadIds = LongArray(ONDEVICE_BLOCKLISTS_ADM.count())
-        ONDEVICE_BLOCKLISTS_ADM.forEachIndexed { i, it ->
-            val fileName = it.filename
+        ONDEVICE_BLOCKLISTS_ADM.forEachIndexed { i, blocklist ->
+            val fileName = blocklist.filename
             // url: https://dl.rethinkdns.com/update/blocklists?tstamp=1696197375609&vcode=33
-            Logger.d(LOG_TAG_DOWNLOAD, "v: ($timestamp), f: $fileName, u: $it.url")
-            downloadIds[i] = enqueueDownload(it.url, fileName, timestamp.toString())
+            Logger.d(LOG_TAG_DOWNLOAD, "v: ($timestamp), f: $fileName, u: ${blocklist.url}")
+            downloadIds[i] = enqueueDownload(blocklist.url, fileName, timestamp.toString())
             if (downloadIds[i] == INVALID_DOWNLOAD_ID) {
+                cancelEnqueuedDownloads(downloadIds, i)
                 return DownloadManagerStatus.FAILURE
             }
         }
@@ -268,6 +268,18 @@ class AppDownloadManager(
         persistentState.androidDownloadManagerIds = downloadIds.joinToString(",")
         initiateDownloadStatusCheck(downloadIds, timestamp)
         return DownloadManagerStatus.STARTED
+    }
+
+    private fun cancelEnqueuedDownloads(downloadIds: LongArray, endExclusive: Int) {
+        for (index in 0 until endExclusive) {
+            val downloadId = downloadIds[index]
+            if (downloadId == INVALID_DOWNLOAD_ID) continue
+            try {
+                downloadManager.remove(downloadId)
+            } catch (e: IllegalArgumentException) {
+                Logger.w(LOG_TAG_DOWNLOAD, "failed to cancel partial download id: $downloadId", e)
+            }
+        }
     }
 
     private fun initiateCustomDownloadManager(timestamp: Long): DownloadManagerStatus {
@@ -327,7 +339,7 @@ class AppDownloadManager(
 
     private fun startRemoteBlocklistCoordinator(timestamp: Long) {
         val data = Data.Builder()
-        data.putLong("workerStartTime", SystemClock.elapsedRealtime())
+        data.putLong("workerStartTime", System.currentTimeMillis())
         data.putLong("blocklistTimestamp", timestamp)
         val downloadWatcher =
             OneTimeWorkRequestBuilder<RemoteBlocklistCoordinator>()
@@ -345,7 +357,7 @@ class AppDownloadManager(
 
     private fun startLocalBlocklistCoordinator(timestamp: Long) {
         val data = Data.Builder()
-        data.putLong("workerStartTime", SystemClock.elapsedRealtime())
+        data.putLong("workerStartTime", System.currentTimeMillis())
         data.putLong("blocklistTimestamp", timestamp)
         val downloadWatcher =
             OneTimeWorkRequestBuilder<LocalBlocklistCoordinator>()
@@ -363,7 +375,7 @@ class AppDownloadManager(
 
     private fun initiateDownloadStatusCheck(downloadIds: LongArray, timestamp: Long) {
         val data = Data.Builder()
-        data.putLong("workerStartTime", SystemClock.elapsedRealtime())
+        data.putLong("workerStartTime", System.currentTimeMillis())
         data.putLongArray("downloadIds", downloadIds)
 
         val downloadWatcher =

@@ -43,9 +43,9 @@ suspend fun persistConnectionSummaries(batch: List<*>, persist: suspend () -> Un
     val database = StatsMaterializerBridge.database()
     database.withWriteTransaction {
         val ids = summaries.map { it.connId }.distinct()
-        val before = database.connectionTrackerDAO().connectionsByIds(ids)
+        val before = ids.chunked(SQLITE_BIND_LIMIT).flatMap { database.connectionTrackerDAO().connectionsByIds(it) }
         persist()
-        val after = database.connectionTrackerDAO().connectionsByIds(ids)
+        val after = ids.chunked(SQLITE_BIND_LIMIT).flatMap { database.connectionTrackerDAO().connectionsByIds(it) }
         StatsMaterializerBridge.impl().onConnectionsChanged(before, after)
     }
 }

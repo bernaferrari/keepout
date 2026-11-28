@@ -32,6 +32,8 @@ import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.net.InetAddress
 
@@ -51,7 +53,9 @@ class VpnDnsTransportController(
     private val getDnsStatus: suspend (String) -> Int?,
     private val logd: (String) -> Unit,
 ) {
-    private var prevDns: MutableSet<InetAddress> = mutableSetOf()
+    @Volatile
+    private var prevDns: Set<InetAddress> = emptySet()
+    private val dnsUpdateMutex = Mutex()
 
     fun systemDnsSnapshot(): String = prevDns.joinToString()
 
@@ -173,33 +177,34 @@ class VpnDnsTransportController(
                 }
             }
             scope.launch(CoroutineName("setSystemAndDefaultDns") + Dispatchers.IO) {
-                // ref: kotlinlang.org/docs/equality.html#structural-equality
-                val same = dnsServers == prevDns
+                dnsUpdateMutex.withLock {
+                    // ref: kotlinlang.org/docs/equality.html#structural-equality
+                    val same = dnsServers.toSet() == prevDns
 
-                Logger.i(
-                    LOG_TAG_VPN,
-                    "dns: $dnsServers, existing: $prevDns, force: $forceUpdate, same? $same"
-                )
-                if (same && !forceUpdate) {
-                    return@launch
-                }
-                // set system dns whenever there is a change in network
-                prevDns.clear()
-                prevDns.addAll(dnsServers)
-                val dns = dnsServers.map { it.hostAddress }
-                adapter()?.setSystemDns(dns)
-                // set default dns server for the tunnel if none is set
-                if (isDefaultDnsNone()) {
-                    val dnsCsv = dns.joinToString(",")
-                    adapter()?.addDefaultTransport(dnsCsv)
-                }
+                    Logger.i(
+                        LOG_TAG_VPN,
+                        "dns: $dnsServers, existing: $prevDns, force: $forceUpdate, same? $same"
+                    )
+                    if (same && !forceUpdate) {
+                        return@withLock
+                    }
+                    // set system dns whenever there is a change in network
+                    prevDns = dnsServers.toSet()
+                    val dns = dnsServers.map { it.hostAddress }
+                    adapter()?.setSystemDns(dns)
+                    // set default dns server for the tunnel if none is set
+                    if (isDefaultDnsNone()) {
+                        val dnsCsv = dns.joinToString(",")
+                        adapter()?.addDefaultTransport(dnsCsv)
+                    }
 
-                val id = if (appConfig.isSmartDnsEnabled()) Backend.Plus else Backend.Preferred
-                val mainDnsOK = adapter()?.getDnsStatus(id) != null
-                Logger.i(LOG_TAG_VPN, "preferred/plus set? ${mainDnsOK}, if not set it again")
+                    val id = if (appConfig.isSmartDnsEnabled()) Backend.Plus else Backend.Preferred
+                    val mainDnsOK = adapter()?.getDnsStatus(id) != null
+                    Logger.i(LOG_TAG_VPN, "preferred/plus set? ${mainDnsOK}, if not set it again")
 
-                if (!mainDnsOK) {
-                    adapter()?.addTransport()
+                    if (!mainDnsOK) {
+                        adapter()?.addTransport()
+                    }
                 }
             }
         }

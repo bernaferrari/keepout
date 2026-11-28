@@ -40,6 +40,17 @@ class BlocklistDownloadHelper {
 
     companion object {
         private const val TOTAL_RETRY_COUNT = 3
+
+        fun areBlocklistChecksumsValid(
+            tdmd5: String,
+            rdmd5: String,
+            remoteTdmd5: String,
+            remoteRdmd5: String
+        ): Boolean {
+            return tdmd5.isNotEmpty() && rdmd5.isNotEmpty() &&
+                tdmd5 == remoteTdmd5 && rdmd5 == remoteRdmd5
+        }
+
         fun logd(message: String) {
             Logger.d(LOG_TAG_DOWNLOAD, message)
         }
@@ -91,7 +102,8 @@ class BlocklistDownloadHelper {
                 } else {
                     Constants.ONDEVICE_BLOCKLIST_DOWNLOAD_PATH
                 }
-            val dir = File(context.getExternalFilesDir(null).toString() + path + timestamp)
+            val externalDir = context.getExternalFilesDir(null) ?: return
+            val dir = File(File(externalDir, path.trim('/')), timestamp.toString())
             logd("deleteOldFiles, File : ${dir.path}, ${dir.isDirectory}")
             deleteRecursive(dir)
         }
@@ -111,11 +123,9 @@ class BlocklistDownloadHelper {
         }
 
         fun getExternalFilePath(context: Context, timestamp: String): String {
-            return context.getExternalFilesDir(null).toString() +
-                Constants.ONDEVICE_BLOCKLIST_DOWNLOAD_PATH +
-                File.separator +
-                timestamp +
-                File.separator
+            val externalDir = context.getExternalFilesDir(null) ?: return ""
+            val downloadDir = File(externalDir, Constants.ONDEVICE_BLOCKLIST_DOWNLOAD_PATH.trim('/'))
+            return File(downloadDir, timestamp).absolutePath
         }
 
         // getExternalFilePath is similar to the above function without use of default external

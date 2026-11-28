@@ -15,9 +15,13 @@ import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import java.util.concurrent.CopyOnWriteArrayList
 
+internal fun canRouteHop(src: String, mappings: List<WgHopMap>): Boolean =
+    mappings.filter { it.hop == src }.none { it.isActive }
+
 object WgHopManager: KoinComponent {
 
     private val db: WgHopMapRepository by inject()
+    @Volatile
     private var maps: CopyOnWriteArrayList<WgHopMap> = CopyOnWriteArrayList()
     private const val TAG = "WgHopMgr"
 
@@ -30,8 +34,8 @@ object WgHopManager: KoinComponent {
             Logger.i(LOG_TAG_PROXY, "$TAG load: already loaded")
             return maps.size
         }
-        maps.clear()
-        maps = CopyOnWriteArrayList(db.getAllByPrefix(ID_WG_BASE))
+        val loaded = db.getAllByPrefix(ID_WG_BASE)
+        maps = CopyOnWriteArrayList(loaded)
         printMaps()
         Logger.i(LOG_TAG_PROXY, "$TAG load complete: ${maps.size}")
         return maps.size
@@ -218,24 +222,13 @@ object WgHopManager: KoinComponent {
     }
 
     fun canRoute(src: String): Boolean {
-        // if the src is hop for any other map, then it can't route
-        val srcMap = getMapBySrc(src)
-        val can = srcMap.none { it.hop == src }
-        // or if the src is already part of any other map as src
-        val hopMap = getMapByHop(src)
-        val can2 = hopMap.none { it.src == src && it.isActive }
-        Logger.d(LOG_TAG_PROXY, "$TAG canRoute($src) srcMap: $srcMap, can: $can, hopMap: $hopMap, can2: $can2")
-        return can && can2
+        val can = canRouteHop(src, maps)
+        Logger.d(LOG_TAG_PROXY, "$TAG canRoute($src): $can")
+        return can
     }
 
     private fun toId(id: String): Int {
-        return try {
-            val configId = id.substring(ID_WG_BASE.length)
-            configId.toIntOrNull() ?: INVALID_CONF_ID
-        } catch (e: Exception) {
-            Logger.i(LOG_TAG_PROXY, "$TAG err converting string id to int: $id, ${e.message}")
-            INVALID_CONF_ID
-        }
+        return id.removePrefix(ID_WG_BASE).toIntOrNull() ?: INVALID_CONF_ID
     }
 
     fun printMaps() {

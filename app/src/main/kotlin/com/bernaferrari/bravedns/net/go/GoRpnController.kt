@@ -42,6 +42,10 @@ import com.celzero.firestack.settings.Settings
 /**
  * Focused RpnController collaborator extracted from GoVpnAdapter.
  */
+private fun rethrowIfCancellation(error: Exception) {
+    if (error is kotlinx.coroutines.CancellationException) throw error
+}
+
 @Suppress("TooManyFunctions", "NestedBlockDepth", "TooGenericExceptionCaught")
 internal class GoRpnController(private val host: GoVpnAdapter) {
     private val queries = GoRpnQueries(host)
@@ -98,7 +102,8 @@ internal class GoRpnController(private val host: GoVpnAdapter) {
                 Logger.i(LOG_TAG_PROXY, "$TAG win(rpn) already registered")
                 return null
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.i(LOG_TAG_PROXY, "$TAG win(rpn) not registered, fall through")
         }
         return try {
@@ -110,6 +115,7 @@ internal class GoRpnController(private val host: GoVpnAdapter) {
             logEvent(Severity.MEDIUM, "register win(rpn)", "win(rpn) registered, ${bytes?.size} bytes")
             bytes
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.e(LOG_TAG_PROXY, "$TAG err register win(rpn), prev: ${prevBytes?.size} bytes: ${e.message}", e)
             logEvent(Severity.CRITICAL, "register win(rpn)", "error registering win(rpn): ${e.message}")
             null
@@ -164,9 +170,8 @@ internal class GoRpnController(private val host: GoVpnAdapter) {
                 "rpn dns($id) added",
                 "id: $id, selected: $type"
             )
-        } catch (cancelled: kotlinx.coroutines.CancellationException) {
-            throw cancelled
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.e(LOG_TAG_VPN, "$TAG addRpnProxyDns: dns err;", e)
             logEvent(
                 Severity.HIGH,
@@ -195,6 +200,7 @@ internal class GoRpnController(private val host: GoVpnAdapter) {
             Logger.i(LOG_TAG_PROXY, "$TAG refreshed rpn proxy $id")
             true
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.i(LOG_TAG_PROXY, "$TAG err refresh rpn proxies: ${e.message}")
             false
         }
@@ -215,6 +221,7 @@ internal class GoRpnController(private val host: GoVpnAdapter) {
             logEvent(Severity.LOW, "reconnect rpn proxy", "reconnected rpn proxy: ${p.id()}")
             true
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.w(LOG_TAG_PROXY, "$TAG err reconnect rpn proxy: ${e.message}")
             logEvent(
                 Severity.CRITICAL,
@@ -247,6 +254,7 @@ internal class GoRpnController(private val host: GoVpnAdapter) {
         val rpn: RpnProxy? = try {
             tunnel.proxies.rpn().win()
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.w(LOG_TAG_PROXY, "$TAG err get win(rpn) for update: ${e.message}")
             null
         }
@@ -256,6 +264,7 @@ internal class GoRpnController(private val host: GoVpnAdapter) {
             logEvent(Severity.MEDIUM, "update win(rpn)", "win(rpn) updated, ${bytes?.size} bytes")
             bytes
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.e(LOG_TAG_PROXY, "$TAG err update win(rpn): ${e.message}", e)
             logEvent(Severity.CRITICAL, "update win(rpn)", "error updating win(rpn): ${e.message}")
             null
@@ -274,6 +283,7 @@ internal class GoRpnController(private val host: GoVpnAdapter) {
             // so it's safe to ignore the return value here
             updateWin()
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.e(LOG_TAG_PROXY, "$TAG err on rpn dns change: ${e.message}")
         }
     }
@@ -290,6 +300,7 @@ internal class GoRpnController(private val host: GoVpnAdapter) {
             logEvent(Severity.HIGH, "stop win(rpn) proxy", "stopped win(rpn) proxy")
             true
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.e(LOG_TAG_PROXY, "$TAG err stop win(rpn) proxy: ${e.message}", e)
             logEvent(Severity.CRITICAL, "stop win(rpn) proxy", "error stopping win(rpn) proxy: ${e.message}")
             false
@@ -337,9 +348,8 @@ internal class GoRpnController(private val host: GoVpnAdapter) {
             val res = win.fork(key)
             logEvent(Severity.MEDIUM, "add new win(rpn) server", "Added new server: $key, id? ${res.id()}")
             return Pair(true, "Added new server: $key")
-        } catch (cancelled: kotlinx.coroutines.CancellationException) {
-            throw cancelled
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.e(LOG_TAG_PROXY, "$TAG err add new win(rpn) server: ${e.message}", e)
             logEvent(Severity.CRITICAL, "add new win(rpn) server", "Error adding new server: ${e.message}")
             Pair(false, e.message ?: "Error adding new server")
@@ -393,6 +403,7 @@ internal class GoRpnController(private val host: GoVpnAdapter) {
             Logger.i(LOG_TAG_VPN, "$TAG addRpnHop; new hop for $origin -> $rpnWinId")
             return Pair(true, "Set hop for $origin -> $hopId")
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.e(LOG_TAG_VPN, "$TAG addRpnHop; err setting hop for $origin -> $hopId; ${e.message}")
             showHopFailureNotification(origin, hopId, err = e.message)
             logEvent(Severity.HIGH, "set hop error", "error setting hop for $origin -> $hopId, reason: ${e.message}")
@@ -425,6 +436,7 @@ internal class GoRpnController(private val host: GoVpnAdapter) {
             logEvent(Severity.MEDIUM, "remove win(rpn) server", "Removed server: $key")
             return Pair(true, "Removed server: $key")
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.e(LOG_TAG_PROXY, "$TAG err remove win(rpn) server: ${e.message}", e)
             logEvent(Severity.CRITICAL, "remove win(rpn) server", "Error removing server: ${e.message}")
             Pair(false, e.message ?: "Error removing server")
@@ -450,7 +462,8 @@ internal class GoRpnController(private val host: GoVpnAdapter) {
                 for (i in 0 until kids.len()) {
                     try {
                         removeResolver(kids.get(i).key)
-                    } catch (_: Exception) { }
+                    } catch (e: Exception) {
+                        rethrowIfCancellation(e) }
                 }
             }
             val res = rpn.unregisterWin()
@@ -458,6 +471,7 @@ internal class GoRpnController(private val host: GoVpnAdapter) {
             logEvent(Severity.MEDIUM, "unregister win(rpn)", "unregister win(rpn): $res")
             res
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.e(LOG_TAG_PROXY, "$TAG err unregister win(rpn): ${e.message}")
             logEvent(Severity.CRITICAL, "unregister win(rpn)", "error unregistering win(rpn): ${e.message}")
             false
@@ -492,6 +506,7 @@ internal class GoRpnController(private val host: GoVpnAdapter) {
             Logger.i(LOG_TAG_PROXY, "$TAG set auto mode to: $mode, prev? $prev")
             true
         } catch (e: Exception) {
+            rethrowIfCancellation(e)
             Logger.e(LOG_TAG_PROXY, "$TAG err set rpn auto mode: ${e.message}", e)
             false
         }
@@ -503,9 +518,8 @@ internal class GoRpnController(private val host: GoVpnAdapter) {
         if (!tunnel.isConnected) return false
         return try {
             tunnel.proxies.getProxy(proxyId).router().reaches(csv)
-        } catch (cancelled: kotlinx.coroutines.CancellationException) {
-            throw cancelled
         } catch (error: Exception) {
+            rethrowIfCancellation(error)
             Logger.w(LOG_TAG_PROXY, "$TAG reachability failed for $proxyId", error)
             false
         }

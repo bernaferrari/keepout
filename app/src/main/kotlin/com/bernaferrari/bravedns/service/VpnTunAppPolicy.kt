@@ -151,7 +151,8 @@ class VpnTunAppPolicy(
             return false
         }
 
-        return appName?.equals(service.getString(R.string.settings_app_list_default_app)) == false
+        if (appName.isNullOrBlank()) return false
+        return appName != service.getString(R.string.settings_app_list_default_app)
     }
 
     private fun addDisallowedApplication(builder: VpnService.Builder, pkg: String) {

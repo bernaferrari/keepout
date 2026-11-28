@@ -22,6 +22,7 @@ import androidx.lifecycle.viewModelScope
 import com.bernaferrari.bravedns.database.CountryConfig
 import com.bernaferrari.bravedns.rpnproxy.RpnProxyManager
 import com.bernaferrari.bravedns.service.VpnController
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -31,6 +32,10 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.milliseconds
 import org.koin.core.annotation.KoinViewModel
+
+private fun rethrowIfCancellation(e: Exception) {
+    if (e is CancellationException) throw e
+}
 
 /**
  * ViewModel for [com.bernaferrari.bravedns.ui.fragment.ServerSelectionFragment] and its child
@@ -103,6 +108,7 @@ class ServerSelectionViewModel : ViewModel() {
             val selectedList: Set<CountryConfig> = try {
                 RpnProxyManager.getEnabledConfigs()
             } catch (e: Exception) {
+                rethrowIfCancellation(e)
                 Logger.w(LOG_TAG_UI, "$TAG.refresh: getEnabledConfigs failed: ${e.message}")
                 emptySet()
             }
@@ -110,6 +116,7 @@ class ServerSelectionViewModel : ViewModel() {
             val refreshed: List<CountryConfig> = try {
                 RpnProxyManager.updateWinProxy() ?: emptyList()
             } catch (e: Exception) {
+                rethrowIfCancellation(e)
                 Logger.e(LOG_TAG_UI, "$TAG.refresh: updateWinProxy error: ${e.message}", e)
                 emptyList()
             }
@@ -195,6 +202,7 @@ class ServerSelectionViewModel : ViewModel() {
                         RpnProxyManager.ResetResult.Failure("Timed out")
                     }
                 } catch (e: Exception) {
+                    rethrowIfCancellation(e)
                     Logger.e(LOG_TAG_UI, "$TAG.reset: unexpected error: ${e.message}", e)
                     RpnProxyManager.ResetResult.Failure(e.message ?: "Unexpected error")
                 }
@@ -203,10 +211,10 @@ class ServerSelectionViewModel : ViewModel() {
             // Always fetch the latest server list so the fragment can refresh the UI
             // regardless of whether the reset succeeded or failed.
             val servers = withContext(Dispatchers.IO) {
-                try { RpnProxyManager.getWinServers() } catch (_: Exception) { emptyList() }
+                try { RpnProxyManager.getWinServers() } catch (e: Exception) { rethrowIfCancellation(e); emptyList() }
             }
             val selected = withContext(Dispatchers.IO) {
-                try { RpnProxyManager.getEnabledConfigs() } catch (_: Exception) { emptySet() }
+                try { RpnProxyManager.getEnabledConfigs() } catch (e: Exception) { rethrowIfCancellation(e); emptySet() }
             }
 
             Logger.i(LOG_TAG_UI, "$TAG.reset: done, result=$result, servers=${servers.size}")

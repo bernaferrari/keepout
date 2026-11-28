@@ -44,6 +44,30 @@ import kotlin.random.Random
 
 
 
+
+internal fun isCustomLanDnsAddress(ip: String, ipv4: String, ipv6: String, internetProtocolType: Int): Boolean {
+    val ipv4Matches = ipv4.isNotEmpty() && ip == ipv4
+    val ipv6Matches = ipv6.isNotEmpty() && ip == ipv6
+    return when (internetProtocolType) {
+        InternetProtocol.IPv4.id -> ipv4Matches
+        InternetProtocol.IPv6.id -> ipv6Matches
+        InternetProtocol.IPv46.id, InternetProtocol.ALWAYSv46.id -> ipv4Matches || ipv6Matches
+        else -> ipv4Matches
+    }
+}
+
+internal fun refreshUnderlyingNetworkStateIfStale(
+    curnet: ConnectionMonitor.UnderlyingNetworks,
+    cm: ConnectivityManager,
+    now: Long = elapsedRealtime()
+) {
+    if (abs(now - curnet.lastUpdated) <= Constants.ACTIVE_NETWORK_CHECK_THRESHOLD_MS) return
+    curnet.lastUpdated = now
+    curnet.isActiveNetworkMetered = cm.isActiveNetworkMetered
+    val cap = cm.getNetworkCapabilities(cm.activeNetwork)
+    curnet.isActiveNetworkCellular = cap?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
+}
+
 /** Focused collaborator extracted from BraveVPNService. */
 @Suppress("TooManyFunctions")
 internal class VpnInterfacePolicy(private val host: BraveVPNService) {
@@ -97,27 +121,7 @@ internal class VpnInterfacePolicy(private val host: BraveVPNService) {
             val ipv6Parts = customDnsIp6.split("/").firstOrNull() ?: ""
             val ipv4 = HostName(ipv4Parts).toString()
             val ipv6 = HostName(ipv6Parts).toString()
-            return when (persistentState.internetProtocolType) {
-                InternetProtocol.IPv4.id -> {
-                    ip == ipv4
-                }
-
-                InternetProtocol.IPv6.id -> {
-                    false
-                }
-
-                InternetProtocol.IPv46.id -> {
-                    ip == ipv4 || ip == ipv6
-                }
-
-                InternetProtocol.ALWAYSv46.id -> {
-                    ip == ipv4 || ip == ipv6
-                }
-
-                else -> {
-                    ip == ipv4
-                }
-            }
+            return isCustomLanDnsAddress(ip, ipv4, ipv6, persistentState.internetProtocolType)
         } else {
             val (fakeDnsIpv4, fakeDnsIpv6) = vpnTunRoutes.dnsLanIps()
             return when (persistentState.internetProtocolType) {
@@ -238,28 +242,19 @@ internal class VpnInterfacePolicy(private val host: BraveVPNService) {
         return !cap.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
     }
 
+    private fun refreshActiveNetworkStateIfStale(curnet: ConnectionMonitor.UnderlyingNetworks) {
+        refreshUnderlyingNetworkStateIfStale(curnet, cm)
+    }
+
     fun isActiveIfaceMetered(): Boolean {
         val curnet = underlyingNetworks ?: return false // assume unmetered
-        val now = elapsedRealtime()
-        val ts = curnet.lastUpdated
-        if (abs(now - ts) > Constants.ACTIVE_NETWORK_CHECK_THRESHOLD_MS) {
-            curnet.lastUpdated = now
-            curnet.isActiveNetworkMetered = cm.isActiveNetworkMetered
-        }
+        refreshActiveNetworkStateIfStale(curnet)
         return curnet.isActiveNetworkMetered
     }
 
     fun isActiveIfaceCellular(): Boolean {
         val curnet = underlyingNetworks ?: return false // assume unmetered
-        val now = elapsedRealtime()
-        val ts = curnet.lastUpdated
-        if (abs(now - ts) > Constants.ACTIVE_NETWORK_CHECK_THRESHOLD_MS) {
-            curnet.lastUpdated = now
-            val activeNetwork = cm.activeNetwork
-            val cap = cm.getNetworkCapabilities(activeNetwork) ?: return false
-            val isCellular = cap.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
-            curnet.isActiveNetworkCellular = isCellular
-        }
+        refreshActiveNetworkStateIfStale(curnet)
         return curnet.isActiveNetworkCellular
     }
 

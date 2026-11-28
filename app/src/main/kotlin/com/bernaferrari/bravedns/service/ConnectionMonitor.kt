@@ -430,8 +430,11 @@ class ConnectionMonitor(private val context: Context, private val networkListene
     fun registerDiags(context: Context) {
         if (isAtleastR()) {
             try {
+                runCatching { diagsMgr?.unregister() }
+                diagsMgr = null
                 val diagnosticMgr = DiagnosticsManager(context, scope, this)
                 diagnosticMgr.register()
+                diagsMgr = diagnosticMgr
             } catch (e: SecurityException) {
                 Logger.w(LOG_TAG_CONNECTION, "DiagnosticsManager; err while getting connectivity diagnostics manager", e)
             } catch (e: IllegalStateException) {

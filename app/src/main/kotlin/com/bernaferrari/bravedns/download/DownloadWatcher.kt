@@ -19,7 +19,6 @@ import Logger
 import Logger.LOG_TAG_DOWNLOAD
 import android.app.DownloadManager
 import android.content.Context
-import android.os.SystemClock
 import androidx.work.Worker
 import androidx.work.WorkerParameters
 import com.bernaferrari.bravedns.service.PersistentState
@@ -59,7 +58,7 @@ class DownloadWatcher(val context: Context, workerParameters: WorkerParameters) 
 
         if (downloadIds == null || downloadIds?.isEmpty() == true) return Result.failure()
 
-        if (SystemClock.elapsedRealtime() - startTime > ONDEVICE_BLOCKLIST_DOWNLOAD_TIMEOUT_MS) {
+        if (startTime > 0L && System.currentTimeMillis() - startTime > ONDEVICE_BLOCKLIST_DOWNLOAD_TIMEOUT_MS) {
             return Result.failure()
         }
 
@@ -119,7 +118,8 @@ class DownloadWatcher(val context: Context, workerParameters: WorkerParameters) 
                     if (status == DownloadManager.STATUS_SUCCESSFUL) {
                         downloadIdsIterator.remove()
                     } else if (status == DownloadManager.STATUS_FAILED) {
-                        val reason = cursor.getInt(columnIndex)
+                        val reasonIndex = cursor.getColumnIndex(DownloadManager.COLUMN_REASON)
+                        val reason = if (reasonIndex >= 0) cursor.getInt(reasonIndex) else -1
                         Logger.d(
                             LOG_TAG_DOWNLOAD,
                             "download status failure for $downloadID, $reason"

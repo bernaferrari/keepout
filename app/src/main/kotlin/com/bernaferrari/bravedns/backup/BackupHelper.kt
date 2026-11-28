@@ -86,7 +86,7 @@ class BackupHelper {
                     context.getString(R.string.app_name)
             val file = File(backupDirectoryPath)
             if (!file.exists()) {
-                file.mkdir()
+                file.mkdirs()
             }
 
             return file
