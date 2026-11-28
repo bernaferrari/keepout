@@ -28,11 +28,13 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.net.VpnService
+import android.os.Build
 import android.text.TextUtils
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
+import inet.ipaddr.IPAddressString
 import com.bernaferrari.bravedns.R
 import com.bernaferrari.bravedns.data.AppConfig
 import com.bernaferrari.bravedns.database.ProxyEndpoint
@@ -111,6 +113,8 @@ class OrbotHelper(
         var selectedProxyType: String = AppConfig.ProxyType.NONE.name
 
         const val NOTIF_CHANNEL_ID_PROXY_ALERTS = "PROXY_ALERTS"
+
+        private const val MAX_RETRY_COUNT = 3
     }
 
     private var socks5Port: Int? = null
@@ -122,7 +126,10 @@ class OrbotHelper(
     @Volatile
     private var isResponseReceivedFromOrbot: Boolean = false
 
-    private var retryCount = 3
+    private var retryCount = MAX_RETRY_COUNT
+
+    @Volatile
+    private var isReceiverRegistered = false
 
     /** Returns the intent which will initiate the Orbot in non-vpn mode. */
     private fun getOrbotStartIntent(): Intent {
@@ -188,18 +195,31 @@ class OrbotHelper(
      * Sends the intent to initiate the start in Orbot and registers for the Orbot ACTION_STATUS.
      */
     suspend fun startOrbot(type: String) {
+        startOrbotInternal(type, resetRetries = true)
+    }
+
+    private suspend fun startOrbotInternal(type: String, resetRetries: Boolean) {
+        if (resetRetries) retryCount = MAX_RETRY_COUNT
         selectedProxyType = type
         val intent = getOrbotStartIntent()
         isResponseReceivedFromOrbot = false
-        ContextCompat.registerReceiver(
-            context,
-            orbotStatusReceiver,
-            IntentFilter(ACTION_STATUS),
-            ContextCompat.RECEIVER_EXPORTED
-        )
+        registerOrbotStatusReceiver()
         context.sendBroadcast(intent)
         waitForOrbot()
         Logger.d(LOG_TAG_VPN, "request orbot start by broadcast")
+    }
+
+    private fun registerOrbotStatusReceiver() {
+        synchronized(this) {
+            if (isReceiverRegistered) return
+            ContextCompat.registerReceiver(
+                context,
+                orbotStatusReceiver,
+                IntentFilter(ACTION_STATUS),
+                ContextCompat.RECEIVER_EXPORTED
+            )
+            isReceiverRegistered = true
+        }
     }
 
     /**
@@ -212,6 +232,20 @@ class OrbotHelper(
             override fun onReceive(context: Context, intent: Intent) {
                 Logger.i(LOG_TAG_VPN, "received status from orbot, action: ${intent.action}")
                 if (ACTION_STATUS != intent.action) {
+                    return
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+                    sentFromPackage != ORBOT_PACKAGE_NAME
+                ) {
+                    Logger.w(LOG_TAG_VPN, "ignoring Orbot status from unexpected package: $sentFromPackage")
+                    return
+                }
+                if (selectedProxyType == AppConfig.ProxyType.NONE.name) {
+                    Logger.w(LOG_TAG_VPN, "ignoring Orbot status because no Orbot proxy is selected")
+                    return
+                }
+                if (!isOrbotPackageInstalled()) {
+                    Logger.w(LOG_TAG_VPN, "ignoring Orbot status because Orbot is not installed")
                     return
                 }
 
@@ -267,6 +301,7 @@ class OrbotHelper(
         appConfig.removeAllProxies()
         persistentState.orbotConnectionStatus.value = false
         context.sendBroadcast(getOrbotStopIntent())
+        unregisterReceiver()
         Logger.i(LOG_TAG_VPN, "stop orbot, remove from proxy")
     }
 
@@ -415,19 +450,30 @@ class OrbotHelper(
         }
     }
 
-    private fun constructHttpAddress(ip: String?, port: Int?): String? {
-        if (ip.isNullOrEmpty() || port == null || !isValidPort(port)) {
-            Logger.w(LOG_TAG_VPN, "cannot construct http address: $ip:$port")
+    internal fun constructHttpAddress(ip: String?, port: Int?): String? {
+        if (!isLoopbackHost(ip) || port == null || !isValidPort(port)) {
+            Logger.w(LOG_TAG_VPN, "cannot construct http address for non-loopback or invalid port: $ip:$port")
             return null
         }
 
-        val proxyUrl = StringBuilder()
-        // Orbot only supports http proxy
-        proxyUrl.append("http://")
-        proxyUrl.append(ip)
-        proxyUrl.append(":")
-        proxyUrl.append(port)
-        return URI.create(proxyUrl.toString()).toASCIIString()
+        val host = ip?.trim()?.removeSurrounding("[", "]").orEmpty()
+        val uriHost = if (host.contains(':')) "[$host]" else host
+        return try {
+            URI.create("http://$uriHost:$port").toASCIIString()
+        } catch (e: IllegalArgumentException) {
+            Logger.w(LOG_TAG_VPN, "cannot construct http address: ${e.message}")
+            null
+        }
+    }
+
+    internal fun isLoopbackHost(host: String?): Boolean {
+        val trimmed = host?.trim()
+            ?.removeSurrounding("[", "]")
+            ?.substringBefore('%')
+            .orEmpty()
+        if (trimmed.isEmpty()) return false
+        if (trimmed.equals("localhost", ignoreCase = true)) return true
+        return runCatching { IPAddressString(trimmed).address?.isLoopback == true }.getOrDefault(false)
     }
 
     private fun constructProxy(
@@ -461,16 +507,33 @@ class OrbotHelper(
 
     /** Get the data from the received intent from the Orbot and assign the values. */
     fun updateOrbotProxyData(data: Intent?) {
-        socks5Port = data?.getIntExtra(EXTRA_SOCKS_PROXY_PORT, SOCKS_DEFAULT_PORT)
-        httpsPort = data?.getIntExtra(EXTRA_HTTP_PROXY_PORT, HTTP_PROXY_PORT)
-        socks5Ip = data?.getStringExtra(EXTRA_SOCKS_PROXY_HOST)
-        httpsIp = data?.getStringExtra(EXTRA_HTTP_PROXY_HOST)
-        dnsPort = data?.getIntExtra(EXTRA_DNS_PORT, 0)
+        socks5Port = data?.getIntExtra(EXTRA_SOCKS_PROXY_PORT, SOCKS_DEFAULT_PORT)?.takeIf { isValidPort(it) }
+        httpsPort = data?.getIntExtra(EXTRA_HTTP_PROXY_PORT, HTTP_PROXY_PORT)?.takeIf { isValidPort(it) }
+        socks5Ip = data?.getStringExtra(EXTRA_SOCKS_PROXY_HOST).loopbackOnly(EXTRA_SOCKS_PROXY_HOST)
+        httpsIp = data?.getStringExtra(EXTRA_HTTP_PROXY_HOST).loopbackOnly(EXTRA_HTTP_PROXY_HOST)
+        dnsPort = data?.getIntExtra(EXTRA_DNS_PORT, 0)?.takeIf { it == 0 || isValidPort(it) }
 
         Logger.d(
             LOG_TAG_VPN,
             "OrbotHelper: new val socks5:$socks5Ip($socks5Port), http: $httpsIp($httpsPort), dns: $dnsPort"
         )
+    }
+
+    private fun String?.loopbackOnly(extraName: String): String? {
+        if (this == null) return null
+        if (isLoopbackHost(this)) return this
+        Logger.w(LOG_TAG_VPN, "ignoring non-loopback host in $extraName: $this")
+        return null
+    }
+
+    private fun isOrbotPackageInstalled(): Boolean {
+        return try {
+            context.packageManager.getPackageInfo(ORBOT_PACKAGE_NAME, 0)
+            true
+        } catch (e: PackageManager.NameNotFoundException) {
+            Logger.w(LOG_TAG_VPN, "Orbot package is not installed", e)
+            false
+        }
     }
 
     /**
@@ -495,7 +558,7 @@ class OrbotHelper(
             retryCount--
             if (retryCount > 0) {
                 Logger.i(LOG_TAG_VPN, "retrying orbot start")
-                startOrbot(selectedProxyType)
+                startOrbotInternal(selectedProxyType, resetRetries = false)
             } else {
                 uiCtx {
                     stopOrbot(isInteractive = false)
@@ -506,10 +569,15 @@ class OrbotHelper(
     }
 
     fun unregisterReceiver() {
-        try {
-            context.unregisterReceiver(orbotStatusReceiver)
-        } catch (e: IllegalArgumentException) {
-            Logger.w(LOG_TAG_VPN, "orbot unregister not needed: ${e.message}")
+        synchronized(this) {
+            if (!isReceiverRegistered) return
+            try {
+                context.unregisterReceiver(orbotStatusReceiver)
+            } catch (e: IllegalArgumentException) {
+                Logger.w(LOG_TAG_VPN, "orbot unregister not needed: ${e.message}")
+            } finally {
+                isReceiverRegistered = false
+            }
         }
     }
 

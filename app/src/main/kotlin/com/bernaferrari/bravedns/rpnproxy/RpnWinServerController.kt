@@ -47,6 +47,13 @@ internal class RpnWinServerController(
     private val winServersCache = mutableListOf<CountryConfig>()
     private val winCacheMutex = Mutex()
 
+    private fun rethrowCancellation(cancelled: kotlinx.coroutines.CancellationException): Nothing = throw cancelled
+
+    private suspend fun rollbackTunnel(operation: suspend () -> Pair<Boolean, String>) {
+        val result = runCatching { operation() }
+        (result.exceptionOrNull() as? kotlinx.coroutines.CancellationException)?.let(::rethrowCancellation)
+    }
+
     suspend fun <T> withCache(block: suspend (MutableList<CountryConfig>) -> T): T {
         return winCacheMutex.withLock { block(winServersCache) }
     }
@@ -147,7 +154,7 @@ internal class RpnWinServerController(
             countryConfigRepo.update(config)
             Logger.i(LOG_TAG_PROXY, "$tag; setHopForWinServer: set hopEnabled=$enabled for server: $key")
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
-            throw cancelled
+            rethrowCancellation(cancelled)
         } catch (e: Exception) {
             Logger.e(LOG_TAG_PROXY, "$tag; setHopForWinServer: failed to update DB for $key: ${e.message}", e)
             // Revert on DB failure
@@ -167,7 +174,7 @@ internal class RpnWinServerController(
                 Logger.w(LOG_TAG_PROXY, "$tag; setHopForWinServer: tunnel failed to update hop for server $key, ${if (res.second != null) "error: ${res.second}" else "no error message"}")
             }
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
-            throw cancelled
+            rethrowCancellation(cancelled)
         } catch (e: Exception) {
             Logger.e(LOG_TAG_PROXY, "$tag; setHopForWinServer: error updating tunnel for $key: ${e.message}", e)
         }
@@ -222,6 +229,8 @@ internal class RpnWinServerController(
 
         val res = try {
             addWinServer(config.key)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            rethrowCancellation(cancelled)
         } catch (e: Exception) {
             Logger.e(LOG_TAG_PROXY, "$tag; enableWinServer: exception calling VpnController for $key: ${e.message}", e)
             return Pair(false, "Failed to add server: ${e.message}")
@@ -239,6 +248,8 @@ internal class RpnWinServerController(
                 // Mark when this server was added to the tunnel so the UI can show uptime.
                 notifyServerAdded(key)
                 Logger.i(LOG_TAG_PROXY, "$tag; enableWinServer: enabled rpn: $key")
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                rethrowCancellation(cancelled)
             } catch (e: Exception) {
                 Logger.e(LOG_TAG_PROXY, "$tag; enableWinServer: failed to update DB for $key: ${e.message}", e)
                 // Revert cache change on DB failure
@@ -246,6 +257,7 @@ internal class RpnWinServerController(
                     winServersCache.filter { it.key == key }.forEach { it.isEnabled = false }
                 }
                 config.isEnabled = false
+                rollbackTunnel { removeWinServer(config.key) }
                 return Pair(false, "Failed to update database: ${e.message}")
             }
         } else {
@@ -280,6 +292,8 @@ internal class RpnWinServerController(
         try {
             countryConfigRepo.update(config)
             Logger.i(LOG_TAG_PROXY, "$tag; setLockdownForWinServer: set lockdown=$lockdown for server: $key")
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            rethrowCancellation(cancelled)
         } catch (e: Exception) {
             Logger.e(LOG_TAG_PROXY, "$tag; setLockdownForWinServer: failed to update DB for $key: ${e.message}", e)
             // Revert on DB failure
@@ -314,6 +328,8 @@ internal class RpnWinServerController(
             Logger.w(LOG_TAG_PROXY, "$tag; setCatchAllForWinServer: enabling inactive server $key for catch-all")
             val res = try {
                 addWinServer(config.key)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                rethrowCancellation(cancelled)
             } catch (e: Exception) {
                 Logger.e(LOG_TAG_PROXY, "$tag; setCatchAllForWinServer: exception enabling server $key: ${e.message}", e)
                 return
@@ -343,15 +359,28 @@ internal class RpnWinServerController(
             }
         }
 
+        updateCatchAllConfig(config, oldEnabled, oldCatchAll)
+    }
+
+    private suspend fun updateCatchAllConfig(
+        config: CountryConfig,
+        oldEnabled: Boolean,
+        oldCatchAll: Boolean
+    ) {
         try {
             countryConfigRepo.update(config)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            rethrowCancellation(cancelled)
         } catch (e: Exception) {
-            Logger.e(LOG_TAG_PROXY, "$tag; setCatchAllForWinServer: failed to update DB for $key: ${e.message}", e)
+            Logger.e(LOG_TAG_PROXY, "$tag; setCatchAllForWinServer: failed to update DB for ${config.key}: ${e.message}", e)
             // Revert changes on DB failure
+            if (!oldEnabled && config.isEnabled) {
+                rollbackTunnel { removeWinServer(config.key) }
+            }
             config.isEnabled = oldEnabled
             config.catchAll = oldCatchAll
             winCacheMutex.withLock {
-                winServersCache.filter { w -> w.key == key }.forEach { w ->
+                winServersCache.filter { w -> w.key == config.key }.forEach { w ->
                     w.isEnabled = oldEnabled
                     w.catchAll = oldCatchAll
                 }
@@ -385,6 +414,8 @@ internal class RpnWinServerController(
         try {
             countryConfigRepo.update(config)
             Logger.i(LOG_TAG_PROXY, "$tag; setMobileOnlyForWinServer: set mobileOnly=$mobileOnly for server: $key")
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            rethrowCancellation(cancelled)
         } catch (e: Exception) {
             Logger.e(LOG_TAG_PROXY, "$tag; setMobileOnlyForWinServer: failed to update DB for $key: ${e.message}", e)
             // Revert on DB failure
@@ -427,6 +458,8 @@ internal class RpnWinServerController(
         try {
             countryConfigRepo.update(config)
             Logger.i(LOG_TAG_PROXY, "$tag; setSsidEnabledForWinServer: set ssidEnabled=$ssidEnabled for server: $key")
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            rethrowCancellation(cancelled)
         } catch (e: Exception) {
             Logger.e(LOG_TAG_PROXY, "$tag; setSsidEnabledForWinServer: failed to update DB for $key: ${e.message}", e)
             // Revert on DB failure
@@ -466,6 +499,8 @@ internal class RpnWinServerController(
 
         val res = try {
             removeWinServer(config.key)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            rethrowCancellation(cancelled)
         } catch (e: Exception) {
             Logger.e(LOG_TAG_PROXY, "$tag; disableWinServer: exception calling VpnController for $key: ${e.message}", e)
             return Pair(false, "Failed to remove server: ${e.message}")
@@ -481,6 +516,8 @@ internal class RpnWinServerController(
                 // Clear the in-memory tunnel timestamp for this server.
                 clearServerMeta(key)
                 Logger.i(LOG_TAG_PROXY, "$tag; disableWinServer: disabled rpn: $key")
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                rethrowCancellation(cancelled)
             } catch (e: Exception) {
                 Logger.e(LOG_TAG_PROXY, "$tag; disableWinServer: failed to update DB for $key: ${e.message}", e)
                 // Revert cache change on DB failure
@@ -488,6 +525,7 @@ internal class RpnWinServerController(
                     winServersCache.filter { it.key == key }.forEach { it.isEnabled = true }
                 }
                 config.isEnabled = true
+                rollbackTunnel { addWinServer(config.key) }
                 return Pair(false, "Failed to update database: ${e.message}")
             }
         } else {
@@ -517,6 +555,8 @@ internal class RpnWinServerController(
                     }
                 }
             }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            rethrowCancellation(cancelled)
         } catch (e: Exception) {
             Logger.e(LOG_TAG_PROXY, "$tag; ensureAutoServerExists: error - ${e.message}", e)
         }
@@ -550,6 +590,8 @@ internal class RpnWinServerController(
             winCacheMutex.withLock {
                 winServersCache.find { it.id.equals(autoServerId, true) }
             } ?: countryConfigRepo.getById(autoServerId) ?: countryConfigRepo.getById(autoServerId.lowercase())
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            rethrowCancellation(cancelled)
         } catch (e: Exception) {
             Logger.e(LOG_TAG_PROXY, "$tag; getAutoServer: err: ${e.message}", e)
             null
@@ -567,6 +609,8 @@ internal class RpnWinServerController(
                 }
             }
             Logger.i(LOG_TAG_PROXY, "$tag; updateAutoServerState: AUTO server updated, isEnabled=${autoServer.isEnabled}")
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            rethrowCancellation(cancelled)
         } catch (e: Exception) {
             Logger.e(LOG_TAG_PROXY, "$tag; updateAutoServerState: error - ${e.message}", e)
         }
@@ -581,6 +625,8 @@ internal class RpnWinServerController(
             // and clean up their ProxyApplicationMapping entries.
             val serversBefore = try {
                 countryConfigRepo.getAllConfigs()
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                rethrowCancellation(cancelled)
             } catch (e: Exception) {
                 Logger.w(LOG_TAG_PROXY, "$tag; syncWinServers: could not read pre-sync servers: ${e.message}")
                 emptyList()
@@ -610,6 +656,8 @@ internal class RpnWinServerController(
             // Read back from DB to ensure consistency
             val existingServers = try {
                 countryConfigRepo.getAllConfigs()
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                rethrowCancellation(cancelled)
             } catch (e: Exception) {
                 Logger.e(LOG_TAG_PROXY, "$tag; syncWinServers: failed to read from DB after sync: ${e.message}", e)
                 emptyList()
@@ -624,6 +672,8 @@ internal class RpnWinServerController(
             }
 
             Logger.i(LOG_TAG_PROXY, "$tag; syncWinServers: synced ${servers.size} servers to DB, ${existingServers.size} in cache, ${removedServers.size} proxy mappings cleaned")
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            rethrowCancellation(cancelled)
         } catch (e: Exception) {
             Logger.e(LOG_TAG_PROXY, "$tag; syncWinServers: error - ${e.message}", e)
         }
@@ -652,6 +702,8 @@ internal class RpnWinServerController(
             // favourite flag in the in-memory allServers list inside ServerSelectionFragment.
             val freshList = winCacheMutex.withLock { winServersCache.toList() }
             return Pair(freshList, removedServers)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            rethrowCancellation(cancelled)
         } catch (e: Exception) {
             Logger.e(LOG_TAG_PROXY, "$tag; refreshWinServers: error - ${e.message}", e)
             return Pair(emptyList(), emptyList())
@@ -698,11 +750,15 @@ internal class RpnWinServerController(
                     if (oldValue != ssidBased) {
                         notifyConnectionMonitor(true)
                     }
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    rethrowCancellation(cancelled)
                 } catch (e: Exception) {
                     Logger.e(LOG_TAG_PROXY, "$tag; updateSsidBased: failed to refresh proxies: ${e.message}", e)
                     // Don't revert DB change if only the VPN controller refresh failed
                 }
             }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            rethrowCancellation(cancelled)
         } catch (e: Exception) {
             Logger.e(LOG_TAG_PROXY, "$tag; error updating SSID based for $key: ${e.message}", e)
             // Revert cache on DB failure
@@ -763,11 +819,15 @@ internal class RpnWinServerController(
             if (keyExists && isSsidBased) {
                 try {
                     notifyConnectionMonitor(true)
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    rethrowCancellation(cancelled)
                 } catch (e: Exception) {
                     Logger.e(LOG_TAG_PROXY, "$tag; updateSsids: failed to refresh proxies: ${e.message}", e)
                     // Don't revert DB change if only the VPN controller refresh failed
                 }
             }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            rethrowCancellation(cancelled)
         } catch (e: Exception) {
             Logger.e(LOG_TAG_PROXY, "$tag; error updating SSIDs for $key: ${e.message}", e)
             // Revert cache on DB failure
@@ -792,7 +852,7 @@ internal class RpnWinServerController(
                 winServersCache.find { it.key == key }
             }
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
-            throw cancelled
+            rethrowCancellation(cancelled)
         } catch (e: Exception) {
             Logger.e(LOG_TAG_PROXY, "$tag; error getting country config for $key: ${e.message}", e)
             null

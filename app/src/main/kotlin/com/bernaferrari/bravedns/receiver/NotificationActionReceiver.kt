@@ -145,7 +145,7 @@ class NotificationActionReceiver : BroadcastReceiver(), KoinComponent {
     private fun pauseApp(context: Context, duration: HomePauseDuration) {
         if (!pauseProtection(duration, VpnControllerPauseControls)) {
             Utilities.showToastUiCentered(
-                context,
+                context.applicationContext,
                 context.getString(R.string.hsf_pause_vpn_failure),
                 Toast.LENGTH_SHORT
             )
@@ -159,7 +159,7 @@ class NotificationActionReceiver : BroadcastReceiver(), KoinComponent {
     private fun dnsMode(context: Context) {
         if (appConfig.isProxyEnabled()) {
             Utilities.showToastUiCentered(
-                context,
+                context.applicationContext,
                 context.getString(R.string.settings_lock_down_proxy_desc),
                 Toast.LENGTH_SHORT
             )
@@ -188,7 +188,7 @@ class NotificationActionReceiver : BroadcastReceiver(), KoinComponent {
 
         io {
             FirewallManager.updateFirewalledApps(uid, connectionStatus)
-            Utilities.showToastUiCentered(context, text, Toast.LENGTH_SHORT)
+            Utilities.showToastUiCentered(context.applicationContext, text, Toast.LENGTH_SHORT)
         }
     }
 

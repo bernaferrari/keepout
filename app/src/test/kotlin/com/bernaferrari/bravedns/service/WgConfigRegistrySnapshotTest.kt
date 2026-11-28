@@ -1,6 +1,7 @@
 package com.bernaferrari.bravedns.service
 
 import com.bernaferrari.bravedns.database.WgConfigFilesImmutable
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -73,6 +74,33 @@ class WgConfigRegistrySnapshotTest {
         assertEquals(2, registry.configCount())
         assertNotNull(registry.findConfig(1))
         assertNotNull(registry.findConfig(2))
+    }
+
+    @Test fun `concurrent allocateId returns unique monotonically increasing ids`() {
+        val registry = WgConfigRegistry()
+        val threads = 8
+        val allocationsPerThread = 250
+        val ids = ConcurrentHashMap.newKeySet<Int>()
+        val start = CountDownLatch(1)
+        val executor = Executors.newFixedThreadPool(threads)
+        try {
+            val futures = (0 until threads).map {
+                executor.submit {
+                    start.await()
+                    repeat(allocationsPerThread) { ids.add(registry.allocateId()) }
+                }
+            }
+            start.countDown()
+            futures.forEach { it.get(5, TimeUnit.SECONDS) }
+        } finally {
+            start.countDown()
+            executor.shutdownNow()
+        }
+
+        val expectedCount = threads * allocationsPerThread
+        assertEquals(expectedCount, ids.size)
+        assertEquals((1..expectedCount).toSet(), ids)
+        assertEquals(expectedCount, registry.lastAddedConfigId)
     }
 
     @Test fun `replacement publishes a complete new set and preserves earlier snapshots`() {

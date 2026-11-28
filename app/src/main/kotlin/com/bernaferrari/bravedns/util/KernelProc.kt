@@ -19,6 +19,7 @@ import android.os.Process
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Reads /proc/self/auxv once and returns a human-readable breakdown of the aux vector entries.
@@ -35,7 +36,7 @@ object KernelProc {
 
     // Lazy so we only read and parse once per process lifetime.
     private val cachedStats: String by lazy { readAuxvHumanReadable(title = "AUXV") }
-    private val cachedText: MutableMap<String, String> = mutableMapOf()
+    private val cachedText: MutableMap<String, String> = ConcurrentHashMap()
 
     fun getStats(forceRefresh: Boolean = false): String = if (forceRefresh) readAuxvHumanReadable(title = "AUXV") else cachedStats
 

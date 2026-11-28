@@ -29,21 +29,23 @@ import com.bernaferrari.bravedns.service.WireguardManager
 import com.bernaferrari.bravedns.wireguard.Config
 import com.bernaferrari.bravedns.wireguard.ConfigIo
 import com.bernaferrari.bravedns.wireguard.util.ErrorMessages
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.nio.charset.StandardCharsets
+import java.util.zip.ZipInputStream
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
-import java.io.BufferedReader
-import java.io.ByteArrayInputStream
-import java.io.InputStreamReader
-import java.nio.charset.StandardCharsets
-import java.util.zip.ZipEntry
-import java.util.zip.ZipInputStream
 
 object TunnelImporter : KoinComponent {
+    private const val MAX_CONF_ENTRY_BYTES = 1024 * 1024
 
     val context: Context by inject()
 
+    @Suppress("TooGenericExceptionCaught")
     suspend fun importTunnel(
         contentResolver: ContentResolver,
         uri: Uri,
@@ -52,100 +54,159 @@ object TunnelImporter : KoinComponent {
         withContext(Dispatchers.IO) {
             val throwables = ArrayList<Throwable>()
             try {
-                var config: Config? = null
-                val columns = arrayOf(OpenableColumns.DISPLAY_NAME)
-                var name = ""
-                contentResolver.query(uri, columns, null, null, null)?.use { cursor ->
-                    if (cursor.moveToFirst() && !cursor.isNull(0)) {
-                        name = cursor.getString(0)
-                    }
-                }
-                if (name.isEmpty()) {
-                    name = Uri.decode(uri.lastPathSegment)
-                }
-                var idx = name.lastIndexOf('/')
-                if (idx >= 0) {
-                    require(idx < name.length - 1) {
-                        context.getString(R.string.illegal_filename_error, name)
-                    }
-                    name = name.substring(idx + 1)
-                }
-                val isZip = name.lowercase().endsWith(".zip")
-                if (name.lowercase().endsWith(".conf")) {
-                    name = name.substring(0, name.length - ".conf".length)
+                val (name, isZip) = resolveImportName(contentResolver, uri)
+                val config = if (isZip) {
+                    importZipConfigs(contentResolver, uri, throwables)
                 } else {
-                    require(isZip) { context.getString(R.string.bad_extension_error) }
+                    importSingleConfig(contentResolver, uri, name)
                 }
-
-                if (isZip) {
-                    ZipInputStream(contentResolver.openInputStream(uri)).use { zip ->
-                        val reader = BufferedReader(InputStreamReader(zip, StandardCharsets.UTF_8))
-                        var entry: ZipEntry?
-                        while (true) {
-                            entry = zip.nextEntry ?: break
-                            name = entry.name
-                            idx = name.lastIndexOf('/')
-                            if (idx >= 0) {
-                                if (idx >= name.length - 1) {
-                                    continue
-                                }
-                                name = name.substring(name.lastIndexOf('/') + 1)
-                            }
-                            if (name.lowercase().endsWith(".conf")) {
-                                name = name.substring(0, name.length - ".conf".length)
-                            } else {
-                                continue
-                            }
-                            try {
-                                    ConfigIo.parse(reader)
-                                } catch (e: Throwable) {
-                                    throwables.add(e)
-                                    null
-                                }
-                                ?.let {
-                                    config = it
-                                    WireguardManager.addConfig(config, name)
-                                }
-                        }
-                    }
-                } else {
-                    config = ConfigIo.parse(contentResolver.openInputStream(uri)!!)
-                    WireguardManager.addConfig(config, name)
-                }
-
-                if (config == null) {
-                    if (throwables.size == 1) {
-                        throw throwables[0]
-                    } else {
-                        require(throwables.isNotEmpty()) {
-                            context.getString(R.string.no_configs_error)
-                        }
-                    }
-                }
-
+                validateImportedConfig(config, throwables)
                 withContext(Dispatchers.Main.immediate) {
                     onTunnelImportFinished(throwables, messageCallback)
                 }
-            } catch (e: Throwable) {
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: Exception) {
                 withContext(Dispatchers.Main.immediate) {
                     onTunnelImportFinished(listOf(e), messageCallback)
                 }
             }
         }
 
+    private fun resolveImportName(contentResolver: ContentResolver, uri: Uri): Pair<String, Boolean> {
+        var name = ""
+        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst() && !cursor.isNull(0)) {
+                name = cursor.getString(0)
+            }
+        }
+        if (name.isEmpty()) {
+            name = uri.lastPathSegment?.let(Uri::decode).orEmpty()
+            require(name.isNotEmpty()) {
+                context.getString(R.string.illegal_filename_error, uri.toString())
+            }
+        }
+        val idx = name.lastIndexOf('/')
+        if (idx >= 0) {
+            require(idx < name.length - 1) {
+                context.getString(R.string.illegal_filename_error, name)
+            }
+            name = name.substring(idx + 1)
+        }
+        val isZip = name.lowercase().endsWith(".zip")
+        val confName = if (name.lowercase().endsWith(".conf")) {
+            name.substring(0, name.length - ".conf".length)
+        } else {
+            require(isZip) { context.getString(R.string.bad_extension_error) }
+            name
+        }
+        return confName to isZip
+    }
+
+    private suspend fun importSingleConfig(contentResolver: ContentResolver, uri: Uri, name: String): Config {
+        val config = contentResolver.openInputStream(uri)?.use { ConfigIo.parse(it) }
+            ?: throw IOException(context.getString(R.string.invalid_file_error))
+        WireguardManager.addConfig(config, name)
+        return config
+    }
+
+    @Suppress("TooGenericExceptionCaught")
+    private suspend fun importZipConfigs(
+        contentResolver: ContentResolver,
+        uri: Uri,
+        throwables: MutableList<Throwable>,
+    ): Config? {
+        val rawStream = contentResolver.openInputStream(uri)
+            ?: throw IOException(context.getString(R.string.invalid_file_error))
+        var config: Config? = null
+        ZipInputStream(rawStream).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                val imported = importZipEntry(zip, entry.name, throwables)
+                if (imported != null) config = imported
+            }
+        }
+        return config
+    }
+
+    @Suppress("TooGenericExceptionCaught")
+    private suspend fun importZipEntry(
+        zip: ZipInputStream,
+        entryName: String,
+        throwables: MutableList<Throwable>,
+    ): Config? {
+        try {
+            val confName = zipEntryConfName(entryName) ?: return null
+            val config = try {
+                ConfigIo.parse(ByteArrayInputStream(readBoundedEntryBytes(zip)))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: Exception) {
+                throwables.add(e)
+                null
+            } ?: return null
+            WireguardManager.addConfig(config, confName)
+            return config
+        } finally {
+            zip.closeEntry()
+        }
+    }
+
+    private fun zipEntryConfName(rawName: String): String? {
+        var entryName = rawName
+        val slash = entryName.lastIndexOf('/')
+        if (slash >= 0) {
+            if (slash >= entryName.length - 1) return null
+            entryName = entryName.substring(slash + 1)
+        }
+        if (!entryName.lowercase().endsWith(".conf")) return null
+        return entryName.substring(0, entryName.length - ".conf".length)
+    }
+
+    private fun validateImportedConfig(config: Config?, throwables: List<Throwable>) {
+        if (config != null) return
+        if (throwables.size == 1) throw throwables[0]
+        require(throwables.isNotEmpty()) {
+            context.getString(R.string.no_configs_error)
+        }
+    }
+
+    @Suppress("TooGenericExceptionCaught")
     suspend fun importTunnel(configText: String, messageCallback: (CharSequence) -> Unit) {
         withContext(Dispatchers.IO) {
             try {
-                Logger.d(LOG_TAG_PROXY, "Importing tunnel: $configText")
-                val config =
-                    ConfigIo.parse(
-                        ByteArrayInputStream(configText.toByteArray(StandardCharsets.UTF_8))
-                    )
+                Logger.d(LOG_TAG_PROXY, "Importing tunnel from text")
+                val config = ConfigIo.parse(
+                    ByteArrayInputStream(configText.toByteArray(StandardCharsets.UTF_8))
+                )
                 WireguardManager.addConfig(config)
-            } catch (e: Throwable) {
-                onTunnelImportFinished(listOf(e), messageCallback)
+                withContext(Dispatchers.Main.immediate) {
+                    onTunnelImportFinished(emptyList(), messageCallback)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main.immediate) {
+                    onTunnelImportFinished(listOf(e), messageCallback)
+                }
             }
         }
+    }
+
+    private fun readBoundedEntryBytes(zip: ZipInputStream): ByteArray {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        var total = 0
+        while (true) {
+            val read = zip.read(buffer)
+            if (read == -1) break
+            total += read
+            if (total > MAX_CONF_ENTRY_BYTES) {
+                throw IOException("WireGuard configuration entry exceeds $MAX_CONF_ENTRY_BYTES bytes")
+            }
+            output.write(buffer, 0, read)
+        }
+        return output.toByteArray()
     }
 
     private fun onTunnelImportFinished(

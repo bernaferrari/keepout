@@ -19,6 +19,11 @@ class PurgeConsoleLogs(val context: Context, workerParameters: WorkerParameters)
     private val persistentState by inject<PersistentState>()
     companion object {
         const val MAX_TIME: Long = 3 // max time in hours to keep the console logs
+
+        internal fun shouldDisableConsoleLogs(nowMs: Long, startTimeMs: Long, uiLogLevel: Long): Boolean {
+            val threshold = TimeUnit.HOURS.toMillis(MAX_TIME)
+            return startTimeMs > 0 && nowMs - startTimeMs > threshold && uiLogLevel < Logger.LoggerLevel.ERROR.id
+        }
     }
     override suspend fun doWork(): Result {
         // delete logs which are older than MAX_TIME hrs
@@ -32,7 +37,7 @@ class PurgeConsoleLogs(val context: Context, workerParameters: WorkerParameters)
         // stop the console log if it exceeds max time and set the log level to ERROR
         // this is to avoid the console log from growing indefinitely
         // no need to reset the start timestamp/logger level if it is already set to ERROR or above
-        if (lapsedTime > TimeUnit.MINUTES.toMillis(MAX_TIME) && Logger.uiLogLevel < Logger.LoggerLevel.ERROR.id) {
+        if (shouldDisableConsoleLogs(currTime, startTime, Logger.uiLogLevel)) {
             consoleLogRepository.consoleLogStartTimestamp = 0
             Logger.uiLogLevel = Logger.LoggerLevel.ERROR.id
             GoVpnAdapter.setLogLevel(

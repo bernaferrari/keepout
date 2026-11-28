@@ -61,14 +61,7 @@ internal object DnsFailureNotifications {
                     mutable = false
                 )
             val dnsErrorTxt = context.getString(R.string.status_dns_error)
-            // capitalize first 3 letter of the error message (dns error => DNS Error)
-            val formattedErrTxt =
-                if (dnsErrorTxt.length >= 5) {
-                    dnsErrorTxt.replaceRange(0, 5, dnsErrorTxt.substring(0, 5).uppercase())
-                } else {
-                    dnsErrorTxt
-                }
-            val title = context.getString(R.string.two_argument_colon, formattedErrTxt, dnsType)
+            val title = context.getString(R.string.two_argument_colon, dnsErrorTxt, dnsType)
             val builder =
                 NotificationCompat.Builder(context, CHANNEL_ID)
                     .setSmallIcon(R.drawable.ic_notification_icon)

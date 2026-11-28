@@ -20,6 +20,7 @@ import Logger.LOG_TAG_BACKUP_RESTORE
 import Logger.LOG_TAG_UI
 import android.content.ActivityNotFoundException
 import android.net.Uri
+import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
@@ -42,6 +43,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
+
+internal fun isBackupFileName(name: String?): Boolean =
+    name?.endsWith(BACKUP_FILE_EXTN, ignoreCase = true) == true
 
 /**
  * Backup/restore deep-link handling, restore worker, and WireGuard file/QR import.
@@ -114,21 +118,54 @@ internal class HomeBackupController(
 
     fun handleIncomingIntent() {
         val intent = activity.intent ?: return
-        if (
-            intent.scheme?.equals(INTENT_SCHEME) == true &&
-            intent.data?.path?.contains(BACKUP_FILE_EXTN) == true
-        ) {
-            handleRestoreProcess(intent.data)
-        } else if (intent.scheme?.equals(INTENT_SCHEME) == true) {
-            showToastUiCentered(
-                activity,
-                activity.getString(R.string.brbs_restore_no_uri_toast),
-                Toast.LENGTH_SHORT
-            )
+        if (intent.scheme?.equals(INTENT_SCHEME) == true) {
+            val data = intent.data
+            if (data == null) {
+                showNoBackupUriToast()
+                return
+            }
+            if (data.path?.contains(BACKUP_FILE_EXTN, ignoreCase = true) == true) {
+                handleRestoreProcess(data)
+                return
+            }
+            activity.lifecycleScope.launch {
+                val displayName = withContext(Dispatchers.IO) {
+                    try {
+                        activity.contentResolver.query(
+                            data,
+                            arrayOf(OpenableColumns.DISPLAY_NAME),
+                            null,
+                            null,
+                            null,
+                        )?.use { cursor ->
+                            if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getString(0) else null
+                        }
+                    } catch (e: SecurityException) {
+                        Logger.w(LOG_TAG_BACKUP_RESTORE, "cannot read backup uri display name", e)
+                        null
+                    } catch (e: IllegalArgumentException) {
+                        Logger.w(LOG_TAG_BACKUP_RESTORE, "invalid backup uri", e)
+                        null
+                    }
+                }
+                if (isBackupFileName(displayName)) {
+                    handleRestoreProcess(data)
+                } else {
+                    showNoBackupUriToast()
+                }
+            }
         } else if (intent.getBooleanExtra(INTENT_RESTART_APP, false)) {
             Logger.i(LOG_TAG_UI, "Restart from restore, so refreshing app database...")
             onRestartRefresh()
         }
+    }
+
+    private fun showNoBackupUriToast() {
+        showToastUiCentered(
+            activity,
+            activity.getString(R.string.brbs_restore_no_uri_toast),
+            Toast.LENGTH_SHORT
+        )
     }
 
     fun startRestore(fileUri: Uri) {

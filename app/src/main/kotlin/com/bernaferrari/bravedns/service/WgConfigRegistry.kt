@@ -33,6 +33,7 @@ internal class WgConfigRegistry {
     @Volatile
     var configs: CopyOnWriteArrayList<Config> = CopyOnWriteArrayList()
         private set
+    @Volatile
     var lastAddedConfigId: Int = 0
 
     @Synchronized
@@ -125,6 +126,7 @@ internal class WgConfigRegistry {
         }
     }
 
+    @Synchronized
     fun allocateId(): Int {
         lastAddedConfigId += 1
         return lastAddedConfigId

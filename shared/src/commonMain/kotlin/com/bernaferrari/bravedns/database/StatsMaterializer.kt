@@ -3,6 +3,7 @@
  */
 package com.bernaferrari.bravedns.database
 
+internal const val SQLITE_BIND_LIMIT = 500
 
 /**
  * Incremental daily-stats maintenance. Groups only the flushed log batch (O(batch)),
@@ -76,7 +77,7 @@ class StatsMaterializer(
     private suspend fun lookupAsns(conns: List<ConnectionTracker>): Map<String, IpInfo> {
         val ips = conns.map { it.ipAddress }.filter { it.isNotEmpty() }.distinct()
         if (ips.isEmpty()) return emptyMap()
-        return ipInfoDao.getByIps(ips).associateBy { it.ip }
+        return lookupAsnsInBatches(ipInfoDao, ips)
     }
 
 }

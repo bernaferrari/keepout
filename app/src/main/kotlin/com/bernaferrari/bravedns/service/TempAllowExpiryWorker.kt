@@ -3,12 +3,14 @@ package com.bernaferrari.bravedns.service
 import Logger
 import Logger.LOG_TAG_FIREWALL
 import android.content.Context
+import android.database.SQLException
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.bernaferrari.bravedns.database.AppInfoRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.koin.core.component.KoinComponent
@@ -52,22 +54,30 @@ class TempAllowExpiryWorker(
 
         private val db by inject<AppInfoRepository>()
 
-        fun scheduleNext(context: Context) {
+        suspend fun scheduleNext(context: Context) = withContext(Dispatchers.IO) {
             val now = System.currentTimeMillis()
-            val next = runCatching {
-                kotlinx.coroutines.runBlocking { db.getNearestTempAllowExpiryBlocking(now) }
-            }.getOrNull()
+            val next = try {
+                db.getNearestTempAllowExpiryBlocking(now)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: SQLException) {
+                Logger.w(LOG_TAG_FIREWALL, "TempAllowExpiryWorker unable to query next expiry: ${e.message}", e)
+                null
+            } catch (e: IllegalStateException) {
+                Logger.w(LOG_TAG_FIREWALL, "TempAllowExpiryWorker unable to query next expiry: ${e.message}", e)
+                null
+            }
 
             // If nothing is scheduled anymore, cancel the existing work.
             if (next == null) {
                 cancel(context)
-                return
+                return@withContext
             }
 
             if (next <= now) {
                 // if already expired, run almost immediately
                 enqueueAt(context, now + 1_000L)
-                return
+                return@withContext
             }
             enqueueAt(context, next)
         }

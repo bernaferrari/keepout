@@ -22,11 +22,17 @@ import androidx.room3.RoomRawQuery
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.bernaferrari.bravedns.database.ConsoleLogDAO
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import java.io.BufferedOutputStream
+import java.io.BufferedWriter
 import java.io.File
 import java.io.FileOutputStream
+import java.io.OutputStreamWriter
+import java.nio.charset.StandardCharsets
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -37,47 +43,62 @@ class LogExportWorker(context: Context, workerParams: WorkerParameters) :
 
     companion object {
         private const val QUERY = "SELECT * FROM ConsoleLog order by id"
+        private val csvSpecialChars = charArrayOf(',', '"', '\n', '\r')
+
+        internal fun formatCsvRow(timestamp: Long, message: String): String {
+            val escaped = if (message.any { it in csvSpecialChars }) {
+                '"' + message.replace("\"", "\"\"") + '"'
+            } else {
+                message
+            }
+            return "$timestamp,$escaped"
+        }
     }
 
     override suspend fun doWork(): Result {
         return try {
             val filePath = inputData.getString("filePath") ?: return Result.failure()
             Logger.i(LOG_TAG_BUG_REPORT, "Exporting logs to $filePath")
-            exportLogsToCsvStream(filePath)
-            Result.success()
+            if (exportLogsToCsvStream(filePath)) Result.success() else Result.failure()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
+            Logger.e(LOG_TAG_BUG_REPORT, "Error exporting logs", e)
             Result.failure()
         }
     }
 
-    private fun exportLogsToCsvStream(filePath: String): Boolean {
+    internal suspend fun exportLogsToCsvStream(filePath: String): Boolean = withContext(Dispatchers.IO) {
+        val file = File(filePath)
         try {
-            val query = RoomRawQuery(QUERY)
-            val logs = kotlinx.coroutines.runBlocking { consoleLogDao.getLogsCursor(query) }
+            val logs = consoleLogDao.getLogsCursor(RoomRawQuery(QUERY))
 
-            val file = File(filePath)
             if (file.exists()) {
                 Logger.v(LOG_TAG_BUG_REPORT, "Deleting existing zip file, ${file.absolutePath}")
                 file.delete()
             }
 
-            val stringBuilder = StringBuilder()
-            for (log in logs) {
-                stringBuilder.append("${log.timestamp},${log.message}\n")
-            }
-
-            ZipOutputStream(BufferedOutputStream(FileOutputStream(filePath))).use { zos ->
-                val zipEntry = ZipEntry("log_${System.currentTimeMillis()}.txt")
+            ZipOutputStream(BufferedOutputStream(FileOutputStream(file))).use { zos ->
+                val zipEntry = ZipEntry("log_${System.currentTimeMillis()}.csv")
                 zos.putNextEntry(zipEntry)
-                zos.write(stringBuilder.toString().toByteArray())
+                val writer = BufferedWriter(OutputStreamWriter(zos, StandardCharsets.UTF_8))
+                for (log in logs) {
+                    writer.write(formatCsvRow(log.timestamp, log.message))
+                    writer.newLine()
+                }
+                writer.flush()
                 zos.closeEntry()
             }
 
             Logger.i(LOG_TAG_BUG_REPORT, "Logs exported to ${file.absolutePath}")
-            return true
+            true
+        } catch (cancelled: CancellationException) {
+            file.delete()
+            throw cancelled
         } catch (e: Exception) {
             Logger.e(LOG_TAG_BUG_REPORT, "Error exporting logs", e)
+            file.delete()
+            false
         }
-        return false
     }
 }

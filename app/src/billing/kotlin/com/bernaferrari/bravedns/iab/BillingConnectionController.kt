@@ -26,12 +26,14 @@ import com.android.billingclient.api.InAppMessageParams
 import com.android.billingclient.api.InAppMessageResult
 import com.android.billingclient.api.PendingPurchasesParams
 import com.android.billingclient.api.PurchasesUpdatedListener
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -121,6 +123,7 @@ internal class BillingConnectionController(
         }
     }
 
+    @Suppress("TooGenericExceptionCaught") // Billing startConnection can throw vendor runtime failures.
     fun startConnection(callback: (isSuccess: Boolean, message: String) -> Unit) {
         val mname = "startConnection"
         logv(mname, "Starting billing connection")
@@ -145,15 +148,35 @@ internal class BillingConnectionController(
             val unlock = {
                 if (release.release()) safetyJob.cancel()
             }
+            val callbackInvoked = AtomicBoolean(false)
+
+            fun invokeCallbackOnce(ok: Boolean, msg: String) {
+                if (callbackInvoked.compareAndSet(false, true)) {
+                    callback.invoke(ok, msg)
+                }
+            }
+
+            suspend fun invokeCallbackOnceOnMain(ok: Boolean, msg: String) {
+                if (callbackInvoked.compareAndSet(false, true)) {
+                    withContext(Dispatchers.Main) {
+                        callback.invoke(ok, msg)
+                    }
+                }
+            }
 
             try {
-                if (::billingClient.isInitialized && billingClient.isReady) {
+                if (!::billingClient.isInitialized) {
+                    loge(mname, "billing client is not initialized")
+                    unlock()
+                    invokeCallbackOnceOnMain(false, "Billing client not initialized")
+                    return@launch
+                }
+
+                if (billingClient.isReady) {
                     logd(mname, "billing already connected")
                     onAlreadyConnected(billingClient)
                     unlock()
-                    withContext(Dispatchers.Main) {
-                        callback.invoke(true, "Already connected")
-                    }
+                    invokeCallbackOnceOnMain(true, "Already connected")
                     return@launch
                 }
 
@@ -169,24 +192,29 @@ internal class BillingConnectionController(
                                 loge(mname, "billing connection failed: ${billingResult.responseCode}, ${billingResult.debugMessage}")
                             }
 
-                            callback.invoke(isOk, if (isOk) "Connected" else billingResult.debugMessage)
+                            invokeCallbackOnce(isOk, if (isOk) "Connected" else billingResult.debugMessage)
                             unlock()
                         }
 
                         override fun onBillingServiceDisconnected() {
                             log(mname, "billing service disconnected")
                             onDisconnected()
-                            callback.invoke(false, "Service disconnected")
+                            invokeCallbackOnce(false, "Service disconnected")
                             unlock()
                         }
                     })
                 }
+            } catch (cancelled: CancellationException) {
+                unlock()
+                throw cancelled
             } catch (e: IllegalStateException) {
                 loge(mname, "err starting billing connection: ${e.message}", e)
-                withContext(Dispatchers.Main) {
-                    callback.invoke(false, "Connection error: ${e.message}")
-                }
                 unlock()
+                invokeCallbackOnceOnMain(false, "Connection error: ${e.message}")
+            } catch (e: RuntimeException) {
+                loge(mname, "runtime err starting billing connection: ${e.message}", e)
+                unlock()
+                invokeCallbackOnceOnMain(false, "Connection error: ${e.message}")
             }
         }
     }

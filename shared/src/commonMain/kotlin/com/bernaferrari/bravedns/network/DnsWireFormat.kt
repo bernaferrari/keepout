@@ -12,8 +12,9 @@ internal object DnsWireFormat {
     private const val CLASS_IN = 1
 
     fun buildQuery(hostname: String): ByteArray {
-        val labels = hostname.split('.').filter { it.isNotEmpty() }
-        val qnameSize = labels.sumOf { it.length + 1 } + 1
+        val encodedLabels = hostname.split('.').filter { it.isNotEmpty() }.map { it.encodeToByteArray() }
+        encodedLabels.forEach { require(it.size <= 63) { "DNS label exceeds 63 octets" } }
+        val qnameSize = encodedLabels.sumOf { it.size + 1 } + 1
         val buffer = ByteArray(12 + qnameSize + 4)
         val id = Random.nextInt(0, 65535)
         buffer[0] = (id shr 8).toByte()
@@ -23,10 +24,10 @@ internal object DnsWireFormat {
         buffer[4] = 0x00
         buffer[5] = 0x01
         var offset = 12
-        for (label in labels) {
-            buffer[offset++] = label.length.toByte()
-            label.encodeToByteArray().copyInto(buffer, offset)
-            offset += label.length
+        for (labelBytes in encodedLabels) {
+            buffer[offset++] = labelBytes.size.toByte()
+            labelBytes.copyInto(buffer, offset)
+            offset += labelBytes.size
         }
         buffer[offset++] = 0
         buffer[offset++] = 0x00
@@ -40,9 +41,13 @@ internal object DnsWireFormat {
         if (response.size < 12) return emptyList()
         val answerCount = ((response[6].toInt() and 0xFF) shl 8) or (response[7].toInt() and 0xFF)
         if (answerCount == 0) return emptyList()
+        val questionCount = readU16(response, 4)
         var offset = 12
-        offset = skipName(response, offset)
-        offset += 4
+        repeat(questionCount) {
+            offset = skipName(response, offset)
+            offset += 4
+            if (offset > response.size) return emptyList()
+        }
         val addresses = mutableListOf<String>()
         repeat(answerCount) {
             if (offset >= response.size) return@repeat
@@ -90,7 +95,10 @@ internal object DnsWireFormat {
         while (pos < response.size) {
             val len = response[pos].toInt() and 0xFF
             if (len == 0) return pos + 1
-            if (len and 0xC0 == 0xC0) return pos + 2
+            if (len and 0xC0 == 0xC0) {
+                if (pos + 1 >= response.size) return response.size
+                return minOf(pos + 2, response.size)
+            }
             pos += len + 1
         }
         return pos

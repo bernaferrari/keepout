@@ -22,8 +22,10 @@ import com.bernaferrari.bravedns.data.AppConfig
 import com.bernaferrari.bravedns.database.AppDatabase
 import com.bernaferrari.bravedns.database.LogDatabase
 import com.bernaferrari.bravedns.service.PersistentState
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkObject
 import io.mockk.unmockkAll
 import org.junit.After
 import org.junit.Assert.assertFalse
@@ -39,6 +41,16 @@ import org.koin.dsl.module
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
+import kotlin.coroutines.resume
+import kotlin.coroutines.intrinsics.COROUTINE_SUSPENDED
+import kotlin.coroutines.Continuation
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.suspendCancellableCoroutine
+import java.util.zip.ZipOutputStream
+import java.util.zip.ZipEntry
+import java.util.UUID
+import java.io.IOException
+import android.net.Uri
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [28])
@@ -51,11 +63,16 @@ class RestoreAgentTest {
     private lateinit var persistentState: PersistentState
     private lateinit var agent: RestoreAgent
 
+    companion object {
+        private val RESTORE_WORKER_ID: UUID = UUID.fromString("00000000-0000-0000-0000-000000000001")
+    }
+
     @Before
     fun setUp() {
         context = androidx.test.core.app.ApplicationProvider.getApplicationContext()
         persistentState = mockk(relaxed = true)
         every { persistentState.appVersion } returns 30
+        every { persistentState.snapshotPreferences() } returns emptyMap()
 
         startKoin {
             modules(
@@ -69,7 +86,9 @@ class RestoreAgentTest {
                 }
             )
         }
-        agent = RestoreAgent(context, mockk<WorkerParameters>(relaxed = true))
+        val workerParameters = mockk<WorkerParameters>(relaxed = true)
+        every { workerParameters.id } returns RESTORE_WORKER_ID
+        agent = RestoreAgent(context, workerParameters)
     }
 
     @After
@@ -138,6 +157,78 @@ class RestoreAgentTest {
     fun `unreadable sqlite file is rejected`() {
         val bogus = File(tmp.newFolder(), AppDatabase.DATABASE_NAME).apply { writeText("not a database") }
         assertFalse(validateRestoredSchemaVersions(arrayOf(bogus)))
+    }
+
+    @Test
+    fun `restore deletes extracted directory when installation fails after restart marker`() = runTest {
+        mockkObject(RestoreIdentityPolicy)
+        every { RestoreIdentityPolicy.preferences(any()) } answers { firstArg() }
+        every { RestoreIdentityPolicy.prepareDatabase(any(), any(), any()) } returns Unit
+        coEvery { persistentState.restorePreferencesAndAwait(any()) } throws IOException("preference restore failed")
+        val backup = restorableBackupZip()
+        val restoreDirectory = File(context.filesDir, "restore-$RESTORE_WORKER_ID")
+
+        val result = invokeStartRestore(Uri.fromFile(backup))
+
+        assertFalse(result)
+        assertFalse(restoreDirectory.exists())
+    }
+
+    private suspend fun invokeStartRestore(uri: Uri): Boolean = suspendCancellableCoroutine { continuation ->
+        val method = RestoreAgent::class.java.getDeclaredMethod(
+            "startRestore",
+            Uri::class.java,
+            Continuation::class.java,
+        )
+        method.isAccessible = true
+        val result = method.invoke(agent, uri, continuation)
+        if (result != COROUTINE_SUSPENDED) continuation.resume(result as Boolean)
+    }
+
+    private fun restorableBackupZip(): File {
+        val app = restorableSqliteDb(AppDatabase.DATABASE_NAME, AppDatabase.SCHEMA_VERSION)
+        val logs = restorableSqliteDb(LogDatabase.LOGS_DATABASE_NAME, LogDatabase.SCHEMA_VERSION)
+        installLiveDatabaseCopy(app, AppDatabase.DATABASE_NAME)
+        installLiveDatabaseCopy(logs, LogDatabase.LOGS_DATABASE_NAME)
+        val preferences = tmp.newFolder()
+        PreferenceBackupCodec.write(
+            File(preferences, SHARED_PREFS_BACKUP_FILE_NAME),
+            mapOf(PersistentState.APP_VERSION to 30),
+        )
+        val backup = File(tmp.newFolder(), "restore.rbk")
+        ZipOutputStream(backup.outputStream().buffered()).use { zip ->
+            addZipEntry(zip, METADATA_FILENAME, metadata(version = 30).toByteArray())
+            addZipEntry(zip, SHARED_PREFS_BACKUP_FILE_NAME, File(preferences, SHARED_PREFS_BACKUP_FILE_NAME).readBytes())
+            addZipEntry(zip, AppDatabase.DATABASE_NAME, app.readBytes())
+            addZipEntry(zip, LogDatabase.LOGS_DATABASE_NAME, logs.readBytes())
+        }
+        return backup
+    }
+
+    private fun installLiveDatabaseCopy(source: File, name: String) {
+        val live = context.getDatabasePath(name)
+        live.parentFile?.mkdirs()
+        source.copyTo(live, overwrite = true)
+    }
+
+    private fun addZipEntry(zip: ZipOutputStream, name: String, bytes: ByteArray) {
+        zip.putNextEntry(ZipEntry(name))
+        zip.write(bytes)
+        zip.closeEntry()
+    }
+
+    private fun restorableSqliteDb(name: String, userVersion: Int): File {
+        val file = File(tmp.newFolder(), name)
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
+            db.version = userVersion
+            db.execSQL("CREATE TABLE room_master_table (id INTEGER PRIMARY KEY, identity_hash TEXT)")
+            db.execSQL("INSERT INTO room_master_table VALUES (42, '0123456789abcdef0123456789abcdef')")
+            db.execSQL("CREATE TABLE SubscriptionStatus (deviceId TEXT, sessionToken TEXT, developerPayload TEXT, status INTEGER)")
+            db.execSQL("CREATE TABLE RpnProxy (configPath TEXT, serverResPath TEXT, tunId TEXT, isActive INTEGER)")
+            db.execSQL("CREATE TABLE ProxyApplicationMapping (proxyId TEXT, isActive INTEGER)")
+            db.execSQL("CREATE TABLE WgConfigFiles (id INTEGER, configPath TEXT)")
+        }
+        return file
     }
 
     private fun validateMetadata(dir: File): Boolean {

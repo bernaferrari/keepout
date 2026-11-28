@@ -22,8 +22,6 @@ import com.bernaferrari.bravedns.RethinkDnsApplication.Companion.DEBUG
 import com.bernaferrari.bravedns.database.IpInfo
 import com.bernaferrari.bravedns.database.IpInfoRepository
 import com.bernaferrari.bravedns.service.PersistentState
-import com.bernaferrari.bravedns.util.Constants.Companion.UNSPECIFIED_IP_IPV4
-import com.bernaferrari.bravedns.util.Constants.Companion.UNSPECIFIED_IP_IPV6
 import com.bernaferrari.bravedns.util.JsonHelper
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonObject
@@ -33,7 +31,6 @@ import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import com.bernaferrari.bravedns.network.IpInfoApi
 import java.io.IOException
-import kotlin.math.pow
 
 object IpInfoDownloader: KoinComponent {
 
@@ -41,10 +38,18 @@ object IpInfoDownloader: KoinComponent {
     private val db by inject<IpInfoRepository>()
 
     private const val TAG = "IpInfoDownloader"
+    private val backoffLock = Any()
     private var retryAfterTimestamp = 0L
     private var retryAttemptCount = 0
     private const val HTTP_TOO_MANY_REQUEST_CODE = 429
     private const val COOL_DOWN_PERIOD_MILLIS: Long = 1 * 60 * 60 * 1000 // 1 hour
+    internal const val MAX_COOLDOWN_MILLIS: Long = 24 * 60 * 60 * 1000L
+
+    internal fun computeRateLimitCooldownMs(attempt: Int): Long {
+        if (attempt >= 5) return MAX_COOLDOWN_MILLIS
+        val multiplier = 1L shl attempt.coerceAtLeast(0)
+        return (COOL_DOWN_PERIOD_MILLIS * multiplier).coerceAtMost(MAX_COOLDOWN_MILLIS)
+    }
 
     suspend fun fetchIpInfoIfRequired(ipToLookup: String) {
         if (!persistentState.downloadIpInfo) {
@@ -70,11 +75,11 @@ object IpInfoDownloader: KoinComponent {
         Logger.d(LOG_TAG_DOWNLOAD, "$TAG; download complete, success? $downloadSuccessful")
     }
 
-    private fun isLanIp(ipAddress: String): Boolean? {
+    internal fun isLanIp(ipAddress: String): Boolean? {
         try {
             val ip = IPAddressString(ipAddress).address ?: return null
 
-            return ip.isLoopback || ip.isLocal || ip.isAnyLocal || UNSPECIFIED_IP_IPV4.equals(ip) || UNSPECIFIED_IP_IPV6.equals(ip)
+            return ip.isLoopback || ip.isLocal || ip.isAnyLocal || ip.isZero
         } catch (e: AddressStringException) {
             Logger.e(LOG_TAG_VPN, "err in isLanIp ${e.message}", e)
         } catch (e: IllegalArgumentException) {
@@ -85,8 +90,10 @@ object IpInfoDownloader: KoinComponent {
 
 
     private suspend fun performIpInfoDownload(ipToLookup: String): Boolean {
-        if (System.currentTimeMillis() < retryAfterTimestamp) {
-            val remainingTime = retryAfterTimestamp - System.currentTimeMillis()
+        val now = System.currentTimeMillis()
+        val retryAfter = synchronized(backoffLock) { retryAfterTimestamp }
+        if (now < retryAfter) {
+            val remainingTime = retryAfter - now
             Logger.i(LOG_TAG_DOWNLOAD, "$TAG; too many req, no attempt to download for $remainingTime")
             return false
         }
@@ -113,19 +120,20 @@ object IpInfoDownloader: KoinComponent {
                     return false
                 }
                 db.insertAsync(ipInfo)
+                synchronized(backoffLock) {
+                    retryAttemptCount = 0
+                    retryAfterTimestamp = 0L
+                }
                 Logger.i(LOG_TAG_DOWNLOAD, "$TAG; download successful: $jsonResponse")
                 true
             } else {
                 if (downloadResponse.code == HTTP_TOO_MANY_REQUEST_CODE) {
                     Logger.i(LOG_TAG_DOWNLOAD, "$TAG; download failed: ${downloadResponse.code} ${downloadResponse.message}")
-                    var coolDownPeriodMillis: Long = COOL_DOWN_PERIOD_MILLIS
-                    if (retryAttemptCount > 1) {
-                        Logger.i(LOG_TAG_DOWNLOAD, "$TAG; download failed: too many attempts")
-                        // increase the break time exponentially
-                        coolDownPeriodMillis = (2.0.pow(retryAttemptCount.toDouble()) * 60 * 1000).toLong()
+                    synchronized(backoffLock) {
+                        val coolDownPeriodMillis = computeRateLimitCooldownMs(retryAttemptCount)
+                        retryAfterTimestamp = System.currentTimeMillis() + coolDownPeriodMillis
+                        retryAttemptCount++
                     }
-                    retryAfterTimestamp = System.currentTimeMillis() + coolDownPeriodMillis
-                    retryAttemptCount++
                 }
 
                 Logger.i(LOG_TAG_DOWNLOAD, "$TAG; download failed: ${downloadResponse.code} ${downloadResponse.message}")

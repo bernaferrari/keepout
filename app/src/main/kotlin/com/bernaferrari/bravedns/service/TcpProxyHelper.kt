@@ -3,11 +3,10 @@ package com.bernaferrari.bravedns.service
 import Logger
 import Logger.LOG_TAG_PROXY
 import android.content.Context
-import android.os.SystemClock
 import androidx.work.BackoffPolicy
 import androidx.work.Data
+import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkRequest
 
@@ -20,6 +19,7 @@ import com.bernaferrari.bravedns.util.Utilities.togs
 import com.celzero.firestack.backend.Backend
 import com.celzero.firestack.backend.IpTree
 import com.bernaferrari.bravedns.util.JsonHelper
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -149,25 +149,31 @@ object TcpProxyHelper : KoinComponent {
 
             // response: {"minvcode":"30","pubkey":"{\"key_ops\":[\"verify\"],\"ext\":true,\"kty\":\"RSA\",\"n\":\"zON5Gyeeg1QaV_CoFImhWF9TykAZo5pJm9NWd5IPTiYtlhb0WMpFm_-IotJn7ZCGszhl4NMxMHV8odyRbBhPg440qucudBkm0T460f2Id3HBtzoJVLI0SvOmSqm5kY41Zdkxcb_fkpKm-D6c_RnMsmEHvP7WI-YlK108PIpp5ZBvoY3oOA3yktGAm3uaWkjSsw6FmNq34AL3oMA-5MFER-uAq0faXMo8_yEOVcI6Rik_e8wxe4GSnPpndODApzbGyhlORJQSCWbnO6Va-1yeGgkOQ3RFICXrsyyngQbVVOSg9UcAuICzQSW-nlUNF99l_NdrHAaxHpexSSnfdFJ4IQ\",\"e\":\"AQAB\",\"alg\":\"PS384\"}","status":"ok"}
 
-            if (response?.isSuccessful == true) {
-                val jsonObject = response.body!!
-                works = JsonHelper.getString(jsonObject, JSON_STATUS) == STATUS_OK
-                val minVersionCode = JsonHelper.getString(jsonObject, JSON_MIN_VERSION_CODE)
-                publicKey = JsonHelper.getString(jsonObject, JSON_PUB_KEY) ?: ""
-                publicKeyJWK =
-                    JsonHelper.encodeObject(JsonHelper.parseObject(publicKey))
-                        .toByteArray(Charsets.UTF_8)
-                Logger.i(
-                    LOG_TAG_PROXY,
-                    "tcp response for ${response.requestUrl}, works? $works, minVersionCode: $minVersionCode, publicKey: $publicKey"
-                )
-                return works
+            if (response.isSuccessful) {
+                val jsonObject = response.body
+                if (jsonObject == null) {
+                    Logger.w(LOG_TAG_PROXY, "public key response body is null")
+                } else {
+                    works = JsonHelper.getString(jsonObject, JSON_STATUS) == STATUS_OK
+                    val minVersionCode = JsonHelper.getString(jsonObject, JSON_MIN_VERSION_CODE)
+                    publicKey = JsonHelper.getString(jsonObject, JSON_PUB_KEY) ?: ""
+                    publicKeyJWK =
+                        JsonHelper.encodeObject(JsonHelper.parseObject(publicKey))
+                            .toByteArray(Charsets.UTF_8)
+                    Logger.i(
+                        LOG_TAG_PROXY,
+                        "tcp response for ${response.requestUrl}, works? $works, minVersionCode: $minVersionCode, publicKey: $publicKey"
+                    )
+                    return works
+                }
             } else {
                 Logger.w(
                     LOG_TAG_PROXY,
-                    "unsuccessful response for ${response?.requestUrl}"
+                    "unsuccessful response for ${response.requestUrl}"
                 )
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             Logger.e(
                 LOG_TAG_PROXY,
@@ -260,15 +266,8 @@ object TcpProxyHelper : KoinComponent {
         val appContext = context.applicationContext
         Logger.d(LOG_TAG_PROXY, "initiatePaymentVerification: initiating payment verification")
 
-        // if worker is already running, don't start another one
-        val workInfos = WorkManager.getInstance(appContext).getWorkInfosByTag(PAYMENT_WORKER_TAG)
-        if (workInfos.get().any { it.state == WorkInfo.State.RUNNING }) {
-            Logger.i(LOG_TAG_PROXY, "initiatePaymentVerification: worker already running")
-            return
-        }
-
         val data = Data.Builder()
-        data.putLong("workerStartTime", SystemClock.elapsedRealtime())
+        data.putLong("workerStartTime", System.currentTimeMillis())
 
         val paymentWorker =
             OneTimeWorkRequestBuilder<PaymentWorker>()
@@ -283,7 +282,8 @@ object TcpProxyHelper : KoinComponent {
                 .build()
 
         Logger.i(LOG_TAG_PROXY, "initiatePaymentVerification: enqueuing payment worker")
-        WorkManager.getInstance(appContext).beginWith(paymentWorker).enqueue()
+        WorkManager.getInstance(appContext)
+            .enqueueUniqueWork(PAYMENT_WORKER_TAG, ExistingWorkPolicy.KEEP, paymentWorker)
     }
 
     suspend fun enable(id: Int = DEFAULT_ID) {

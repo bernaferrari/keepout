@@ -93,36 +93,39 @@ object ErrorMessages {
         context: Context,
         bce: BadConfigException
     ): String {
-        if (bce.cause is ParseException) {
-            val pe = bce.cause as ParseException?
-            if (pe!!.localizedMessage != null) return ": ${pe.localizedMessage}"
+        val pe = bce.cause as? ParseException
+        if (pe != null) {
+            pe.localizedMessage?.let { return ": $it" }
         } else if (bce.location == BadConfigException.Location.LISTEN_PORT) {
             return context.getString(R.string.bad_config_explanation_udp_port)
         } else if (bce.location == BadConfigException.Location.MTU) {
             return context.getString(R.string.bad_config_explanation_positive_number)
         } else if (bce.location == BadConfigException.Location.PERSISTENT_KEEPALIVE) {
             return context.getString(R.string.bad_config_explanation_pka)
-        } else if (bce.cause is BadConfigException) {
-            val kfe = bce.cause as BadConfigException?
-            return if (kfe!!.reason == BadConfigException.Reason.INVALID_KEY)
-                context.getString(KFE_FORMAT_MAP.getValue(kfe.reason))
-            else context.getString(KFE_TYPE_MAP.getValue(kfe.reason))
         } else {
+            val kfe = bce.cause as? BadConfigException
+            if (kfe != null) {
+                return KFE_FORMAT_MAP[kfe.reason]?.let(context::getString)
+                    ?: KFE_TYPE_MAP[kfe.reason]?.let(context::getString)
+                    ?: BCE_REASON_MAP[kfe.reason]?.let { context.getString(it, kfe.text) }
+                    ?: ""
+            }
             return ""
         }
         return ""
     }
 
     private fun getBadConfigExceptionReason(context: Context, bce: BadConfigException): String {
-        if (bce.cause is ParseException) {
-            val pe = bce.cause as ParseException?
+        val pe = bce.cause as? ParseException
+        if (pe != null) {
             val type =
-                (if (PE_CLASS_MAP.containsKey(pe!!.parsingClassName)) PE_CLASS_MAP[pe.parsingClassName]
+                (if (PE_CLASS_MAP.containsKey(pe.parsingClassName)) PE_CLASS_MAP[pe.parsingClassName]
                     else R.string.parse_error_generic)
                     ?.let { context.getString(it) }
             return context.getString(R.string.parse_error_reason, type, pe.text)
         }
-        return context.getString(BCE_REASON_MAP.getValue(bce.reason), bce.text)
+        return BCE_REASON_MAP[bce.reason]?.let { context.getString(it, bce.text) }
+            ?: context.getString(R.string.unknown_error)
     }
 
     private fun rootCause(throwable: Throwable): Throwable {

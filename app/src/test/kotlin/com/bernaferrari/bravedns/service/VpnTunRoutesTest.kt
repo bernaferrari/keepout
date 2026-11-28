@@ -23,4 +23,15 @@ class VpnTunRoutesTest {
             assertEquals(expected, routes.determineRoutes(network))
         }
     }
+    @Test
+    fun parseCustomLanCidrHandlesMissingNonNumericAndBlankPrefixes() {
+        val routes = VpnTunRoutes(mockk(relaxed = true), mockk(relaxed = true), mockk())
+
+        assertEquals("10.0.0.2" to 24, routes.parseCustomLanCidr("10.0.0.2", "10.0.0.1", 24))
+        assertEquals("10.0.0.2" to 24, routes.parseCustomLanCidr("10.0.0.2/not-a-number", "10.0.0.1", 24))
+        assertEquals("10.0.0.1" to 24, routes.parseCustomLanCidr("", "10.0.0.1", 24))
+        assertEquals("10.0.0.2" to 16, routes.parseCustomLanCidr("10.0.0.2/16", "10.0.0.1", 24))
+        assertEquals("fd66:f83a:c650::2" to 120,
+            routes.parseCustomLanCidr("fd66:f83a:c650::2/120", "fd66:f83a:c650::1", 120))
+    }
 }

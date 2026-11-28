@@ -81,12 +81,10 @@ class RestoreAgent(val context: Context, workerParams: WorkerParameters) :
             Logger.e(LOG_TAG_BACKUP_RESTORE, "Restore failed; original files retained", error)
             false
         } finally {
-            if (!restartRequired) {
-                directory.deleteRecursively()
-                if (wasRunning && stopped) withContext(NonCancellable) {
-                    VpnController.stopAndAwait("restore-recovery", context)
-                    BackupHelper.startVpn(context)
-                }
+            directory.deleteRecursively()
+            if (!restartRequired && wasRunning && stopped) withContext(NonCancellable) {
+                VpnController.stopAndAwait("restore-recovery", context)
+                BackupHelper.startVpn(context)
             }
         }
     }
@@ -129,8 +127,11 @@ class RestoreAgent(val context: Context, workerParams: WorkerParameters) :
                 persistentState.restorePreferencesAndAwait(restoredPreferences)
                 transactions.forEach { it.commit() }
             } catch (error: Exception) {
-                transactions.asReversed().forEach { it.rollback() }
-                persistentState.restorePreferencesAndAwait(originalPreferences)
+                transactions.asReversed().forEach { transaction ->
+                    runCatching { transaction.rollback() }.onFailure { error.addSuppressed(it) }
+                }
+                runCatching { persistentState.restorePreferencesAndAwait(originalPreferences) }
+                    .onFailure { error.addSuppressed(it) }
                 throw error
             }
         }

@@ -98,24 +98,18 @@ object EnhancedBugReport {
             val folder = tombstoneFolder(context.filesDir) ?: return
             val files = folder.listFiles { f ->
                 f.isFile() && f.length() > 0L
-            } ?: return
+            }.orEmpty()
+
+            if (files.isEmpty()) {
+                zipFile.delete()
+                Log.d(LOG_TAG_BUG_REPORT, "no non-empty tombstone files to zip")
+                return
+            }
 
             Log.d(LOG_TAG_BUG_REPORT, "zipping ${files.size} non-empty tombstone file(s)")
 
-            ZipOutputStream(FileOutputStream(zipFile)).use { zos ->
-                files.forEach { file ->
-                    try {
-                        FileInputStream(file).use { fis ->
-                            zos.putNextEntry(ZipEntry(file.name))
-                            fis.copyTo(zos)
-                            zos.closeEntry()
-                        }
-                    } catch (_: FileNotFoundException) {
-                        Log.e(LOG_TAG_BUG_REPORT, "file vanished: ${file.name}")
-                    } catch (e: Exception) {
-                        Log.e(LOG_TAG_BUG_REPORT, "err adding ${file.name} to zip: ${e.message}")
-                    }
-                }
+            if (!writeTombstoneZip(context, files, zipFile)) {
+                return
             }
             Log.i(LOG_TAG_BUG_REPORT, "zip created: ${zipFile.absolutePath}")
         } catch (e: FileNotFoundException) {
@@ -205,5 +199,61 @@ object EnhancedBugReport {
             return null
         }
         return folder
+    }
+}
+
+private fun writeTombstoneZip(context: Context, files: Array<out File>, zipFile: File): Boolean {
+    val tempZipFile = File(context.filesDir, "${EnhancedBugReport.TOMBSTONE_ZIP_FILE_NAME}.tmp")
+    val entriesWritten = writeEntriesToZip(tempZipFile, files)
+    try {
+        if (entriesWritten == 0) {
+            tempZipFile.delete()
+            zipFile.delete()
+            Log.w(LOG_TAG_BUG_REPORT, "no tombstone entries written; removing stale zip")
+            return false
+        }
+        zipFile.delete()
+        if (!tempZipFile.renameTo(zipFile)) {
+            tempZipFile.copyTo(zipFile, overwrite = true)
+            tempZipFile.delete()
+        }
+        return true
+    } finally {
+        if (tempZipFile.exists()) tempZipFile.delete()
+    }
+}
+
+
+private fun writeEntriesToZip(tempZipFile: File, files: Array<out File>): Int {
+    var entriesWritten = 0
+    try {
+        ZipOutputStream(FileOutputStream(tempZipFile)).use { zos ->
+            files.forEach { file ->
+                entriesWritten += addFileToZip(zos, file)
+            }
+        }
+    } catch (e: ZipException) {
+        if (entriesWritten > 0) throw e
+    }
+    return entriesWritten
+}
+
+private fun addFileToZip(zos: ZipOutputStream, file: File): Int {
+    return try {
+        FileInputStream(file).use { fis ->
+            zos.putNextEntry(ZipEntry(file.name))
+            fis.copyTo(zos)
+            zos.closeEntry()
+        }
+        1
+    } catch (_: FileNotFoundException) {
+        Log.e(LOG_TAG_BUG_REPORT, "file vanished: ${file.name}")
+        0
+    } catch (e: IOException) {
+        Log.e(LOG_TAG_BUG_REPORT, "err adding ${file.name} to zip: ${e.message}")
+        0
+    } catch (e: SecurityException) {
+        Log.e(LOG_TAG_BUG_REPORT, "err adding ${file.name} to zip: ${e.message}")
+        0
     }
 }

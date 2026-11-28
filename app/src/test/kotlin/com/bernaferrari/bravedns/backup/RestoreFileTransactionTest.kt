@@ -3,6 +3,7 @@ package com.bernaferrari.bravedns.backup
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -39,5 +40,43 @@ class RestoreFileTransactionTest {
         transaction.commit()
         assertEquals("new", File(live, "app.db").readText())
         assertFalse(work.exists())
+    }
+
+    @Test fun `staging succeeds when staging directories already exist`() {
+        val live = temporary.newFolder("live")
+        val source = temporary.newFolder("source")
+        val work = temporary.newFolder("work")
+        java.io.File(work, "staged").mkdirs()
+        java.io.File(work, "originals").mkdirs()
+        File(source, "app.db").writeText("replacement")
+
+        val transaction = RestoreFileTransaction(live, work, listOf("app.db"))
+        transaction.stage(source)
+
+        assertEquals("replacement", File(work, "staged/app.db").readText())
+    }
+
+    @Test fun `rollback continues restoring remaining originals after a cleanup failure`() {
+        val live = temporary.newFolder("live")
+        val source = temporary.newFolder("source")
+        val work = temporary.newFolder("work")
+        val names = listOf("app.db", "logs.db")
+        names.forEach { File(live, it).writeText("original $it") }
+        names.forEach { File(source, it).writeText("replacement $it") }
+        val transaction = RestoreFileTransaction(live, work, names)
+        transaction.stage(source)
+        transaction.install()
+
+        val blocking = File(live, "app.db")
+        blocking.deleteRecursively()
+        blocking.mkdirs()
+        File(blocking, "child").writeText("keep")
+        blocking.setWritable(false, false)
+        try {
+            assertThrows(java.io.IOException::class.java) { transaction.rollback() }
+            assertEquals("original logs.db", File(live, "logs.db").readText())
+        } finally {
+            blocking.setWritable(true, false)
+        }
     }
 }

@@ -18,7 +18,6 @@ package com.bernaferrari.bravedns.scheduler
 import Logger
 import Logger.LOG_IAB
 import android.content.Context
-import android.os.SystemClock
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 
@@ -30,6 +29,7 @@ import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
 
 class PaymentWorker(val context: Context, workerParameters: WorkerParameters) :
     CoroutineWorker(context, workerParameters), KoinComponent {
@@ -52,7 +52,8 @@ class PaymentWorker(val context: Context, workerParameters: WorkerParameters) :
         val purchaseToken = inputData.getString("purchaseToken") ?: ""
         val referenceId = inputData.getString("referenceId") ?: ""
 
-        if (SystemClock.elapsedRealtime() - startTime > MAX_RETRY_TIMEOUT) {
+        val now = System.currentTimeMillis()
+        if (startTime > 0L && now - startTime > MAX_RETRY_TIMEOUT) {
             Logger.w(LOG_IAB, "Payment verification timed out")
             TcpProxyHelper.updatePaymentStatus(TcpProxyHelper.PaymentStatus.FAILED)
             return Result.failure()
@@ -98,7 +99,11 @@ class PaymentWorker(val context: Context, workerParameters: WorkerParameters) :
             )
 
             if (response.isSuccessful) {
-                val jsonObject = response.body!!
+                val jsonObject = response.body
+                if (jsonObject == null) {
+                    Logger.w(Logger.LOG_IAB, "payment acknowledgement response body is null")
+                    return paymentStatus
+                }
                 val status = JsonHelper.getString(jsonObject, JSON_STATUS)
                 val paymentStatusString = JsonHelper.getString(jsonObject, JSON_PAYMENT_STATUS)
                 paymentStatus =
@@ -118,6 +123,8 @@ class PaymentWorker(val context: Context, workerParameters: WorkerParameters) :
                     "unsuccessful response for ${response.requestUrl}"
                 )
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             Logger.w(
                 Logger.LOG_IAB,

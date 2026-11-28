@@ -3,6 +3,7 @@ package com.bernaferrari.bravedns.database
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.coroutines.test.runTest
 
 class StatsMaterializerTest {
 
@@ -86,6 +87,19 @@ class StatsMaterializerTest {
         assertEquals(2, asns.size)
     }
 
+
+    @Test
+    fun asnLookupChunksMoreThanOneThousandIpsBelowSqliteBindLimit() = runTest {
+        val dao = RecordingIpInfoDao()
+        val ips = (1..1_001).map { "192.0.2.$it" }
+
+        val result = lookupAsnsInBatches(dao, ips)
+
+        assertEquals(listOf(500, 500, 1), dao.batchSizes)
+        assertTrue(dao.batchSizes.all { it <= SQLITE_BIND_LIMIT })
+        assertEquals(ips.toSet(), result.keys)
+    }
+
     @Test
     fun ips_groupByDayAndAddress() {
         val day = 20_004L
@@ -121,6 +135,31 @@ class StatsMaterializerTest {
         assertEquals(7, next.downloadBytes)
         assertEquals("DE", next.flag)
         assertTrue(byKey.keys.none { it.second.isEmpty() })
+    }
+
+
+    private class RecordingIpInfoDao : IpInfoDAO {
+        val batchSizes = mutableListOf<Int>()
+
+        override suspend fun update(ipInfo: IpInfo) = Unit
+
+        override suspend fun insert(ipInfo: IpInfo) = Unit
+
+        override suspend fun insertReplace(ipInfo: IpInfo) = Unit
+
+        override suspend fun delete(ipInfo: IpInfo) = Unit
+
+        override suspend fun getIpInfo(ipStr: String): IpInfo? = null
+
+        override suspend fun getByIps(ips: List<String>): List<IpInfo> {
+            batchSizes += ips.size
+            return ips.map { ip ->
+                IpInfo().apply {
+                    this.ip = ip
+                    asName = "Example"
+                }
+            }
+        }
     }
 
     private fun connection(

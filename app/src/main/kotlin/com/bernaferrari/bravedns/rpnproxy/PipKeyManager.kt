@@ -389,8 +389,10 @@ object PipKeyManager : KoinComponent {
             file.parentFile?.mkdirs()
             val res = EncryptedFileManager.write(context, token, file)
             Logger.d(LOG_TAG_PROXY, "$TAG save token, res? $res, file: ${file.absolutePath}")
-            persistentState.pipKeyRotationTime = System.currentTimeMillis() // update the last rotation time
-            true
+            if (res) {
+                persistentState.pipKeyRotationTime = System.currentTimeMillis() // update the last rotation time
+            }
+            res
         } catch (e: Exception) {
             Logger.e(LOG_TAG_PROXY, "$TAG err saving token: ${e.message}", e)
             false
@@ -406,9 +408,9 @@ object PipKeyManager : KoinComponent {
             val file = getPipKeyFilePath(context, PIP_MESSAGE_FILE_NAME)
             // ensure the parent directory exists
             file.parentFile?.mkdirs()
-            val res =EncryptedFileManager.write(context, message, file)
+            val res = EncryptedFileManager.write(context, message, file)
             Logger.d(LOG_TAG_PROXY, "$TAG save message, res? $res, file: ${file.absolutePath}")
-            true
+            res
         } catch (e: Exception) {
             Logger.e(LOG_TAG_PROXY, "$TAG err saving message: ${e.message}", e)
             false

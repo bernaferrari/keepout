@@ -8,15 +8,16 @@ import androidx.room3.Query
 import com.bernaferrari.bravedns.data.AppConnection
 import kotlinx.coroutines.flow.Flow
 
+internal const val WEEKLY_CONNECTION_TOTALS_SQL =
+    "SELECT COALESCE(SUM(connectionCount), 0) AS allowed, " +
+        "COALESCE(SUM(blockedCount), 0) AS blocked " +
+        "FROM daily_app_stats WHERE date >= :fromDay AND date < :untilDay"
+
 // Room exposes one method per query; keeping this SQL surface together makes aggregate consistency reviewable.
 @Suppress("TooManyFunctions")
 @Dao
 interface DailyStatsDao : AsnStatsMaintenanceDao {
-    @Query("""
-        SELECT COALESCE(SUM(connectionCount - blockedCount), 0) AS allowed,
-            COALESCE(SUM(blockedCount), 0) AS blocked
-        FROM daily_app_stats WHERE date >= :fromDay AND date < :untilDay
-    """)
+    @Query(WEEKLY_CONNECTION_TOTALS_SQL)
     suspend fun weeklyConnectionTotals(fromDay: Long, untilDay: Long): VerdictCounts
 
 

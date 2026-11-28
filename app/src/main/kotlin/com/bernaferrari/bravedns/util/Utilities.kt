@@ -380,8 +380,8 @@ object Utilities {
                 writeStream.use { output ->
                     var bytesRead: Int = input.read(buffer, 0, BUFFER_SIZE)
                     // write the required bytes
-                    while (bytesRead > 0) {
-                        output.write(buffer, 0, bytesRead)
+                    while (bytesRead != -1) {
+                        if (bytesRead > 0) output.write(buffer, 0, bytesRead)
                         bytesRead = input.read(buffer, 0, BUFFER_SIZE)
                     }
                 }

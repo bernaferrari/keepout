@@ -30,6 +30,7 @@ import com.bernaferrari.bravedns.service.BraveVPNService.CidKey
 import com.bernaferrari.bravedns.util.Utilities
 import com.celzero.firestack.intra.FlowSummary
 import com.celzero.firestack.intra.Mark
+import com.bernaferrari.bravedns.util.Constants
 import com.bernaferrari.bravedns.util.ExpiringCache
 
 
@@ -87,7 +88,7 @@ internal class VpnFlowSummaryRecorder(private val host: BraveVPNService) {
         if (s.id.isEmpty()) { // this should not happen, but just in case
             // in case of empty connId, insert a new entry
             val cid = "debug-" + Utilities.getRandomString(8)
-            val uid = FirewallManager.appId(s.uid.toInt(), isPrimaryUser())
+            val uid = FirewallManager.appId(s.uid.toIntOrNull() ?: Constants.INVALID_UID, isPrimaryUser())
             val cm = createConnTrackerMetaData(
                     uid,
                     uid,

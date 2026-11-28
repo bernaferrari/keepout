@@ -481,20 +481,28 @@ class SubscriptionStateMachineV2(
     ) {
         if (purchases.isEmpty()) {
             if (queriedProductType == BillingProductType.SUBS) {
-                consecutiveEmptySubsQueries++
-                if (consecutiveEmptySubsQueries < EMPTY_QUERY_THRESHOLD) {
+                val emptyQueryCount = stateLock.withLock {
+                    consecutiveEmptySubsQueries++
+                    val count = consecutiveEmptySubsQueries
+                    if (count >= EMPTY_QUERY_THRESHOLD) {
+                        consecutiveEmptySubsQueries = 0
+                    }
+                    count
+                }
+                if (emptyQueryCount < EMPTY_QUERY_THRESHOLD) {
                     Logger.i(
                         LOG_IAB,
                         "$TAG: reconcile: empty SUBS snapshot ignored " +
-                            "($consecutiveEmptySubsQueries/$EMPTY_QUERY_THRESHOLD)"
+                            "($emptyQueryCount/$EMPTY_QUERY_THRESHOLD)"
                     )
                     return
                 }
                 Logger.w(
                     LOG_IAB,
                     "$TAG: reconcile: empty SUBS threshold reached " +
-                        "($consecutiveEmptySubsQueries/$EMPTY_QUERY_THRESHOLD), expiring local SUBS rows"
+                        "($emptyQueryCount/$EMPTY_QUERY_THRESHOLD), expiring local SUBS rows"
                 )
+                // expire outside stateLock to preserve connectionMutex -> stateLock -> repository mutex ordering
                 dbExpirationCoordinator.expireStaleSubsFromDb()
             } else {
                 Logger.i(LOG_IAB, "$TAG: reconcile: Play returned empty INAPP snapshot, no action (INAPP expiry is clock-based)")
@@ -503,7 +511,7 @@ class SubscriptionStateMachineV2(
         }
 
         if (queriedProductType == BillingProductType.SUBS) {
-            consecutiveEmptySubsQueries = 0
+            stateLock.withLock { consecutiveEmptySubsQueries = 0 }
         }
 
         data class ReconcileAction(
@@ -513,10 +521,9 @@ class SubscriptionStateMachineV2(
         )
 
         // Phase 1 – build actions while holding the lock (read-only, no DB calls).
-        val currentMachineState = stateMachine.getCurrentState()
-        val currentData         = stateMachine.getCurrentData()
-
         val actions = stateLock.withLock {
+            val currentMachineState = stateMachine.getCurrentState()
+            val currentData = stateMachine.getCurrentData()
             purchases
                 .distinctBy { it.purchaseToken }
                 .mapNotNull { purchase ->

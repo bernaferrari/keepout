@@ -32,12 +32,12 @@ import com.bernaferrari.bravedns.util.Utilities.togs
 import com.bernaferrari.bravedns.util.Utilities.tos
 import com.celzero.firestack.backend.Backend
 import com.bernaferrari.firestack.backend.s
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import java.io.File
 import java.math.BigInteger
 import java.security.SecureRandom
 import java.util.UUID
@@ -74,24 +74,26 @@ class CheckoutViewModel(val app: Application, @Provided private val persistentSt
                 val keyState = keyGenerator.blind()
                 // id: use 64 chars as account id
                 val id = keyState.msg.opaque()?.s ?: ""
+                if (id.length < 64) {
+                    Logger.w(LOG_TAG_UI, "generated payment key id is too short")
+                    return@launch
+                }
                 val accountId = id.substring(0, 64)
                 // rest of the keyState values will never be used in kotlin
 
                 // keyState.v() should be retrieved from the file system
                 Backend.newPipKeyStateFrom(keyState.v()) // retrieve the key state alone
 
-                Logger.d(LOG_TAG_UI, "Blind: $keyState")
-                val path =
-                    File(
-                        app.filesDir.canonicalPath +
-                            File.separator +
-                            TcpProxyHelper.TCP_FOLDER_NAME +
-                            File.separator +
-                            TcpProxyHelper.PIP_KEY_FILE_NAME
-                    )
-                EncryptedFileManager.writeTcpConfig(app, keyState.v().tos() ?: "", TcpProxyHelper.PIP_KEY_FILE_NAME)
-                val content = EncryptedFileManager.read(app, path)
-                Logger.d(LOG_TAG_UI, "Content: $content")
+                val written = EncryptedFileManager.writeTcpConfig(
+                    app,
+                    keyState.v().tos() ?: "",
+                    TcpProxyHelper.PIP_KEY_FILE_NAME,
+                )
+                if (!written) {
+                    Logger.w(LOG_TAG_UI, "payment key state was not written")
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 Logger.e(LOG_TAG_UI, "err in handleKeys: ${e.message}", Logger.throwableToException(e))
             }

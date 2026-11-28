@@ -60,11 +60,25 @@ class UnderlyingNetworkManager(
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
     fun initialize() {
+        unregisterNetworkCallback()
         connectivityManager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
 
         if (isAtleastS()) {
             registerNetworkCallback()
         }
+    }
+
+    private fun unregisterNetworkCallback() {
+        networkCallback?.let {
+            try {
+                connectivityManager?.unregisterNetworkCallback(it)
+            } catch (e: IllegalArgumentException) {
+                Logger.w(LOG_TAG_VPN, "$TAG Error unregistering network callback: ${e.message}", e)
+            } catch (e: IllegalStateException) {
+                Logger.w(LOG_TAG_VPN, "$TAG Error unregistering network callback: ${e.message}", e)
+            }
+        }
+        networkCallback = null
     }
 
     private fun registerNetworkCallback() {
@@ -90,6 +104,7 @@ class UnderlyingNetworkManager(
                     _isNetworkValid.value = false
                     _hasIpv4.value = false
                     _hasIpv6.value = false
+                    _networkCapabilities.value = null
                 }
             }
 
@@ -108,6 +123,9 @@ class UnderlyingNetworkManager(
                 Logger.d(LOG_TAG_VPN, "$TAG Network unavailable")
                 _isNetworkValid.value = false
                 _activeNetwork.value = null
+                _hasIpv4.value = false
+                _hasIpv6.value = false
+                _networkCapabilities.value = null
             }
         }
 
@@ -185,15 +203,12 @@ class UnderlyingNetworkManager(
     }
 
     fun cleanup() {
-        networkCallback?.let {
-            try {
-                connectivityManager?.unregisterNetworkCallback(it)
-            } catch (e: IllegalArgumentException) {
-                Logger.w(LOG_TAG_VPN, "$TAG Error unregistering network callback: ${e.message}", e)
-            } catch (e: IllegalStateException) {
-                Logger.w(LOG_TAG_VPN, "$TAG Error unregistering network callback: ${e.message}", e)
-            }
-        }
-        networkCallback = null
+        unregisterNetworkCallback()
+        _activeNetwork.value = null
+        _isNetworkValid.value = false
+        _hasIpv4.value = false
+        _hasIpv6.value = false
+        _networkCapabilities.value = null
+        connectivityManager = null
     }
 }

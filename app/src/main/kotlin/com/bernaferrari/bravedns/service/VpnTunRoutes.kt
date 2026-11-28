@@ -203,6 +203,17 @@ class VpnTunRoutes(
         return Pair(LanIp.DNS.make(IPV4_TEMPLATE), LanIp.DNS.make(IPV6_TEMPLATE))
     }
 
+    internal fun parseCustomLanCidr(
+        raw: String,
+        fallbackAddress: String,
+        defaultPrefix: Int,
+    ): Pair<String, Int> {
+        val parts = raw.split("/", limit = 2)
+        val address = parts.getOrNull(0)?.trim()?.takeIf { it.isNotEmpty() } ?: fallbackAddress
+        val prefix = parts.getOrNull(1)?.trim()?.toIntOrNull() ?: defaultPrefix
+        return HostName(address).toString() to prefix
+    }
+
     fun fakeDns(): String {
         val isCustomLanDns = persistentState.customLanIpMode
         if (isCustomLanDns) {
@@ -212,13 +223,13 @@ class VpnTunRoutes(
                 LOG_TAG_VPN,
                 "getFakeDns: using custom dns ips: v4: $customDnsV4, v6: $customDnsV6"
             )
-            val ipv4 = customDnsV4.split(",") .joinToString(",") {
-                val ipParts = it.split("/")
-                HostName(IPAddressString(ipParts[0]).address, KnownPorts.DNS_PORT).toString()
+            val ipv4 = customDnsV4.split(",").joinToString(",") {
+                val (dnsIp, _) = parseCustomLanCidr(it, LanIp.DNS.make(IPV4_TEMPLATE), IPV4_PREFIX_LENGTH)
+                HostName(IPAddressString(dnsIp).address, KnownPorts.DNS_PORT).toString()
             }
-            val ipv6 = customDnsV6.split(",") .joinToString(",") {
-                val ipParts = it.split("/")
-                HostName(IPAddressString(ipParts[0]).address, KnownPorts.DNS_PORT).toString()
+            val ipv6 = customDnsV6.split(",").joinToString(",") {
+                val (dnsIp, _) = parseCustomLanCidr(it, LanIp.DNS.make(IPV6_TEMPLATE), IPV6_PREFIX_LENGTH)
+                HostName(IPAddressString(dnsIp).address, KnownPorts.DNS_PORT).toString()
             }
             return "$ipv4,$ipv6"
         } else {
@@ -239,12 +250,18 @@ class VpnTunRoutes(
                 LOG_TAG_VPN,
                 "getAddresses: using custom gateway ips: v4: $customGatewayV4, v6: $customGatewayV6"
             )
-            val ip4Parts = customGatewayV4.split("/")
-            val prefix4 = ip4Parts[1].toIntOrNull() ?: IPV4_PREFIX_LENGTH
-            val ipv4 = IPAddressString("${ip4Parts[0]}/$prefix4").address.toNormalizedString()
-            val ip6Parts = customGatewayV6.split("/")
-            val prefix6 = ip6Parts[1].toIntOrNull() ?: IPV6_PREFIX_LENGTH
-            val ipv6 = IPAddressString("${ip6Parts[0]}/$prefix6").address.toNormalizedString()
+            val (gateway4, prefix4) = parseCustomLanCidr(
+                customGatewayV4,
+                LanIp.GATEWAY.make(IPV4_TEMPLATE),
+                IPV4_PREFIX_LENGTH,
+            )
+            val ipv4 = IPAddressString("$gateway4/$prefix4").address.toNormalizedString()
+            val (gateway6, prefix6) = parseCustomLanCidr(
+                customGatewayV6,
+                LanIp.GATEWAY.make(IPV6_TEMPLATE),
+                IPV6_PREFIX_LENGTH,
+            )
+            val ipv6 = IPAddressString("$gateway6/$prefix6").address.toNormalizedString()
             return "$ipv4,$ipv6"
         } else {
             val ipv4 = IPAddressString("${LanIp.GATEWAY.make(IPV4_TEMPLATE)}/$IPV4_PREFIX_LENGTH")
@@ -449,23 +466,26 @@ class VpnTunRoutes(
             }
             if (persistentState.customLanIpMode) {
                 // gateway
-                val gatewayIp4 = persistentState.customLanGatewayIpv4
-                val ipParts = gatewayIp4.split("/")
-                val gwIp4 = ipParts[0]
-                val prefixGwIp4 = ipParts[1].toIntOrNull() ?: 32
-                b.addRoute(HostName(gwIp4).toString(), prefixGwIp4)
+                val (gwIp4, prefixGwIp4) = parseCustomLanCidr(
+                    persistentState.customLanGatewayIpv4,
+                    LanIp.GATEWAY.make(IPV4_TEMPLATE),
+                    32,
+                )
+                b.addRoute(gwIp4, prefixGwIp4)
                 // dns
-                val customDns4 = persistentState.customLanDnsIpv4
-                val dnsIpParts = customDns4.split("/")
-                val dnsIp4 = dnsIpParts[0]
-                val prefixDnsIp4 = dnsIpParts[1].toIntOrNull() ?: 32
-                b.addRoute(HostName(dnsIp4).toString(), prefixDnsIp4)
+                val (dnsIp4, prefixDnsIp4) = parseCustomLanCidr(
+                    persistentState.customLanDnsIpv4,
+                    LanIp.DNS.make(IPV4_TEMPLATE),
+                    32,
+                )
+                b.addRoute(dnsIp4, prefixDnsIp4)
                 // router
-                val router4 = persistentState.customLanRouterIpv4
-                val routerIpParts = router4.split("/")
-                val routerIp4 = routerIpParts[0]
-                val prefixRouterIp4 = routerIpParts[1].toIntOrNull() ?: 32
-                b.addRoute(HostName(routerIp4).toString(), prefixRouterIp4)
+                val (routerIp4, prefixRouterIp4) = parseCustomLanCidr(
+                    persistentState.customLanRouterIpv4,
+                    LanIp.ROUTER.make(IPV4_TEMPLATE),
+                    32,
+                )
+                b.addRoute(routerIp4, prefixRouterIp4)
             } else {
                 b.addRoute(LanIp.GATEWAY.make(IPV4_TEMPLATE), 32)
                 b.addRoute(LanIp.DNS.make(IPV4_TEMPLATE), 32)
@@ -486,9 +506,12 @@ class VpnTunRoutes(
             val customIp = persistentState.customLanGatewayIpv4
             Logger.i(LOG_TAG_VPN, "addIfAddress4: using custom gateway ip: $customIp")
             // split the address and prefix length "$ip/$prefix"
-            val ip4Parts = customIp.split("/")
-            val ip4 = HostName(ip4Parts[0]).toString()
-            b.addAddress(ip4, ip4Parts[1].toIntOrNull() ?: IPV4_PREFIX_LENGTH)
+            val (ip4, prefix4) = parseCustomLanCidr(
+                customIp,
+                LanIp.GATEWAY.make(IPV4_TEMPLATE),
+                IPV4_PREFIX_LENGTH,
+            )
+            b.addAddress(ip4, prefix4)
         } else {
             b.addAddress(LanIp.GATEWAY.make(IPV4_TEMPLATE), IPV4_PREFIX_LENGTH)
         }
@@ -501,9 +524,12 @@ class VpnTunRoutes(
             val customIp = persistentState.customLanGatewayIpv6
             Logger.i(LOG_TAG_VPN, "addIfAddress6: using custom gateway ip: $customIp")
             // split the address and prefix length "$ip/$prefix"
-            val ipParts = customIp.split("/")
-            val ip6 = HostName(ipParts[0]).toString()
-            b.addAddress(ip6, ipParts[1].toIntOrNull() ?: IPV6_PREFIX_LENGTH)
+            val (ip6, prefix6) = parseCustomLanCidr(
+                customIp,
+                LanIp.GATEWAY.make(IPV6_TEMPLATE),
+                IPV6_PREFIX_LENGTH,
+            )
+            b.addAddress(ip6, prefix6)
         } else {
             b.addAddress(LanIp.GATEWAY.make(IPV6_TEMPLATE), IPV6_PREFIX_LENGTH)
         }
@@ -515,8 +541,11 @@ class VpnTunRoutes(
         if (isCustomLanDns) {
             val customDns = persistentState.customLanDnsIpv4
             Logger.i(LOG_TAG_VPN, "addDnsServer4: using custom dns ip: $customDns")
-            val dnsIp = customDns.split("/")
-            val dns = HostName(dnsIp[0]).toString()
+            val (dns, _) = parseCustomLanCidr(
+                customDns,
+                LanIp.DNS.make(IPV4_TEMPLATE),
+                IPV4_PREFIX_LENGTH,
+            )
             b.addDnsServer(dns)
         } else {
             b.addDnsServer(LanIp.DNS.make(IPV4_TEMPLATE))
@@ -529,8 +558,11 @@ class VpnTunRoutes(
         if (isCustomLanDns) {
             val customDns = persistentState.customLanDnsIpv6
             Logger.i(LOG_TAG_VPN, "addDnsServer6: using custom dns ip: $customDns")
-            val dnsIp = customDns.split("/")
-            val dns = HostName(dnsIp[0]).toString()
+            val (dns, _) = parseCustomLanCidr(
+                customDns,
+                LanIp.DNS.make(IPV6_TEMPLATE),
+                IPV6_PREFIX_LENGTH,
+            )
             b.addDnsServer(dns)
         } else {
             b.addDnsServer(LanIp.DNS.make(IPV6_TEMPLATE))
@@ -543,9 +575,12 @@ class VpnTunRoutes(
         if (isCustomLanDns) {
             val customDns = persistentState.customLanDnsIpv4
             Logger.i(LOG_TAG_VPN, "addDnsRoute4: using custom dns ip: $customDns")
-            val ipParts = customDns.split("/")
-            val ip = HostName(ipParts[0]).toString()
-            b.addRoute(ip, ipParts[1].toIntOrNull() ?: 32)
+            val (ip, prefix) = parseCustomLanCidr(
+                customDns,
+                LanIp.DNS.make(IPV4_TEMPLATE),
+                32,
+            )
+            b.addRoute(ip, prefix)
         } else {
             b.addRoute(LanIp.DNS.make(IPV4_TEMPLATE), 32)
         }
@@ -558,9 +593,12 @@ class VpnTunRoutes(
         if (isCustomLanDns) {
             val customDns = persistentState.customLanDnsIpv6
             Logger.i(LOG_TAG_VPN, "addDnsRoute6: using custom dns ip: $customDns")
-            val ipParts = customDns.split("/")
-            val ip = HostName(ipParts[0]).toString()
-            b.addRoute(ip, ipParts[1].toIntOrNull() ?: 128)
+            val (ip, prefix) = parseCustomLanCidr(
+                customDns,
+                LanIp.DNS.make(IPV6_TEMPLATE),
+                128,
+            )
+            b.addRoute(ip, prefix)
         } else {
             b.addRoute(LanIp.DNS.make(IPV6_TEMPLATE), 128)
         }
