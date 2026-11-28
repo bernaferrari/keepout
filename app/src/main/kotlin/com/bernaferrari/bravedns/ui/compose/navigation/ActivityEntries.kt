@@ -33,6 +33,7 @@ import com.bernaferrari.bravedns.ui.compose.statistics.InsightsRowActions
 import com.bernaferrari.bravedns.ui.compose.statistics.SummaryStatisticsScreen
 import com.bernaferrari.bravedns.viewmodel.DomainConnectionsViewModel
 import com.bernaferrari.bravedns.viewmodel.SummaryStatisticsViewModel
+import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * The Activity tab (the log and Insights, one root whose view is [activityView]) and the lists it
@@ -42,7 +43,6 @@ internal fun EntryProviderScope<NavKey>.activityEntries(
     nav: RethinkNavOps,
     activityView: MutableState<RethinkActivityView>,
     core: HomeCoreDependencies,
-    activity: HomeActivityDependencies,
 ) {
     val sheetNavigation = connectionSheetNavigation(nav)
     val insightsRowActions = insightsRowActions(nav, core, sheetNavigation)
@@ -53,7 +53,6 @@ internal fun EntryProviderScope<NavKey>.activityEntries(
             view = activityView.value,
             onViewChange = { activityView.value = it },
             core = core,
-            activity = activity,
             sheetNavigation = sheetNavigation,
             insightsRowActions = insightsRowActions,
         )
@@ -79,7 +78,7 @@ internal fun EntryProviderScope<NavKey>.activityEntries(
     }
     entry<RethinkRoute.DomainConnections> { args ->
         DomainConnectionsScreen(
-            viewModel = activity.domainConnectionsViewModel,
+            viewModel = koinViewModel(),
             type = DomainConnectionsInputType.fromValue(args.typeId),
             flag = args.flag,
             domain = args.domain,
@@ -98,7 +97,7 @@ internal fun EntryProviderScope<NavKey>.activityEntries(
             type = SummaryStatisticsType.getType(args.typeId),
             timeCategory = SummaryStatisticsViewModel.TimeCategory.fromValue(args.timeCategory)
                 ?: SummaryStatisticsViewModel.TimeCategory.TWENTY_FOUR_HOUR,
-            viewModel = activity.detailedStatsViewModel,
+            viewModel = koinViewModel(),
             onBackClick = { nav.popBackStack() },
             rowActions = insightsRowActions,
         )
@@ -112,7 +111,6 @@ private fun ActivityTab(
     view: RethinkActivityView,
     onViewChange: (RethinkActivityView) -> Unit,
     core: HomeCoreDependencies,
-    activity: HomeActivityDependencies,
     sheetNavigation: ConnectionSheetNavigation,
     insightsRowActions: InsightsRowActions,
 ) {
@@ -120,6 +118,7 @@ private fun ActivityTab(
         nav.popBackStack()
     }
     val title = stringResource(R.string.nav_activity)
+    val summaryViewModel: SummaryStatisticsViewModel = koinViewModel()
     ActivityScreen(
         view = view,
         onViewChange = onViewChange,
@@ -137,9 +136,14 @@ private fun ActivityTab(
         },
         insights = { viewSwitch ->
             SummaryStatisticsScreen(
-                viewModel = activity.summaryViewModel,
+                viewModel = summaryViewModel,
                 persistentState = core.persistentState,
-                onSeeMoreClick = activity.onOpenDetailedStats,
+                onSeeMoreClick = { type ->
+                    val category = SummaryStatisticsViewModel.TimeCategory.fromValue(
+                        summaryViewModel.uiState.value.timeCategory.value,
+                    ) ?: SummaryStatisticsViewModel.TimeCategory.ONE_HOUR
+                    nav.push(detailedStatsRoute(type, category))
+                },
                 rowActions = insightsRowActions,
                 title = title,
                 viewSwitch = viewSwitch,

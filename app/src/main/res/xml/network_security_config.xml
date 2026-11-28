@@ -1,8 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
+    <!-- Required for user-configured LAN/HTTP proxies, custom plain-DNS resolvers, and captive-portal checks. -->
     <base-config cleartextTrafficPermitted="true">
         <trust-anchors>
             <certificates src="system" />
         </trust-anchors>
     </base-config>
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">rethinkdns.com</domain>
+        <domain includeSubdomains="false">redir.nile.workers.dev</domain>
+    </domain-config>
 </network-security-config>

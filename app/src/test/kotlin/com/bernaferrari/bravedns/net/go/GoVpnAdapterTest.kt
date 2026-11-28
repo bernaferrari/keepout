@@ -117,7 +117,7 @@ class GoVpnAdapterTest : KoinTest {
     }
 
     private fun constructSocks5ViaReflection(target: Any): String {
-        val m = target::class.java.declaredMethods.first { it.name == "constructSocks5ProxyUrl" }
+        val m = target::class.java.declaredMethods.first { it.name.startsWith("constructSocks5ProxyUrl") }
         m.isAccessible = true
         return m.invoke(target, "u@ser", "p a:ss", "127.0.0.1", 9050) as String
     }

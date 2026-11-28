@@ -34,6 +34,15 @@ class ReleaseSigningTest(unittest.TestCase):
                     module.main()
                 command.assert_not_called()
 
+    def test_invalid_version_names_cannot_reach_keytool_or_gradle(self):
+        for value in ('', 'bad space', 'x' * 65, '1;invalid'):
+            environment = self.environment() | {'VERSION_NAME': value}
+            with self.subTest(version_name=value), patch.dict(os.environ, environment, clear=True), \
+                    patch.object(module.subprocess, 'run') as command:
+                with self.assertRaisesRegex(ValueError, 'VERSION_NAME'):
+                    module.main()
+                command.assert_not_called()
+
     def test_wrong_certificate_prevents_build_and_removes_temporary_key(self):
         environment = self.environment() | {'EXPECTED_CERT_SHA256': '0' * 64}
         with patch.dict(os.environ, environment, clear=True), \
@@ -48,8 +57,8 @@ class ReleaseSigningTest(unittest.TestCase):
     def test_failed_build_receives_no_signing_secrets_and_always_removes_key(self):
         key_paths = []
 
-        def failed_build(channel, version, certificate, workspace, keystore, environment):
-            self.assertEqual(('fdroid', '1'), (channel, version))
+        def failed_build(channel, version, version_name, certificate, workspace, keystore, environment):
+            self.assertEqual(('fdroid', '1', '1'), (channel, version, version_name))
             self.assertTrue(module.SECRETS.isdisjoint(environment))
             self.assertEqual('preserved', environment['SAFE_SETTING'])
             self.assertEqual(0o600, keystore.stat().st_mode & 0o777)

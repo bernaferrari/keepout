@@ -2,9 +2,6 @@ package com.bernaferrari.bravedns.datastore
 
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -23,21 +20,13 @@ class PreferencesRestoreTest {
         stale = "old"
         val expected = mapOf("enabled" to true, "count" to 7, "time" to 42L, "name" to "restored")
         store.restoreAndAwait(expected)
-        close(store)
+        store.close()
         val reopened = AndroidPreferencesStore(context)
         try {
             reopened.awaitLoaded()
             assertEquals(expected, reopened.snapshot())
         } finally {
-            close(reopened)
+            reopened.close()
         }
-    }
-
-    private suspend fun close(store: AndroidPreferencesStore) {
-        val field = AndroidPreferencesStore::class.java.getDeclaredField("scope").apply { isAccessible = true }
-        val scope = field.get(store) as CoroutineScope
-        val job = scope.coroutineContext[Job]!!
-        scope.cancel()
-        job.join()
     }
 }

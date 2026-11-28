@@ -4,30 +4,20 @@
   <CurrentIssues>
     <ID>ComplexCondition:BraveAutoStartReceiver.kt$BraveAutoStartReceiver$!persistentState.prefAutoStartBootUp &amp;&amp; (intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == Intent.ACTION_REBOOT || intent.action == Intent.ACTION_USER_UNLOCKED)</ID>
     <ID>ComplexCondition:BraveAutoStartReceiver.kt$BraveAutoStartReceiver$Intent.ACTION_REBOOT != intent.action &amp;&amp; Intent.ACTION_BOOT_COMPLETED != intent.action &amp;&amp; Intent.ACTION_USER_UNLOCKED != intent.action &amp;&amp; Intent.ACTION_MY_PACKAGE_REPLACED != intent.action</ID>
-    <ID>ComplexCondition:BraveVPNService.kt$BraveVPNService$(destIp.isZero &amp;&amp; who.startsWith(ID_WG_BASE)) || destIp.isZero || destIp.isLoopback</ID>
     <ID>ComplexCondition:ConnectionTrackerRow.kt$ct.duration == 0 &amp;&amp; ct.downloadBytes == 0L &amp;&amp; ct.uploadBytes == 0L &amp;&amp; ct.message.isEmpty()</ID>
     <ID>ComplexCondition:DnsEndpointShared.kt$isSelected &amp;&amp; !smartDnsEnabled &amp;&amp; (!requireTunnel || VpnController.hasTunnel())</ID>
     <ID>ComplexCondition:DnsLogTracker.kt$DnsLogTracker$transaction.response.isNotEmpty() &amp;&amp; transaction.response != UNSPECIFIED_IP_IPV4 &amp;&amp; transaction.response != UNSPECIFIED_IP_IPV6 &amp;&amp; transaction.response != EMPTY_RESPONSE</ID>
     <ID>ComplexCondition:PurchaseDetailFactory.kt$PurchaseDetailFactory$years == 0 &amp;&amp; months == 0 &amp;&amp; weeks == 0 &amp;&amp; days == 0</ID>
     <ID>ComplexCondition:RefreshDatabase.kt$RefreshDatabase$latestRefreshTime &gt; 0 &amp;&amp; current - latestRefreshTime &lt; FULL_REFRESH_INTERVAL &amp;&amp; (action == ACTION_REFRESH_AUTO || action == ACTION_REFRESH_INTERACTIVE)</ID>
     <ID>ComplexCondition:SubscriptionPurchaseProcessor.kt$SubscriptionPurchaseProcessor$years == 0 &amp;&amp; months == 0 &amp;&amp; weeks == 0 &amp;&amp; days == 0</ID>
-    <ID>ComplexCondition:SubscriptionStateMachineV2.kt$SubscriptionStateMachineV2$!isReconcileOfExistingCancelled &amp;&amp; (prevStatusId != newStatusId || (shouldExpirePrev) || expiryChanged)</ID>
-    <ID>ComplexCondition:SubscriptionStateMachineV2.kt$SubscriptionStateMachineV2$(absentFromPlay || noPlayRecord) &amp;&amp; (sub.billingExpiry &gt; now || sub.billingExpiry &lt;= 0L || sub.billingExpiry == Long.MAX_VALUE)</ID>
-    <ID>ComplexCondition:SubscriptionStateMachineV2.kt$SubscriptionStateMachineV2$existing != null &amp;&amp; existing.purchaseToken == purchaseDetail.purchaseToken &amp;&amp; (existing.status == SubscriptionStatus.SubscriptionState.STATE_CANCELLED.id || existing.status == SubscriptionStatus.SubscriptionState.STATE_REVOKED.id) &amp;&amp; (System.currentTimeMillis() - existing.lastUpdatedTs) &lt; LOCAL_CANCEL_REVOKE_GUARD_MS</ID>
-    <ID>ComplexCondition:SubscriptionStateMachineV2.kt$SubscriptionStateMachineV2$expiryUnchanged &amp;&amp; payloadUnchanged &amp;&amp; (prevStatus == SubscriptionStatus.SubscriptionState.STATE_ACTIVE.id || prevStatus == SubscriptionStatus.SubscriptionState.STATE_CANCELLED.id) &amp;&amp; existing.purchaseToken == purchaseDetail.purchaseToken &amp;&amp; existing.productId == purchaseDetail.productId</ID>
     <ID>ComplexCondition:UIUtils.kt$UIUtils$seconds &gt; 0 || (days == 0 &amp;&amp; hours == 0 &amp;&amp; minutes == 0)</ID>
     <ID>ComplexCondition:VpnTunRoutes.kt$VpnTunRoutes$BraveVPNService.ROUTE4IN6 &amp;&amp; isAuto &amp;&amp; (has6 &amp;&amp; !has4)</ID>
-    <ID>ComplexCondition:WireguardManager.kt$WireguardManager$(it.id == WARP_ID &amp;&amp; it.name == WARP_NAME) || (it.id == SEC_WARP_ID &amp;&amp; it.name == SEC_WARP_NAME)</ID>
     <ID>CyclomaticComplexMethod:AntiCensorshipScreen.kt$@Composable fun AntiCensorshipScreen( persistentState: PersistentState, eventLogger: EventLogger, onBackClick: (() -&gt; Unit)? = null, )</ID>
     <ID>CyclomaticComplexMethod:AppListScreen.kt$@Composable fun AppListScreen( viewModel: AppInfoViewModel, eventLogger: EventLogger, refreshDatabase: RefreshDatabase, onAppClick: ((Int) -&gt; Unit)? = null, onBackClick: (() -&gt; Unit)? = null, )</ID>
     <ID>CyclomaticComplexMethod:BackupRestoreDialog.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun BackupRestoreSheet( onDismiss: () -&gt; Unit )</ID>
     <ID>CyclomaticComplexMethod:BillingEntitlementApi.kt$BillingEntitlementApi$private suspend fun executeAckWithRetry( caller: String, attempt: suspend (BillingApiFactory.BillingEnv) -&gt; BillingHttpResponse, ): Pair&lt;Boolean, String&gt;</ID>
     <ID>CyclomaticComplexMethod:BillingProductCatalog.kt$BillingProductCatalog$fun processProductList(pds: List&lt;ProductDetails&gt;)</ID>
-    <ID>CyclomaticComplexMethod:BraveVPNService.kt$BraveVPNService$fun parseIpAndPort(endpoint: String?): Pair&lt;String, Int&gt;</ID>
     <ID>CyclomaticComplexMethod:BraveVPNService.kt$BraveVPNService$override fun flow( protocol: Int, _uid: Int, src: String?, dst: String?, realIps: String?, d: String?, possibleDomains: String?, blocklists: String?, isAlg: Boolean, ): Mark</ID>
-    <ID>CyclomaticComplexMethod:BraveVPNService.kt$BraveVPNService$private fun isVpnDns(ip: String): Boolean</ID>
-    <ID>CyclomaticComplexMethod:BraveVPNService.kt$BraveVPNService$private suspend fun bindAny( who: String, addrPort: String, fid: Long, nws: List&lt;ConnectionMonitor.NetworkProperties&gt; )</ID>
-    <ID>CyclomaticComplexMethod:BraveVPNService.kt$BraveVPNService$private suspend fun determineProxyDetails( connTracker: ConnTrackerMetaData, doubleLoopback: Boolean, rinr: Boolean, proxySnapshot: ProxyRoutingSnapshot ): Mark</ID>
     <ID>CyclomaticComplexMethod:BraveVPNService.kt$BraveVPNService$suspend fun onNetworkConnected(networks: ConnectionMonitor.UnderlyingNetworks, forceRestart: Boolean = false)</ID>
     <ID>CyclomaticComplexMethod:BugReportZipper.kt$BugReportZipper$@RequiresApi(Build.VERSION_CODES.O) fun rezipAll(dir: File, file: File)</ID>
     <ID>CyclomaticComplexMethod:ConfigureRethinkBasicScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun ConfigureRethinkBasicScreen( screenType: ConfigureRethinkScreenType, remoteName: String = "", remoteUrl: String = "", uid: Int = Constants.MISSING_UID, persistentState: PersistentState, appConfig: AppConfig, appDownloadManager: AppDownloadManager, rethinkEndpointViewModel: RethinkEndpointViewModel, remoteFileTagViewModel: RethinkRemoteFileTagViewModel, localFileTagViewModel: RethinkLocalFileTagViewModel, remoteBlocklistPacksMapViewModel: RemoteBlocklistPacksMapViewModel, localBlocklistPacksMapViewModel: LocalBlocklistPacksMapViewModel, onEditConfiguration: (ConfigureRethinkScreenType, String, String) -&gt; Unit = { _, _, _ -&gt; }, onBackClick: (() -&gt; Unit)? = null )</ID>
@@ -41,7 +31,6 @@
     <ID>CyclomaticComplexMethod:FirewallRuleset.kt$FirewallRuleset.Companion$fun shouldShowHint(rule: String?): Boolean</ID>
     <ID>CyclomaticComplexMethod:HomeDialogComponents.kt$@Composable internal fun HomeDialogHost( dialog: HomeDialog, onDismiss: () -&gt; Unit, actions: HomeDialogHostActions, )</ID>
     <ID>CyclomaticComplexMethod:HomeScreenActivity.kt$HomeScreenActivity$override fun onCreate(savedInstanceState: Bundle?)</ID>
-    <ID>CyclomaticComplexMethod:HomeScreenActivity.kt$HomeScreenActivity$private fun collectAllBugReportFiles(): List&lt;BugReportFile&gt;</ID>
     <ID>CyclomaticComplexMethod:KernelProc.kt$KernelProc$fun parseSchedAllThreads(): List&lt;ThreadSchedInfo&gt;</ID>
     <ID>CyclomaticComplexMethod:Logger.kt$Logger$fun log(tag: String, msg: String, type: LoggerLevel, e: Exception? = null)</ID>
     <ID>CyclomaticComplexMethod:NetworkBindingService.kt$NetworkBindingService$private suspend fun bindAny( who: String, addrPort: String, fid: Long, networks: List&lt;NetworkProperties&gt; ): Boolean</ID>
@@ -56,22 +45,14 @@
     <ID>CyclomaticComplexMethod:PurchaseResultProcessor.kt$PurchaseResultProcessor$suspend fun handlePurchase( purchasesList: List&lt;Purchase&gt;?, queriedProductType: String? = null )</ID>
     <ID>CyclomaticComplexMethod:RefreshDatabase.kt$RefreshDatabase$suspend fun process(a: Action)</ID>
     <ID>CyclomaticComplexMethod:RethinkPlusViewModel.kt$RethinkPlusViewModel$private fun handleSubscriptionStateChange(state: SubscriptionStateMachineV2.SubscriptionState)</ID>
-    <ID>CyclomaticComplexMethod:RpnProxyManager.kt$RpnProxyManager$private suspend fun handleStateChange(state: SubscriptionStateMachineV2.SubscriptionState)</ID>
-    <ID>CyclomaticComplexMethod:RpnProxyManager.kt$RpnProxyManager$suspend fun fetchAndConstructWinLocations(): Pair&lt;Set&lt;CountryConfig&gt;, List&lt;String&gt;&gt;</ID>
-    <ID>CyclomaticComplexMethod:RpnProxyManager.kt$RpnProxyManager$suspend fun processRpnPurchase(purchase: PurchaseDetail?, existingSubs: SubscriptionStatus): Boolean</ID>
-    <ID>CyclomaticComplexMethod:RpnProxyManager.kt$RpnProxyManager$suspend fun updateWinProxy(): List&lt;CountryConfig&gt;?</ID>
     <ID>CyclomaticComplexMethod:RpnSupportDialog.kt$RpnSupportDiagnostics$suspend fun create( context: Context, description: String, category: String?, includeStatus: Boolean, includeHistory: Boolean, includeStats: Boolean, ): File?</ID>
     <ID>CyclomaticComplexMethod:RpnWinProxyDetailsScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun RpnWinProxyDetailsScreen( countryCode: String, onBackClick: () -&gt; Unit )</ID>
     <ID>CyclomaticComplexMethod:StateMachineDatabaseSyncService.kt$StateMachineDatabaseSyncService$private fun determineStateFromSubscription( sub: SubscriptionStatus ): SubscriptionStateMachineV2.SubscriptionState</ID>
     <ID>CyclomaticComplexMethod:SubscriptionCheckWorker.kt$SubscriptionCheckWorker$private suspend fun resolveEntitlementExpiry(purchase: PurchaseDetail): Long?</ID>
     <ID>CyclomaticComplexMethod:SubscriptionPurchaseProcessor.kt$SubscriptionPurchaseProcessor$private suspend fun processSubsPurchased(purchase: Purchase, shouldEscalateToServer: Boolean)</ID>
     <ID>CyclomaticComplexMethod:SubscriptionStateMachineV2.kt$SubscriptionStateMachineV2$private fun reduce( state: SubscriptionState, event: SubscriptionEvent, data: SubscriptionData? ): SubscriptionState?</ID>
-    <ID>CyclomaticComplexMethod:SubscriptionStateMachineV2.kt$SubscriptionStateMachineV2$private suspend fun handlePaymentSuccessful( purchaseDetail: PurchaseDetail, updateMachineData: Boolean = true )</ID>
-    <ID>CyclomaticComplexMethod:SubscriptionStateMachineV2.kt$SubscriptionStateMachineV2$private suspend fun handleSubscriptionRestored(purchaseDetail: PurchaseDetail)</ID>
-    <ID>CyclomaticComplexMethod:SubscriptionStateMachineV2.kt$SubscriptionStateMachineV2$private suspend fun handleSystemCheckAndDatabaseRestoration()</ID>
     <ID>CyclomaticComplexMethod:SubscriptionStateMachineV2.kt$SubscriptionStateMachineV2$private suspend fun runAction( from: SubscriptionState, event: SubscriptionEvent, data: SubscriptionData? )</ID>
-    <ID>CyclomaticComplexMethod:SubscriptionStateMachineV2.kt$SubscriptionStateMachineV2$suspend fun expireStaleInAppFromDb(playTokens: Set&lt;String&gt;)</ID>
-    <ID>CyclomaticComplexMethod:SubscriptionStateMachineV2.kt$SubscriptionStateMachineV2$suspend fun reconcileWithPlayBilling( purchases: List&lt;Purchase&gt;, productMeta: Map&lt;String, Pair&lt;String, String&gt;&gt; = emptyMap(), purchaseExpiryMap: Map&lt;String, Long&gt; = emptyMap(), queriedProductType: String = BillingClient.ProductType.SUBS )</ID>
+    <ID>CyclomaticComplexMethod:SubscriptionStateMachineV2.kt$SubscriptionStateMachineV2$suspend fun reconcileWithPlayBilling( purchases: List&lt;BillingPurchaseRecord&gt;, productMeta: Map&lt;String, Pair&lt;String, String&gt;&gt; = emptyMap(), purchaseExpiryMap: Map&lt;String, Long&gt; = emptyMap(), queriedProductType: String = BillingProductType.SUBS )</ID>
     <ID>CyclomaticComplexMethod:TunnelImporter.kt$TunnelImporter$suspend fun importTunnel( contentResolver: ContentResolver, uri: Uri, messageCallback: (CharSequence) -&gt; Unit )</ID>
     <ID>CyclomaticComplexMethod:TunnelSettingsScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun TunnelSettingsScreen( persistentState: PersistentState, appConfig: AppConfig, eventLogger: EventLogger, onOpenVpnProfile: () -&gt; Unit, initialFocusKey: String? = null, onBackClick: (() -&gt; Unit)? = null )</ID>
     <ID>CyclomaticComplexMethod:TunnelSettingsScreen.kt$private fun tunnelFocusTarget( focusKey: String, isLockdown: Boolean, showConnectivityChecksOption: Boolean, showPingIps: Boolean, showAllowIncoming: Boolean, showVpnMetered: Boolean ): Pair&lt;Int, Int&gt;?</ID>
@@ -87,7 +68,6 @@
     <ID>CyclomaticComplexMethod:WgHopPlatform.kt$suspend fun updateWireguardHop( context: Context, sourceId: Int, target: Config, shouldSelect: Boolean, ): RethinkWireguardHopToggleResult</ID>
     <ID>CyclomaticComplexMethod:WgIncludeAppsDialog.kt$@Composable private fun WgIncludeAppsDialogScreen( viewModel: ProxyAppsMappingViewModel, proxyId: String, proxyName: String, onDismiss: () -&gt; Unit, inDialog: Boolean = true )</ID>
     <ID>CyclomaticComplexMethod:WgMainScreen.kt$@Composable fun WgMainScreen( wgConfigViewModel: WgConfigViewModel, persistentState: PersistentState, appConfig: AppConfig, eventLogger: EventLogger, onBackClick: () -&gt; Unit, onCreateClick: () -&gt; Unit, onImportClick: () -&gt; Unit, onQrScanClick: () -&gt; Unit, onConfigDetailClick: (Int, WgType) -&gt; Unit )</ID>
-    <ID>CyclomaticComplexMethod:WireguardManager.kt$WireguardManager$suspend fun load(forceRefresh: Boolean): Int</ID>
     <ID>ExplicitItLambdaParameter:AppDownloadManager.kt$AppDownloadManager${ i, it -&gt; val fileName = it.filename // url: https://dl.rethinkdns.com/update/blocklists?tstamp=1696197375609&amp;vcode=33 Logger.d(LOG_TAG_DOWNLOAD, "v: ($timestamp), f: $fileName, u: $it.url") downloadIds[i] = enqueueDownload(it.url, fileName, timestamp.toString()) if (downloadIds[i] == INVALID_DOWNLOAD_ID) { return DownloadManagerStatus.FAILURE } }</ID>
     <ID>ExplicitItLambdaParameter:WgHopSelector.kt$WgHopSelector${ it -&gt; val confId = convertStringIdToId(it) val conf = mappings.find { mapping -&gt; mapping.id == confId } lockdown = conf?.isLockdown ?: false if (lockdown) return true }</ID>
     <ID>ForbiddenComment:BackgroundAccessibilityService.kt$BackgroundAccessibilityService$// FIXME: Figure out a fool-proof way to determine is launcher visible</ID>
@@ -96,12 +76,10 @@
     <ID>ForbiddenComment:BraveVPNService.kt$BraveVPNService$// TODO: #294 - Figure out a way to show users that the device is offline instead of status as</ID>
     <ID>ForbiddenComment:BraveVPNService.kt$BraveVPNService$// TODO: apply firewall rules on all real ips</ID>
     <ID>ForbiddenComment:BraveVPNService.kt$BraveVPNService$// TODO: call go to clear the cache</ID>
-    <ID>ForbiddenComment:BraveVPNService.kt$BraveVPNService$// TODO: check for all networks instead of just the first one</ID>
     <ID>ForbiddenComment:BraveVPNService.kt$BraveVPNService$// TODO: handle multiple domains, for now, use the first domain</ID>
     <ID>ForbiddenComment:BraveVPNService.kt$BraveVPNService$// TODO: like Intra, call VpnController#stop instead? see</ID>
     <ID>ForbiddenComment:BraveVPNService.kt$BraveVPNService$// TODO: remove volatile</ID>
     <ID>ForbiddenComment:BraveVPNService.kt$BraveVPNService$// TODO: should handle the LanIp.GATEWAY, LanIp.ROUTER addresses as well</ID>
-    <ID>ForbiddenComment:BraveVPNService.kt$BraveVPNService$// TODO: should this check be a combination of cellular &amp; metered?</ID>
     <ID>ForbiddenComment:BraveVPNService.kt$BraveVPNService$// TODO: should we check for last unlock time here?</ID>
     <ID>ForbiddenComment:BraveVPNService.kt$BraveVPNService$// TODO: show alerts to user on such exceptions, in a separate ui?</ID>
     <ID>ForbiddenComment:BraveVPNService.kt$BraveVPNService.Companion$// TODO: should be different for IPv4 and IPv6, but for now it is same</ID>
@@ -109,8 +87,6 @@
     <ID>ForbiddenComment:FirewallManager.kt$FirewallManager$// TODO: Use the package-manager API instead</ID>
     <ID>ForbiddenComment:GoDnsTransports.kt$GoDnsTransports$// TODO: #321 As of now there is no block free transport for dns types other than Rethink.</ID>
     <ID>ForbiddenComment:GoVpnAdapter.kt$GoVpnAdapter$// TODO: ideally the values required for transport, alg and rdns should be set in the</ID>
-    <ID>ForbiddenComment:GoVpnAdapter.kt$GoVpnAdapter$// TODO: see if the hop is already added, if so no need to redo this</ID>
-    <ID>ForbiddenComment:HomeScreenActivity.kt$HomeScreenActivity$// TODO: prompt dialog to user that Playservice is disabled, so switch to update</ID>
     <ID>ForbiddenComment:IpRulesManager.kt$IpRulesManager$// TODO: is this needed in database?</ID>
     <ID>ForbiddenComment:KernelProc.kt$KernelProc$// TODO: for known pointer types (e.g. AT_PLATFORM, AT_RANDOM) we could</ID>
     <ID>ForbiddenComment:LocalBlocklistCoordinator.kt$LocalBlocklistCoordinator$// downloaded. TODO: Later add checksum matching as well</ID>
@@ -128,28 +104,23 @@
     <ID>ForbiddenComment:VpnTunRoutes.kt$VpnTunRoutes$// TODO: as of now, vpn lockdown mode is not handled, check if this is required</ID>
     <ID>ForbiddenComment:VpnTunRoutes.kt$VpnTunRoutes$// TODO: do we need to still exclude the routes in case of noRoutes?</ID>
     <ID>FunctionParameterNaming:BraveVPNService.kt$BraveVPNService$_new: ConnectionMonitor.UnderlyingNetworks? = null</ID>
-    <ID>FunctionParameterNaming:BraveVPNService.kt$BraveVPNService$_proxyId: String</ID>
     <ID>ImplicitDefaultLocale:Utilities.kt$Utilities$String.format("%s (%s)", countryCode, ipAddress)</ID>
     <ID>LargeClass:BraveVPNService.kt$BraveVPNService : VpnServiceNetworkListenerBridge</ID>
     <ID>LargeClass:GoVpnAdapter.kt$GoVpnAdapter</ID>
     <ID>LargeClass:HomeScreenActivity.kt$HomeScreenActivity : FragmentActivity</ID>
     <ID>LargeClass:RefreshDatabase.kt$RefreshDatabase</ID>
-    <ID>LargeClass:RpnProxyManager.kt$RpnProxyManager : KoinComponent</ID>
     <ID>LargeClass:RpnWinServerController.kt$RpnWinServerController</ID>
-    <ID>LargeClass:SubscriptionStateMachineV2.kt$SubscriptionStateMachineV2</ID>
     <ID>LongMethod:AppIpRulesDialog.kt$@Composable fun AppIpRulesSheet( uid: Int, ipAddress: String, domains: String, eventLogger: EventLogger, onDismiss: () -&gt; Unit, onUpdated: () -&gt; Unit )</ID>
     <ID>LongMethod:BackupRestoreDialog.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun BackupRestoreSheet( onDismiss: () -&gt; Unit )</ID>
     <ID>LongMethod:BillingProductCatalog.kt$BillingProductCatalog$fun processProductList(pds: List&lt;ProductDetails&gt;)</ID>
     <ID>LongMethod:ConfigureRethinkBasicScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun ConfigureRethinkBasicScreen( screenType: ConfigureRethinkScreenType, remoteName: String = "", remoteUrl: String = "", uid: Int = Constants.MISSING_UID, persistentState: PersistentState, appConfig: AppConfig, appDownloadManager: AppDownloadManager, rethinkEndpointViewModel: RethinkEndpointViewModel, remoteFileTagViewModel: RethinkRemoteFileTagViewModel, localFileTagViewModel: RethinkLocalFileTagViewModel, remoteBlocklistPacksMapViewModel: RemoteBlocklistPacksMapViewModel, localBlocklistPacksMapViewModel: LocalBlocklistPacksMapViewModel, onEditConfiguration: (ConfigureRethinkScreenType, String, String) -&gt; Unit = { _, _, _ -&gt; }, onBackClick: (() -&gt; Unit)? = null )</ID>
     <ID>LongMethod:ConnectionFirewall.kt$ConnectionFirewall$suspend fun evaluate(request: ConnectionRequest): FirewallVerdict</ID>
     <ID>LongMethod:HomeDialogComponents.kt$@Composable internal fun HomeDialogHost( dialog: HomeDialog, onDismiss: () -&gt; Unit, actions: HomeDialogHostActions, )</ID>
-    <ID>LongMethod:HomeScreenActivity.kt$HomeScreenActivity$@OptIn(ExperimentalMaterial3Api::class) @Composable private fun BugReportFilesSheet(onDismiss: () -&gt; Unit)</ID>
     <ID>LongMethod:HomeScreenActivity.kt$HomeScreenActivity$override fun onCreate(savedInstanceState: Bundle?)</ID>
     <ID>LongMethod:ProxySettingsScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun ProxySettingsScreen( appConfig: AppConfig, persistentState: PersistentState, eventLogger: EventLogger, mappingViewModel: ProxyAppsMappingViewModel? = null, initialFocusKey: String? = null, onWireguardClick: (() -&gt; Unit)? = null, onOpenOrbotApps: (() -&gt; Unit)? = null, onNavigateToDns: (() -&gt; Unit)? = null, onBackClick: (() -&gt; Unit)? = null )</ID>
     <ID>LongMethod:PurchaseResultProcessor.kt$PurchaseResultProcessor$suspend fun handlePurchase( purchasesList: List&lt;Purchase&gt;?, queriedProductType: String? = null )</ID>
     <ID>LongMethod:RpnWinProxyDetailsScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun RpnWinProxyDetailsScreen( countryCode: String, onBackClick: () -&gt; Unit )</ID>
-    <ID>LongMethod:SubscriptionStateMachineV2.kt$SubscriptionStateMachineV2$private suspend fun handlePaymentSuccessful( purchaseDetail: PurchaseDetail, updateMachineData: Boolean = true )</ID>
-    <ID>LongMethod:SubscriptionStateMachineV2.kt$SubscriptionStateMachineV2$suspend fun reconcileWithPlayBilling( purchases: List&lt;Purchase&gt;, productMeta: Map&lt;String, Pair&lt;String, String&gt;&gt; = emptyMap(), purchaseExpiryMap: Map&lt;String, Long&gt; = emptyMap(), queriedProductType: String = BillingClient.ProductType.SUBS )</ID>
+    <ID>LongMethod:SubscriptionStateMachineV2.kt$SubscriptionStateMachineV2$suspend fun reconcileWithPlayBilling( purchases: List&lt;BillingPurchaseRecord&gt;, productMeta: Map&lt;String, Pair&lt;String, String&gt;&gt; = emptyMap(), purchaseExpiryMap: Map&lt;String, Long&gt; = emptyMap(), queriedProductType: String = BillingProductType.SUBS )</ID>
     <ID>LongMethod:TunnelSettingsScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun TunnelSettingsScreen( persistentState: PersistentState, appConfig: AppConfig, eventLogger: EventLogger, onOpenVpnProfile: () -&gt; Unit, initialFocusKey: String? = null, onBackClick: (() -&gt; Unit)? = null )</ID>
     <ID>LongMethod:VpnPrefObservers.kt$VpnPrefObservers$private fun handlePreferenceKeyChanged(key: String)</ID>
     <ID>LongMethod:WgConfigDetailScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun WgConfigDetailScreen( configId: Int, wgType: WgType, persistentState: PersistentState, eventLogger: EventLogger, mappingViewModel: ProxyAppsMappingViewModel, onEditConfig: (Int, WgType) -&gt; Unit, onBackClick: () -&gt; Unit )</ID>
@@ -157,18 +128,14 @@
     <ID>LoopWithTooManyJumpStatements:ErrorMessages.kt$ErrorMessages$while</ID>
     <ID>LoopWithTooManyJumpStatements:NetLogBatcher.kt$NetLogBatcher$for</ID>
     <ID>LoopWithTooManyJumpStatements:PurchaseResultProcessor.kt$PurchaseResultProcessor$for</ID>
-    <ID>LoopWithTooManyJumpStatements:RpnProxyManager.kt$RpnProxyManager$for</ID>
     <ID>LoopWithTooManyJumpStatements:TunnelImporter.kt$TunnelImporter$while</ID>
     <ID>LoopWithTooManyJumpStatements:WgProxyPingController.kt$WgProxyPingController$for</ID>
-    <ID>LoopWithTooManyJumpStatements:WireguardManager.kt$WireguardManager$for</ID>
     <ID>MatchingDeclarationName:AppearanceSettingsCard.kt$AppearanceMode</ID>
     <ID>MatchingDeclarationName:ConfigAndroid.kt$ConfigIo</ID>
     <ID>MatchingDeclarationName:ConfigureOtherDnsScreen.kt$DnsScreenType</ID>
     <ID>MatchingDeclarationName:ConfigureRethinkBasicScreen.kt$ConfigureRethinkScreenType</ID>
     <ID>MatchingDeclarationName:VPNControlReceiver.kt$VpnControlReceiver : BroadcastReceiverKoinComponent</ID>
     <ID>NestedBlockDepth:AppDownloadManager.kt$AppDownloadManager$private fun cancelAndroidDownloadManagerDownloads()</ID>
-    <ID>NestedBlockDepth:BackupAgent.kt$BackupAgent$private fun backupWireGuardConfig(tempDir: File): Boolean</ID>
-    <ID>NestedBlockDepth:BackupHelper.kt$BackupHelper.Companion$fun unzip(inputStream: InputStream?, path: String): Boolean</ID>
     <ID>NestedBlockDepth:BillingProductCatalog.kt$BillingProductCatalog$fun processProductList(pds: List&lt;ProductDetails&gt;)</ID>
     <ID>NestedBlockDepth:BubbleHelper.kt$BubbleHelper$@RequiresApi(Build.VERSION_CODES.Q) fun updateBubble( context: Context, blockedCount: Int, persistentState: PersistentState? = null )</ID>
     <ID>NestedBlockDepth:BugReportZipper.kt$BugReportZipper$@RequiresApi(Build.VERSION_CODES.O) fun rezipAll(dir: File, file: File)</ID>
@@ -177,29 +144,19 @@
     <ID>NestedBlockDepth:DownloadWatcher.kt$DownloadWatcher$private fun checkForDownload(context: Context, downloadIds: MutableList&lt;Long&gt;?): Int</ID>
     <ID>NestedBlockDepth:EnhancedBugReport.kt$EnhancedBugReport$@RequiresApi(Build.VERSION_CODES.O) fun addLogsToZipFile(context: Context)</ID>
     <ID>NestedBlockDepth:GoVpnAdapter.kt$GoVpnAdapter$suspend fun getRpnAddlInfo(id: String): RpnProxyManager.ActiveRpnAddlInfo?</ID>
-    <ID>NestedBlockDepth:GoVpnAdapter.kt$GoVpnAdapter$suspend fun unregisterWin(): Boolean</ID>
-    <ID>NestedBlockDepth:HomeScreenActivity.kt$HomeScreenActivity$private fun collectAllBugReportFiles(): List&lt;BugReportFile&gt;</ID>
-    <ID>NestedBlockDepth:HomeScreenActivity.kt$HomeScreenActivity$private fun createCombinedZip(files: List&lt;File&gt;): Uri?</ID>
     <ID>NestedBlockDepth:IpInfoDownloader.kt$IpInfoDownloader$private suspend fun performIpInfoDownload(ipToLookup: String): Boolean</ID>
     <ID>NestedBlockDepth:IpRulesManager.kt$IpRulesManager$suspend fun load(): Long</ID>
     <ID>NestedBlockDepth:NetworkBindingService.kt$NetworkBindingService$private suspend fun bindAny( who: String, addrPort: String, fid: Long, networks: List&lt;NetworkProperties&gt; ): Boolean</ID>
     <ID>NestedBlockDepth:NetworkSsidLookup.kt$NetworkSsidLookup$fun getNetworkSSID(network: Network?, cap: NetworkCapabilities?): String?</ID>
     <ID>NestedBlockDepth:PurchaseResultProcessor.kt$PurchaseResultProcessor$suspend fun handlePurchase( purchasesList: List&lt;Purchase&gt;?, queriedProductType: String? = null )</ID>
-    <ID>NestedBlockDepth:RpnProxyManager.kt$RpnProxyManager$private suspend fun handleStateChange(state: SubscriptionStateMachineV2.SubscriptionState)</ID>
-    <ID>NestedBlockDepth:RpnProxyManager.kt$RpnProxyManager$suspend fun processRpnPurchase(purchase: PurchaseDetail?, existingSubs: SubscriptionStatus): Boolean</ID>
-    <ID>NestedBlockDepth:RpnProxyManager.kt$RpnProxyManager$suspend fun updateWinProxy(): List&lt;CountryConfig&gt;?</ID>
     <ID>NestedBlockDepth:RpnWinServerController.kt$RpnWinServerController$suspend fun updateSsidBased(key: String, ssidBased: Boolean)</ID>
     <ID>NestedBlockDepth:StateMachineFramework.kt$StateMachine$suspend fun processEvent(event: E, newData: D? = null)</ID>
     <ID>NestedBlockDepth:SubscriptionCheckWorker.kt$SubscriptionCheckWorker$private suspend fun resolveEntitlementExpiry(purchase: PurchaseDetail): Long?</ID>
-    <ID>NestedBlockDepth:SubscriptionStateMachineV2.kt$SubscriptionStateMachineV2$private suspend fun expireOrphanedSubsFromDb(playTokens: Set&lt;String&gt;)</ID>
-    <ID>NestedBlockDepth:SubscriptionStateMachineV2.kt$SubscriptionStateMachineV2$private suspend fun expireStaleSubsFromDb()</ID>
-    <ID>NestedBlockDepth:SubscriptionStateMachineV2.kt$SubscriptionStateMachineV2$private suspend fun handleSubscriptionRestored(purchaseDetail: PurchaseDetail)</ID>
-    <ID>NestedBlockDepth:SubscriptionStateMachineV2.kt$SubscriptionStateMachineV2$suspend fun reconcileWithPlayBilling( purchases: List&lt;Purchase&gt;, productMeta: Map&lt;String, Pair&lt;String, String&gt;&gt; = emptyMap(), purchaseExpiryMap: Map&lt;String, Long&gt; = emptyMap(), queriedProductType: String = BillingClient.ProductType.SUBS )</ID>
+    <ID>NestedBlockDepth:SubscriptionStateMachineV2.kt$SubscriptionStateMachineV2$suspend fun reconcileWithPlayBilling( purchases: List&lt;BillingPurchaseRecord&gt;, productMeta: Map&lt;String, Pair&lt;String, String&gt;&gt; = emptyMap(), purchaseExpiryMap: Map&lt;String, Long&gt; = emptyMap(), queriedProductType: String = BillingProductType.SUBS )</ID>
     <ID>NestedBlockDepth:Utilities.kt$Utilities$fun copyWithStream(readStream: InputStream, writeStream: OutputStream): Boolean</ID>
     <ID>NestedBlockDepth:VpnTunRoutes.kt$VpnTunRoutes$private fun addRoute4(b: VpnService.Builder): VpnService.Builder</ID>
     <ID>NestedBlockDepth:VpnTunRoutes.kt$VpnTunRoutes$private fun route4(nws: BraveVPNService.Networks): Boolean</ID>
     <ID>NestedBlockDepth:VpnTunRoutes.kt$VpnTunRoutes$private fun route6(nws: BraveVPNService.Networks): Boolean</ID>
-    <ID>SwallowedException:HomeScreenActivity.kt$HomeScreenActivity$e: IllegalArgumentException</ID>
     <ID>SwallowedException:LogExportWorker.kt$LogExportWorker$e: Exception</ID>
     <ID>SwallowedException:Logger.kt$Logger$e: Exception</ID>
     <ID>SwallowedException:NonStoreAppUpdater.kt$NonStoreAppUpdater$e: Exception</ID>
@@ -207,7 +164,6 @@
     <ID>SwallowedException:Utilities.kt$Utilities$e: PackageManager.NameNotFoundException</ID>
     <ID>ThrowingExceptionsWithoutMessageOrCause:DnsSettings.kt$DnsSettings$Exception()</ID>
     <ID>TooGenericExceptionCaught:BackupAgent.kt$BackupAgent$e: Exception</ID>
-    <ID>TooGenericExceptionCaught:BackupHelper.kt$BackupHelper.Companion$e: Exception</ID>
     <ID>TooGenericExceptionCaught:BackupRestoreDialog.kt$e: Exception</ID>
     <ID>TooGenericExceptionCaught:BraveVPNService.kt$BraveVPNService$e: Exception</ID>
     <ID>TooGenericExceptionCaught:BraveVPNService.kt$BraveVPNService$iex: Exception</ID>
@@ -228,7 +184,6 @@
     <ID>TooGenericExceptionCaught:GoVpnAdapter.kt$GoVpnAdapter.&lt;no name provided&gt;$e: Exception</ID>
     <ID>TooGenericExceptionCaught:GoVpnAdapter.kt$GoVpnAdapter.Companion$e: Exception</ID>
     <ID>TooGenericExceptionCaught:HomeBackupController.kt$HomeBackupController$e: Exception</ID>
-    <ID>TooGenericExceptionCaught:HomeScreenActivity.kt$HomeScreenActivity$e: Exception</ID>
     <ID>TooGenericExceptionCaught:HomeScreenActivity.kt$HomeScreenActivity$e: NullPointerException</ID>
     <ID>TooGenericExceptionCaught:IpRulesManager.kt$IpRulesManager$e: Exception</ID>
     <ID>TooGenericExceptionCaught:LogExportWorker.kt$LogExportWorker$e: Exception</ID>
@@ -245,7 +200,6 @@
     <ID>TooGenericExceptionCaught:RethinkBlocklistManager.kt$RethinkBlocklistManager$e: Exception</ID>
     <ID>TooGenericExceptionCaught:RpnHopManager.kt$RpnHopManager$e: Exception</ID>
     <ID>TooGenericExceptionCaught:RpnHopSelector.kt$RpnHopSelector$e: Exception</ID>
-    <ID>TooGenericExceptionCaught:RpnProxyManager.kt$RpnProxyManager$dbErr: Exception</ID>
     <ID>TooGenericExceptionCaught:RpnProxyManager.kt$RpnProxyManager$e: Exception</ID>
     <ID>TooGenericExceptionCaught:RpnSsidController.kt$RpnSsidController$e2: Exception</ID>
     <ID>TooGenericExceptionCaught:RpnSsidController.kt$RpnSsidController$e: Exception</ID>
@@ -262,8 +216,6 @@
     <ID>TooGenericExceptionCaught:UIUtils.kt$UIUtils$e: Exception</ID>
     <ID>TooGenericExceptionCaught:Utilities.kt$Utilities$e: Exception</ID>
     <ID>TooGenericExceptionCaught:VpnTunRoutes.kt$VpnTunRoutes$e: Exception</ID>
-    <ID>TooGenericExceptionCaught:WgAddPeerDialog.kt$error: Throwable</ID>
-    <ID>TooGenericExceptionCaught:WgConfigEditorScreen.kt$error: Throwable</ID>
     <ID>TooGenericExceptionCaught:WgHopManager.kt$WgHopManager$e: Exception</ID>
     <ID>TooManyFunctions:AppDownloadManager.kt$AppDownloadManager</ID>
     <ID>TooManyFunctions:BillingBackendClient.kt$BillingBackendClient</ID>
@@ -288,7 +240,6 @@
     <ID>TooManyFunctions:DnsSettings.kt$DnsSettings : DnsSettingsApi</ID>
     <ID>TooManyFunctions:DnsSettingsViewModel.kt$DnsSettingsViewModel : ViewModel</ID>
     <ID>TooManyFunctions:DomainRulesManager.kt$DomainRulesManager : KoinComponent</ID>
-    <ID>TooManyFunctions:EnhancedBugReport.kt$EnhancedBugReport : KoinComponent</ID>
     <ID>TooManyFunctions:EventLogger.kt$EventLogger</ID>
     <ID>TooManyFunctions:EventsScreen.kt$com.bernaferrari.bravedns.ui.compose.events.EventsScreen.kt</ID>
     <ID>TooManyFunctions:FirewallManager.kt$FirewallManager : KoinComponent</ID>
@@ -340,15 +291,11 @@
     <ID>TooManyFunctions:WgHopManager.kt$WgHopManager : KoinComponent</ID>
     <ID>TooManyFunctions:WireguardManager.kt$WireguardManager : KoinComponent</ID>
     <ID>UnusedParameter:BackupRestoreDialog.kt$activity: ComponentActivity</ID>
-    <ID>UnusedParameter:BraveVPNService.kt$BraveVPNService$_proxyId: String</ID>
     <ID>UnusedParameter:PurchaseAckController.kt$PurchaseAckController$deviceId: String</ID>
-    <ID>UnusedParameter:VpnAppFunctions.kt$VpnAppFunctions$appFunctionContext: AppFunctionContext</ID>
     <ID>UnusedPrivateMember:QueryUtils.kt$QueryUtils$private fun log(methodName: String, msg: String)</ID>
     <ID>UnusedPrivateMember:QueryUtils.kt$QueryUtils$private fun logv(methodName: String, msg: String)</ID>
-    <ID>UnusedPrivateMember:SubscriptionStateMachineV2.kt$SubscriptionStateMachineV2$private fun createDummyPurchaseDetail(): PurchaseDetail</ID>
     <ID>UnusedPrivateProperty:CheckoutViewModel.kt$CheckoutViewModel$@Provided private val persistentState: PersistentState</ID>
     <ID>UnusedPrivateProperty:CheckoutViewModel.kt$CheckoutViewModel$val accountId = id.substring(0, 64)</ID>
-    <ID>UnusedPrivateProperty:HomeScreenActivity.kt$HomeScreenActivity$private val appInfoDb by inject&lt;AppInfoRepository&gt;()</ID>
     <ID>UnusedPrivateProperty:OneTimePurchaseProcessor.kt$OneTimePurchaseProcessor$private val activateRpn: suspend (purchaseDetail: PurchaseDetail) -&gt; Unit</ID>
     <ID>UnusedPrivateProperty:RpnAccountScreen.kt$var selectedTab by remember { mutableIntStateOf(0) }</ID>
     <ID>UnusedPrivateProperty:SubscriptionPurchaseProcessor.kt$SubscriptionPurchaseProcessor$private val activateRpn: suspend (purchaseDetail: PurchaseDetail) -&gt; Unit</ID>

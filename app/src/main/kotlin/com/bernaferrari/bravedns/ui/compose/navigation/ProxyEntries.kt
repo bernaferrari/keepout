@@ -25,6 +25,7 @@ import com.bernaferrari.bravedns.ui.compose.wireguard.WgConfigEditorScreen
 import com.bernaferrari.bravedns.ui.compose.wireguard.WgIncludeAppsScreen
 import com.bernaferrari.bravedns.ui.compose.wireguard.WgMainScreen
 import com.bernaferrari.bravedns.ui.compose.wireguard.WgType
+import org.koin.compose.viewmodel.koinViewModel
 
 /** Proxies: the proxy settings hub, Orbot's app picker, the TCP proxy and WireGuard. */
 internal fun EntryProviderScope<NavKey>.proxyEntries(
@@ -37,7 +38,7 @@ internal fun EntryProviderScope<NavKey>.proxyEntries(
             appConfig = core.appConfig,
             persistentState = core.persistentState,
             eventLogger = core.eventLogger,
-            mappingViewModel = proxy.mappingViewModel,
+            mappingViewModel = koinViewModel(),
             initialFocusKey = args.focusKey.asFocusKey(),
             onWireguardClick = { nav.push(RethinkRoute.WireGuard) },
             onOpenOrbotApps = { nav.push(RethinkRoute.OrbotAppSelect) },
@@ -47,7 +48,7 @@ internal fun EntryProviderScope<NavKey>.proxyEntries(
     }
     entry<RethinkRoute.OrbotAppSelect> {
         WgIncludeAppsScreen(
-            viewModel = proxy.mappingViewModel,
+            viewModel = koinViewModel(),
             proxyId = ProxyManager.ID_ORBOT_BASE,
             proxyName = ProxyManager.ORBOT_PROXY_NAME,
             onDismiss = { nav.popBackStack() }
@@ -56,7 +57,7 @@ internal fun EntryProviderScope<NavKey>.proxyEntries(
     entry<RethinkRoute.TcpProxy> {
         TcpProxyMainScreen(
             appConfig = core.appConfig,
-            mappingViewModel = proxy.mappingViewModel,
+            mappingViewModel = koinViewModel(),
             onBackClick = { nav.popBackStack() }
         )
     }
@@ -70,7 +71,7 @@ private fun EntryProviderScope<NavKey>.wireGuardEntries(
 ) {
     entry<RethinkRoute.WireGuard> {
         WgMainScreen(
-            wgConfigViewModel = proxy.wgConfigViewModel,
+            wgConfigViewModel = koinViewModel(),
             persistentState = core.persistentState,
             appConfig = core.appConfig,
             eventLogger = core.eventLogger,
@@ -87,7 +88,7 @@ private fun EntryProviderScope<NavKey>.wireGuardEntries(
             wgType = WgType.fromInt(args.wgType),
             persistentState = core.persistentState,
             eventLogger = core.eventLogger,
-            mappingViewModel = proxy.mappingViewModel,
+            mappingViewModel = koinViewModel(),
             onEditConfig = { id, type -> nav.push(wireGuardEditorRoute(id, type)) },
             onBackClick = { nav.popBackStack() }
         )

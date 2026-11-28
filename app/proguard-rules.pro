@@ -19,8 +19,6 @@
 
 #Dont obfuscate
 -dontobfuscate
--printmapping obfuscation/mapping.txt
--printmapping build/outputs/mapping/release/mapping.txt
 
 # With R8 full mode generic signatures are stripped for classes that are not
 # kept. Suspend functions are wrapped in continuations where the type argument

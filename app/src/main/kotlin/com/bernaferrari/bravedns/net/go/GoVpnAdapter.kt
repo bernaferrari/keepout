@@ -18,61 +18,41 @@ package com.bernaferrari.bravedns.net.go
 
 import com.bernaferrari.bravedns.data.SmartDnsProfile
 import Logger
-import Logger.LOG_TAG_PROXY
 import Logger.LOG_TAG_VPN
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import android.content.res.Resources
-import android.net.VpnService.NOTIFICATION_SERVICE
 import android.widget.Toast
-import androidx.core.app.NotificationCompat
-import androidx.core.content.ContextCompat
 import com.bernaferrari.bravedns.R
-import com.bernaferrari.bravedns.RethinkDnsApplication.Companion.DEBUG
 import com.bernaferrari.bravedns.data.AppConfig
 import com.bernaferrari.bravedns.data.AppConfig.Companion.DOH_INDEX
 import com.bernaferrari.bravedns.data.AppConfig.Companion.DOT_INDEX
 import com.bernaferrari.bravedns.data.AppConfig.Companion.FALLBACK_DNS_IF_NET_DNS_EMPTY
 import com.bernaferrari.bravedns.data.AppConfig.TunnelOptions
 import com.bernaferrari.bravedns.database.ConnectionTrackerRepository
-import com.bernaferrari.bravedns.database.CountryConfig
 import com.bernaferrari.bravedns.database.DnsCryptRelayEndpoint
 import com.bernaferrari.bravedns.database.EventSource
 import com.bernaferrari.bravedns.database.EventType
-import com.bernaferrari.bravedns.database.ProxyEndpoint
 import com.bernaferrari.bravedns.database.Severity
 import com.bernaferrari.bravedns.net.doh.Transaction
 import com.bernaferrari.bravedns.rpnproxy.RpnProxyManager
 import com.bernaferrari.bravedns.rpnproxy.RpnProxyManager.AUTO_SERVER_ID
 import com.bernaferrari.bravedns.service.BraveVPNService
-import com.bernaferrari.bravedns.service.BraveVPNService.Companion.NW_ENGINE_NOTIFICATION_ID
 import com.bernaferrari.bravedns.service.EventLogger
 import com.bernaferrari.bravedns.service.PersistentState
-import com.bernaferrari.bravedns.service.ProxyManager
 import com.bernaferrari.bravedns.service.ProxyManager.ID_WG_BASE
 import com.bernaferrari.bravedns.service.RethinkBlocklistManager
 import com.bernaferrari.bravedns.service.WireguardManager
-import com.bernaferrari.bravedns.ui.HomeScreenActivity
 import com.bernaferrari.bravedns.ui.compose.settings.DialStrategies
 import com.bernaferrari.bravedns.ui.compose.settings.RetryStrategies
 import com.bernaferrari.bravedns.util.Constants
 import com.bernaferrari.bravedns.util.Constants.Companion.ONDEVICE_BLOCKLIST_FILE_TAG
 import com.bernaferrari.bravedns.util.Constants.Companion.REMOTE_BLOCKLIST_DOWNLOAD_FOLDER_NAME
-import com.bernaferrari.bravedns.util.Constants.Companion.UNSPECIFIED_IP_IPV4
-import com.bernaferrari.bravedns.util.Constants.Companion.UNSPECIFIED_IP_IPV6
-import com.bernaferrari.bravedns.util.UIUtils.getAccentColor
 import com.bernaferrari.bravedns.util.Utilities
 import com.bernaferrari.bravedns.util.Utilities.blocklistDir
 import com.bernaferrari.bravedns.util.Utilities.blocklistFile
-import com.bernaferrari.bravedns.util.Utilities.isAtleastO
 import com.bernaferrari.bravedns.util.Utilities.isAtleastS
 import com.bernaferrari.bravedns.util.Utilities.isPlayStoreFlavour
 import com.bernaferrari.bravedns.util.Utilities.showToastUiCentered
-import com.bernaferrari.bravedns.wireguard.Config
-import com.bernaferrari.bravedns.wireguard.WgHopManager
 import com.celzero.firestack.backend.Backend
 import com.celzero.firestack.backend.Client
 import com.celzero.firestack.backend.DNSResolver
@@ -85,7 +65,6 @@ import com.celzero.firestack.backend.RDNS
 import com.celzero.firestack.backend.RouterStats
 import com.celzero.firestack.backend.RpnEntitlement
 import com.celzero.firestack.backend.RpnOps
-import com.celzero.firestack.backend.RpnProxy
 import com.celzero.firestack.backend.RpnServer
 import com.celzero.firestack.backend.RpnServers
 import com.celzero.firestack.intra.Controller
@@ -101,29 +80,28 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.net.URI
-import java.net.URLEncoder
+
 
 /**
  * This is a VpnAdapter that captures all traffic and routes it through a go-tun2socks instance with
  * custom logic for Intra.
  */
 class GoVpnAdapter(
-    private var context: Context,
-    private var externalScope: CoroutineScope,
+    internal var context: Context,
+    internal var externalScope: CoroutineScope,
     tunFd: Long,
     ifaceAddresses: String,
     mtu: Int,
     nwMtu: Int,
     opts: TunnelOptions,
-    private val persistentState: PersistentState,
-    private val appConfig: AppConfig,
-    private val connTrackerDb: ConnectionTrackerRepository,
-    private val eventLogger: EventLogger,
-    private val installProxyDns: (Tunnel, Proxy) -> Unit = { session, proxy -> Intra.addProxyDNS(session, proxy) },
+    internal val persistentState: PersistentState,
+    internal val appConfig: AppConfig,
+    internal val connTrackerDb: ConnectionTrackerRepository,
+    internal val eventLogger: EventLogger,
+    internal val installProxyDns: (Tunnel, Proxy) -> Unit = { session, proxy -> Intra.addProxyDNS(session, proxy) },
 ) {
     // The Intra session object from go-tun2socks.  Initially null.
-    private var tunnel: Tunnel
+    internal var tunnel: Tunnel
 
     private val nativeProbes = NativeProbeRunner { error ->
         Logger.w(LOG_TAG_VPN, "$TAG native reachability probe failed", error)
@@ -282,7 +260,7 @@ class GoVpnAdapter(
         dnsTransports().addTransport()
     }
 
-    private suspend fun removeResolver(id: String): Boolean = dnsTransports().removeResolver(id)
+    internal suspend fun removeResolver(id: String): Boolean = dnsTransports().removeResolver(id)
 
     suspend fun unlink() {
         if (!tunnel.isConnected) {
@@ -401,78 +379,11 @@ class GoVpnAdapter(
      * TODO - Move these code to common place and set the tunnel mode and other parameters. Return
      * the tunnel to the adapter.
      */
-    private suspend fun setSocks5Proxy(
-        tunProxyMode: AppConfig.TunProxyMode,
-        userName: String?,
-        password: String?,
-        ipAddress: String?,
-        port: Int
-    ) {
-        try {
-            val url = constructSocks5ProxyUrl(userName, password, ipAddress, port)
-            if (url.isEmpty()) {
-                Logger.e(LOG_TAG_VPN, "$TAG connect-tunnel: err empty socks5 url")
-                return
-            }
-            val id =
-                if (tunProxyMode.isTunProxyOrbot()) {
-                    ProxyManager.ID_ORBOT_BASE
-                } else {
-                    ProxyManager.ID_S5_BASE
-                }
-            val res = getProxies()?.addProxy(id, url)
-            Logger.i(LOG_TAG_VPN, "$TAG socks5 set with url($id): $url, success? ${res != null}")
-            logEvent(
-                Severity.LOW,
-                "set socks5 proxy",
-                "set socks5 proxy $userName@$ipAddress:$port"
-            )
-        } catch (e: Exception) {
-            Logger.e(
-                LOG_TAG_VPN,
-                "$TAG connect-tunnel: err start proxy $userName@$ipAddress:$port",
-                e
-            )
-            logEvent(
-                Severity.HIGH,
-                "set socks5 proxy error",
-                "error setting socks5 proxy $userName@$ipAddress:$port, reason: ${e.message}"
-            )
-        }
-    }
+    internal suspend fun setSocks5Proxy( tunProxyMode: AppConfig.TunProxyMode, userName: String?, password: String?, ipAddress: String?, port: Int ) = wireguardHopController.setSocks5Proxy(tunProxyMode, userName, password, ipAddress, port)
 
-    private fun constructSocks5ProxyUrl(
-        userName: String?,
-        password: String?,
-        ipAddress: String?,
-        port: Int
-    ): String {
-        try {
-            // socks5://<username>:<password>@<ip>:<port>
-            // convert string to url
-            val proxyUrl = StringBuilder()
-            proxyUrl.append("socks5://")
-            if (!userName.isNullOrEmpty()) {
-                val encUser = URLEncoder.encode(userName, Charsets.UTF_8.name())
-                proxyUrl.append(encUser)
-                if (!password.isNullOrEmpty()) {
-                    val encPass = URLEncoder.encode(password, Charsets.UTF_8.name())
-                    proxyUrl.append(":")
-                    proxyUrl.append(encPass)
-                }
-                proxyUrl.append("@")
-            }
-            proxyUrl.append(ipAddress?.let(::bracketIpv6Host))
-            proxyUrl.append(":")
-            proxyUrl.append(port)
-            return URI.create(proxyUrl.toString()).toASCIIString()
-        } catch (e: Exception) {
-            Logger.e(LOG_TAG_VPN, "$TAG err construct sock5 url: ${e.message}")
-        }
-        return ""
-    }
+    internal fun constructSocks5ProxyUrl( userName: String?, password: String?, ipAddress: String?, port: Int ): String = wireguardHopController.constructSocks5ProxyUrl(userName, password, ipAddress, port)
 
-    private fun showDnsFailureToast(url: String) {
+    internal fun showDnsFailureToast(url: String) {
         ui {
             val msg =
                 context.getString(
@@ -484,190 +395,31 @@ class GoVpnAdapter(
         }
     }
 
-    private fun showDnsFailureNotification(dnsType: String, message: String) {
+    internal fun showDnsFailureNotification(dnsType: String, message: String) {
         DnsFailureNotifications.show(context, persistentState, ::ui, dnsType, message)
     }
 
-    private fun showWireguardFailureToast(message: String) {
-        ui { showToastUiCentered(context.applicationContext, message, Toast.LENGTH_LONG) }
-    }
+    internal fun showWireguardFailureToast(message: String) = wireguardHopController.showWireguardFailureToast(message)
 
-    private suspend fun setWireguardTunnelModeIfNeeded(tunProxyMode: AppConfig.TunProxyMode) {
-        if (!tunProxyMode.isTunProxyWireguard()) return
+    internal suspend fun setWireguardTunnelModeIfNeeded(tunProxyMode: AppConfig.TunProxyMode) = wireguardHopController.setWireguardTunnelModeIfNeeded(tunProxyMode)
 
-        val wgConfigs: List<Config> = WireguardManager.getActiveConfigs()
-        if (wgConfigs.isEmpty()) {
-            Logger.i(LOG_TAG_VPN, "$TAG no active wg-configs found")
-            return
-        }
-        // re-order the configs so that hops are added first
-        val hops = WgHopManager.getAllHop()
-        Logger.d(LOG_TAG_VPN, "$TAG total active proxies: ${wgConfigs.size}")
-        // separate the id, hop has WG1 where id is 1
-        val hopIds = hops.map { it.substring(ID_WG_BASE.length).toIntOrNull() }
-        val hopConfigs = wgConfigs.filter { it.getId() in hopIds }
-        val nonHopConfigs = wgConfigs.filter { it.getId() !in hopIds }
-        Logger.i(LOG_TAG_VPN, "$TAG added wireguards with hops: ${hopConfigs.size}")
-        // add hop wireguard first
-        hopConfigs.forEach {
-            val id = ID_WG_BASE + it.getId()
-            addWgProxy(id)
-        }
-        Logger.i(LOG_TAG_VPN, "$TAG added wireguards without hops: ${nonHopConfigs.size}")
-        nonHopConfigs.forEach {
-            val id = ID_WG_BASE + it.getId()
-            addWgProxy(id)
-        }
-    }
+    internal suspend fun addHopIfAny(origin: String) = wireguardHopController.addHopIfAny(origin)
 
-    private suspend fun addHopIfAny(origin: String) {
-        // assumption: by this time the add call should have happened
-        val hop = WgHopManager.getHop(origin)
-        if (hop.isEmpty()) {
-            Logger.i(LOG_TAG_VPN, "$TAG no hop found for $origin")
-            return
-        }
-        try {
-            tunnel.proxies.hop(hop, origin)
-            logEvent(Severity.LOW, "set hop", "set hop for $origin -> $hop")
-            Logger.i(LOG_TAG_VPN, "$TAG new hop for $origin -> $hop")
-        } catch (e: Exception) {
-            Logger.e(LOG_TAG_VPN, "$TAG err setting hop for $origin -> $hop; ${e.message}")
-            showHopFailureNotification(origin, hop, err = e.message)
-            logEvent(Severity.HIGH, "set hop error", "error setting hop for $origin -> $hop, reason: ${e.message}")
-        }
-    }
+    suspend fun hopStatus(src: String, hop: String): Pair<Int?, String> = wireguardHopController.hopStatus(src, hop)
 
-    suspend fun hopStatus(src: String, hop: String): Pair<Int?, String> {
-        return try {
-            val status = tunnel.proxies.getProxy(src).router().via().status()
-            Logger.v(LOG_TAG_VPN, "$TAG hop $src -> $hop; status: $status")
-            Pair(status, "")
-        } catch (e: Exception) {
-            Logger.w(LOG_TAG_VPN, "$TAG hop failing for $src -> $hop; ${e.message}")
-            Pair(null, e.message ?: "failure")
-        }
-    }
+    suspend fun removeHop(src: String): Pair<Boolean, String> = wireguardHopController.removeHop(src)
 
-    suspend fun removeHop(src: String): Pair<Boolean, String> = proxyRecovery().mutate { removeHopLocked(src) }
+    internal suspend fun removeHopLocked(src: String): Pair<Boolean, String> = wireguardHopController.removeHopLocked(src)
 
-    private suspend fun removeHopLocked(src: String): Pair<Boolean, String> {
-        var err = ""
-        try {
-            tunnel.proxies.hop("", src)
-            Logger.i(LOG_TAG_VPN, "$TAG removed hop for $src -> empty")
-            logEvent(Severity.LOW, "remove hop", "removed hop for $src")
-            return Pair(true, context.getString(R.string.config_add_success_toast))
-        } catch (e: Exception) {
-            Logger.e(LOG_TAG_VPN, "$TAG err removing hop: $src -> empty; ${e.message}")
-            err = e.message ?: "err removing hop"
-            logEvent(Severity.HIGH, "remove hop error", "error removing hop for $src, reason: $err")
-        }
-        return Pair(false, err)
-    }
+    suspend fun testHop(src: String, hop: String): Pair<Boolean, String?> = wireguardHopController.testHop(src, hop)
 
-    suspend fun testHop(src: String, hop: String): Pair<Boolean, String?> {
-        // returns empty on success, err msg on failure
-        val s = tunnel.proxies.testHop(hop, src)
-        val res = s.isNullOrEmpty()
-        val err = s
-        if (!res) {
-            Logger.w(LOG_TAG_VPN, "$TAG err testing hop: $src -> $hop; $s")
-        } else {
-            Logger.i(LOG_TAG_VPN, "$TAG test hop success: $src -> $hop")
-        }
-        return Pair(res, err)
-    }
+    internal fun showHopFailureNotification(src: String, hop: String, err: String? = "") = wireguardHopController.showHopFailureNotification(src, hop, err)
 
-    private fun showHopFailureNotification(src: String, hop: String, err: String? = "") {
-        val notifChannelId = "hop_failure_channel"
-        ui {
-            val notificationManager =
-                context.getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+    internal suspend fun setWireGuardDns(id: String): Boolean = wireguardHopController.setWireGuardDns(id)
 
-            if (isAtleastO()) {
-                val channelName = context.getString(R.string.hop_failure_notification_title)
-                val importance = NotificationManager.IMPORTANCE_DEFAULT
-                val channel = NotificationChannel(notifChannelId, channelName, importance)
-                notificationManager.createNotificationChannel(channel)
-            }
-            val msg = context.getString(
-                R.string.hop_failure_toast,
-                src,
-                hop
-            ) + if (!err.isNullOrEmpty()) " ($err)" else ""
-            showToastUiCentered(context.applicationContext, msg, Toast.LENGTH_LONG)
-            val pendingIntent =
-                Utilities.getActivityPendingIntent(
-                    context,
-                    Intent(context, HomeScreenActivity::class.java).setAction("${context.packageName}.notification.hop_failure"),
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-                    mutable = false
-                )
-            val builder =
-                NotificationCompat.Builder(context, notifChannelId)
-                    .setSmallIcon(R.drawable.ic_notification_icon)
-                    .setContentTitle(msg)
-                    .setContentIntent(pendingIntent)
-                    .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-                    .setAutoCancel(true)
-            builder.color = ContextCompat.getColor(context, getAccentColor(persistentState.theme))
-            notificationManager.notify(NW_ENGINE_NOTIFICATION_ID, builder.build())
-        }
-    }
+    suspend fun setCustomProxy(tunProxyMode: AppConfig.TunProxyMode) = wireguardHopController.setCustomProxy(tunProxyMode)
 
-    private suspend fun setWireGuardDns(id: String): Boolean {
-        try {
-            val p = getProxies()?.getProxy(id)
-            if (p == null) {
-                Logger.w(LOG_TAG_VPN, "$TAG wireguard proxy not found for id: $id")
-                return false
-            }
-            installProxyDns(tunnel, p) // dns transport has same id as the proxy (p)
-            logEvent(Severity.LOW, "set wireguard dns", "set wireguard dns for id: $id")
-            return true
-        } catch (cancelled: kotlinx.coroutines.CancellationException) {
-            throw cancelled
-        } catch (e: Exception) {
-            Logger.e(LOG_TAG_VPN, "$TAG wireguard dns failure($id)", e)
-            removeResolver(id)
-            showDnsFailureToast(id)
-            logEvent(Severity.HIGH, "set wireguard dns error", "wireguard dns failure for id: $id, reason: ${e.message}" )
-            return false
-        }
-    }
-
-    suspend fun setCustomProxy(tunProxyMode: AppConfig.TunProxyMode) {
-        setSocks5TunnelModeIfNeeded(tunProxyMode)
-        setHttpProxyIfNeeded(tunProxyMode)
-    }
-
-    private suspend fun setSocks5TunnelModeIfNeeded(tunProxyMode: AppConfig.TunProxyMode) {
-        val socksEnabled = AppConfig.ProxyType.of(appConfig.getProxyType()).isSocks5Enabled()
-        if (!socksEnabled) return
-
-        val socks5: ProxyEndpoint? =
-            if (tunProxyMode.isTunProxyOrbot()) {
-                appConfig.getConnectedOrbotProxy()
-            } else {
-                appConfig.getSocks5ProxyDetails()
-            }
-        if (socks5 == null) {
-            Logger.w(
-                LOG_TAG_VPN,
-                "$TAG could not fetch socks5 details for proxyMode: $tunProxyMode"
-            )
-            return
-        }
-        setSocks5Proxy(
-            tunProxyMode,
-            socks5.userName,
-            socks5.password,
-            socks5.proxyIP,
-            socks5.proxyPort
-        )
-        Logger.i(LOG_TAG_VPN, "$TAG Socks5 mode set: " + socks5.proxyIP + "," + socks5.proxyPort)
-    }
+    internal suspend fun setSocks5TunnelModeIfNeeded(tunProxyMode: AppConfig.TunProxyMode) = wireguardHopController.setSocks5TunnelModeIfNeeded(tunProxyMode)
 
     suspend fun getProxyStatusById(id: String): Pair<Int?, String> {
         return try {
@@ -685,143 +437,19 @@ class GoVpnAdapter(
         }
     }
 
-    private suspend fun setHttpProxyIfNeeded(tunProxyMode: AppConfig.TunProxyMode) {
-        if (!AppConfig.ProxyType.of(appConfig.getProxyType()).isProxyTypeHasHttp()) return
+    internal suspend fun setHttpProxyIfNeeded(tunProxyMode: AppConfig.TunProxyMode) = wireguardHopController.setHttpProxyIfNeeded(tunProxyMode)
 
-        try {
-            val endpoint: ProxyEndpoint
-            val id =
-                if (tunProxyMode.isTunProxyOrbot()) {
-                    val orbotEndpoint = appConfig.getOrbotHttpEndpoint()
-                    if (orbotEndpoint == null) {
-                        Logger.e(LOG_TAG_VPN, "$TAG could not fetch Orbot HTTP endpoint for proxyMode: $tunProxyMode")
-                        return
-                    }
-                    endpoint = orbotEndpoint
-                    ProxyManager.ID_ORBOT_BASE
-                } else {
-                    val httpEndpoint = appConfig.getHttpProxyDetails()
-                    if (httpEndpoint == null) {
-                        Logger.e(LOG_TAG_VPN, "$TAG could not fetch http proxy details for proxyMode: $tunProxyMode")
-                        return
-                    }
-                    endpoint = httpEndpoint
-                    ProxyManager.ID_HTTP_BASE
-                }
-            val httpProxyUrl = endpoint.proxyIP ?: return
+    suspend fun removeWgProxy(id: Int) = wireguardHopController.removeWgProxy(id)
 
-            val p = getProxies()?.addProxy(id, httpProxyUrl)
-            logEvent(Severity.LOW, "set http proxy", "set http proxy with id: $id, url: $httpProxyUrl")
-            Logger.i(LOG_TAG_VPN, "$TAG http proxy set, url: $httpProxyUrl, success? ${p != null}")
-        } catch (e: Exception) {
-            if (tunProxyMode.isTunProxyOrbot()) {
-                appConfig.removeProxy(AppConfig.ProxyType.HTTP, AppConfig.ProxyProvider.ORBOT)
-            } else {
-                appConfig.removeProxy(AppConfig.ProxyType.HTTP, AppConfig.ProxyProvider.CUSTOM)
-            }
-            logEvent(Severity.HIGH, "set http proxy error", "error setting http proxy, reason: ${e.message}")
-            Logger.e(LOG_TAG_VPN, "$TAG error setting http proxy: ${e.message}", e)
-        }
-    }
+    internal suspend fun removeWgProxyLocked(id: Int) = wireguardHopController.removeWgProxyLocked(id)
 
-    suspend fun removeWgProxy(id: Int) = proxyRecovery().mutate {
-        if (!WireguardManager.isConfigActive(ID_WG_BASE + id)) removeWgProxyLocked(id)
-    }
+    suspend fun addWgProxy(id: String, force: Boolean = false) = wireguardHopController.addWgProxy(id, force)
 
-    private suspend fun removeWgProxyLocked(id: Int) {
-        if (!tunnel.isConnected) {
-            Logger.e(LOG_TAG_VPN, "$TAG no tunnel, skip remove wg")
-            logEvent(Severity.CRITICAL, "remove wg proxy", "removeWgProxy called with no tunnel")
-            return
-        }
-        try {
-            val wgId = ID_WG_BASE + id
-            getProxies()?.removeProxy(wgId)
-            removeResolver(wgId)
-            logEvent(Severity.LOW, "remove wg proxy", "removed wg proxy with id: $wgId")
-            Logger.i(LOG_TAG_VPN, "$TAG remove wireguard proxy with id: $id")
-        } catch (e: Exception) {
-            Logger.e(LOG_TAG_VPN, "$TAG err removing wireguard proxy: ${e.message}", e)
-            logEvent(Severity.HIGH, "remove wg proxy error", "err removing wg proxy with id: $id, reason: ${e.message}" )
-        }
-    }
+    internal suspend fun addWgProxyLocked(id: String, force: Boolean) = wireguardHopController.addWgProxyLocked(id, force)
 
-    suspend fun addWgProxy(id: String, force: Boolean = false) {
-        val numericId = id.removePrefix(ID_WG_BASE).toIntOrNull() ?: return
-        val mapping = WireguardManager.getConfigFilesById(numericId) ?: return
-        if (!mapping.isActive) return
-        if (!mapping.oneWireGuard) checkAndAddProxyForHopIfNeeded(id)
-        proxyRecovery().mutate {
-            if (wgRecoveryPolicy(numericId) != null) addWgProxyLocked(id, force)
-        }
-    }
+    suspend fun handleOnWgAdded(id: String) = wireguardHopController.handleOnWgAdded(id)
 
-    private suspend fun addWgProxyLocked(id: String, force: Boolean) {
-        if (!tunnel.isConnected) {
-            Logger.e(LOG_TAG_VPN, "$TAG no tunnel, skip add wg")
-            logEvent(Severity.CRITICAL, "add wg proxy", "addWgProxy called with no tunnel")
-            return
-        }
-        try {
-            val proxyId: Int? = id.substring(ID_WG_BASE.length).toIntOrNull()
-            if (proxyId == null) {
-                Logger.e(LOG_TAG_VPN, "$TAG invalid wg proxy id: $id")
-                return
-            }
-            try {
-                if (!force && getProxies()?.getProxy(id) != null) {
-                    Logger.i(LOG_TAG_VPN, "$TAG wg proxy already exists in tunnel $id")
-                    return
-                }
-            } catch (_: Exception) {
-                Logger.i(LOG_TAG_VPN, "$TAG wg proxy not found in tunnel $id, proceed adding")
-            }
-
-            val wgConfig = WireguardManager.getConfigById(proxyId)
-            val isOneWg = WireguardManager.getOneWireGuardProxyId() == proxyId
-            val skipListenPort = !isOneWg && persistentState.randomizeListenPort
-            val wgUserSpaceString = wgConfig?.toWgUserspaceString(skipListenPort)
-            val p = getProxies()?.addProxy(id, wgUserSpaceString)
-            Logger.i(LOG_TAG_VPN, "$TAG added wireguard proxy with $id; success? ${p != null}")
-            logEvent(Severity.LOW, "add wg proxy", "added wg proxy with id: $id, oneWg? $isOneWg")
-        } catch (e: Exception) {
-            Logger.e(LOG_TAG_VPN, "$TAG err adding wireguard proxy: ${e.message}", e)
-            // do not auto remove failed wg proxy, let the user decide hop UI
-            showWireguardFailureToast(
-                e.message ?: context.getString(R.string.wireguard_connection_error)
-            )
-            logEvent(Severity.HIGH, "add wg proxy error", "err adding wg proxy with id: $id, reason: ${e.message}" )
-        }
-    }
-
-    suspend fun handleOnWgAdded(id: String) {
-        setWireGuardDns(id)
-        // initiate a ping request to the wg proxy
-        initiateWgPing(id)
-        addHopIfAny(id)
-    }
-
-    @Suppress("TooGenericExceptionCaught") // JNI and database activation boundary.
-    private suspend fun checkAndAddProxyForHopIfNeeded(id: String) {
-        // see if there is hop for this proxy, start the hop-wg if not started
-        try {
-            val hop = WgHopManager.getHop(id)
-            if (hop.isEmpty()) return
-            val hopId = hop.removePrefix(ID_WG_BASE).toIntOrNull() ?: return
-            val config = WireguardManager.getConfigFilesById(hopId)
-            if (config == null) {
-                Logger.w(LOG_TAG_VPN, "$TAG no wg config found for id: $id, but hop: $hop")
-                return
-            }
-            Logger.i(LOG_TAG_VPN, "$TAG start hop config: $hop")
-            // this will enable the config and initiate the add proxy to the tunnel
-            WireguardManager.enableConfig(config)
-        } catch (cancelled: kotlinx.coroutines.CancellationException) {
-            throw cancelled
-        } catch (error: Exception) {
-            Logger.w(LOG_TAG_VPN, "$TAG could not activate WireGuard hop", error)
-        }
-    }
+    internal suspend fun checkAndAddProxyForHopIfNeeded(id: String) = wireguardHopController.checkAndAddProxyForHopIfNeeded(id)
 
     suspend fun closeConnections(connIds: List<String>, isUid: Boolean = false, reason: String) {
         if (!tunnel.isConnected) {
@@ -868,260 +496,64 @@ class GoVpnAdapter(
     }
 
     private var proxyRecoveryOrNull: ProxyRecoveryCoordinator? = null
-    private fun proxyRecovery(): ProxyRecoveryCoordinator = synchronized(this) {
+    internal fun proxyRecovery(): ProxyRecoveryCoordinator = synchronized(this) {
         proxyRecoveryOrNull ?: ProxyRecoveryCoordinator { Logger.e(LOG_TAG_VPN, "$TAG native proxy rollback failed", it) }.also { proxyRecoveryOrNull = it }
     }
 
-    suspend fun refreshOrPauseOrResumeOrReAddProxies(
-        isMobileActive: Boolean,
-        ssid: String,
-        isWifiActive: Boolean = ssid.isNotEmpty(),
-    ) {
-        val coordinator = proxyRecovery()
-        val token = coordinator.invalidate()
-        if (!tunnel.isConnected) return
-        proxyReconcileStep("refresh") { getProxies()?.refreshProxies() }
-        val activeWg = WireguardManager.getActiveConfigs()
-        val deferred = mutableSetOf<Int>()
-        for (config in activeWg) {
-            if (!coordinator.isCurrent(token)) return
-            proxyReconcileStep("wg${config.getId()}") {
-                reconcileWg(config.getId(), token, isMobileActive, isWifiActive, ssid) { deferred.add(config.getId()) }
-            }
-        }
-        recoverDeferredWg(deferred, token, isMobileActive, isWifiActive, ssid)
-        // A hop may have resumed later in the first pass; revisit origins without recreating anything.
-        for (config in activeWg) {
-            proxyReconcileStep("wg hop ${config.getId()}") { applyWgPolicy(config.getId(), token, isMobileActive, isWifiActive, ssid) }
-        }
-        if (!RpnProxyManager.isRpnActive()) return
-        proxyReconcileStep("AUTO") { recoverRpnRoot(token, isMobileActive, isWifiActive, ssid) }
-        for (config in RpnProxyManager.getEnabledConfigs()) {
-            if (!coordinator.isCurrent(token)) return
-            proxyReconcileStep(config.key) {
-                reconcileRpn(config.key, token, isMobileActive, isWifiActive, ssid)
-            }
-        }
-        for (config in RpnProxyManager.getEnabledConfigs().filter { it.hopEnabled }) {
-            proxyReconcileStep("RPN hop ${config.key}") { restoreActiveRpnHop(config.key, token) }
-        }
-    }
+    @Volatile private var wireguardHopControllerOrNull: GoWireguardHopController? = null
+    @Volatile private var proxyRecoveryRunnerOrNull: GoProxyRecoveryRunner? = null
+    @Volatile private var rpnControllerOrNull: GoRpnController? = null
 
-    private suspend fun recoverRpnRoot(token: Long, mobile: Boolean, wifi: Boolean, ssid: String) {
-        val coordinator = proxyRecovery()
-        val auto = RpnProxyManager.getCountryConfigByKey(AUTO_SERVER_ID)
-        val allowed = auto != null && ProxyNetworkPolicy.forRpn(auto, auto)?.allows(mobile, wifi, ssid) == true
-        if (allowed && coordinator.isCurrent(token) && getWinByKey("") == null) {
-            RpnProxyManager.recoverMissingWin {
-                coordinator.isCurrent(token) && tunnel.isConnected &&
-                    RpnProxyManager.getCountryConfigByKey(AUTO_SERVER_ID)?.let { ProxyNetworkPolicy.forRpn(it, it) }
-                        ?.allows(mobile, wifi, ssid) == true
-            }
+    private val wireguardHopController: GoWireguardHopController
+        get() = wireguardHopControllerOrNull ?: synchronized(this) {
+            wireguardHopControllerOrNull ?: GoWireguardHopController(this).also { wireguardHopControllerOrNull = it }
         }
-    }
 
-    private suspend fun proxyReconcileStep(id: String, action: suspend () -> Unit) {
-        try {
-            action()
-        } catch (cancelled: kotlinx.coroutines.CancellationException) {
-            throw cancelled
-        } catch (e: Exception) {
-            Logger.e(LOG_TAG_VPN, "$TAG cannot reconcile proxy $id", e)
-            logEvent(Severity.HIGH, "refresh proxy error", "Cannot reconcile $id: ${e.message}")
+    private val proxyRecoveryRunner: GoProxyRecoveryRunner
+        get() = proxyRecoveryRunnerOrNull ?: synchronized(this) {
+            proxyRecoveryRunnerOrNull ?: GoProxyRecoveryRunner(this).also { proxyRecoveryRunnerOrNull = it }
         }
-    }
 
-    private fun wgRecoveryPolicy(id: Int): ProxyNetworkPolicy? {
-        val mapping = WireguardManager.getConfigFilesById(id) ?: return null
-        if (!mapping.isActive) return null
-        return ProxyNetworkPolicy(mapping.useOnlyOnMetered && !mapping.oneWireGuard,
-            mapping.ssidEnabled && !mapping.oneWireGuard, mapping.ssids)
-    }
-
-    private suspend fun wgStillWanted(id: Int, token: Long, mobile: Boolean, wifi: Boolean, ssid: String,
-        defer: () -> Unit = {}): Boolean {
-        if (!proxyRecovery().isCurrent(token) || !tunnel.isConnected || wgRecoveryPolicy(id)?.allows(mobile, wifi, ssid) != true) return false
-        val hop = WgHopManager.getHop(ID_WG_BASE + id)
-        if (hop.isEmpty()) return true
-        val hopId = hop.removePrefix(ID_WG_BASE).toIntOrNull()
-        val proxies = getProxies()
-        val ready = hopId != null && wgRecoveryPolicy(hopId) != null && proxies?.hasProxy(hop) == true &&
-            proxies.getProxy(hop).status() != Backend.TPU
-        if (!ready) defer()
-        return ready
-    }
-
-    private suspend fun recoverDeferredWg(initial: Set<Int>, token: Long, mobile: Boolean, wifi: Boolean, ssid: String) {
-        var pending = initial
-        while (pending.isNotEmpty() && proxyRecovery().isCurrent(token)) {
-            val next = mutableSetOf<Int>()
-            for (id in pending) proxyReconcileStep("deferred WG$id") {
-                reconcileWg(id, token, mobile, wifi, ssid) { next.add(id) }
-            }
-            if (next.size >= pending.size) return // Missing/disabled hops or cycles stay unavailable.
-            pending = next
+    private val rpnController: GoRpnController
+        get() = rpnControllerOrNull ?: synchronized(this) {
+            rpnControllerOrNull ?: GoRpnController(this).also { rpnControllerOrNull = it }
         }
-    }
 
-    private suspend fun reconcileWg(id: Int, token: Long, mobile: Boolean, wifi: Boolean, ssid: String, defer: () -> Unit) {
-        val nativeId = ID_WG_BASE + id
-        val coordinator = proxyRecovery()
-        coordinator.recover(token,
-            wanted = { wgStillWanted(id, token, mobile, wifi, ssid, defer) },
-            exists = { getProxies()?.hasProxy(nativeId) != false },
-            install = install@{
-                val config = WireguardManager.getConfigById(id) ?: return@install
-                val mapping = WireguardManager.getConfigFilesById(id) ?: return@install
-                val nativeConfig = config.toWgUserspaceString(!mapping.oneWireGuard && persistentState.randomizeListenPort)
-                if (!wgStillWanted(id, token, mobile, wifi, ssid, defer)) return@install
-                val proxy = checkNotNull(getProxies()?.addProxy(nativeId, nativeConfig))
-                if (wgStillWanted(id, token, mobile, wifi, ssid)) {
-                    ensureWgHop(id, token, proxy)
-                    val dnsReady = setWireGuardDns(nativeId)
-                    check(dnsReady || !wgDnsRequired(id)) { "Cannot restore required WireGuard DNS" }
-                }
-            },
-            discard = { try { getProxies()?.removeProxy(nativeId) } finally { removeResolver(nativeId) } })
-        applyWgPolicy(id, token, mobile, wifi, ssid)
-    }
+    suspend fun refreshOrPauseOrResumeOrReAddProxies( isMobileActive: Boolean, ssid: String, isWifiActive: Boolean = ssid.isNotEmpty(), ) = proxyRecoveryRunner.refreshOrPauseOrResumeOrReAddProxies(isMobileActive, ssid, isWifiActive)
 
-    private suspend fun applyWgPolicy(id: Int, token: Long, mobile: Boolean, wifi: Boolean, ssid: String) {
-        val coordinator = proxyRecovery()
-        coordinator.applyIfCurrent(token) {
-            if (wgRecoveryPolicy(id) == null) return@applyIfCurrent
-            val proxies = getProxies() ?: return@applyIfCurrent
-            if (!proxies.hasProxy(ID_WG_BASE + id)) return@applyIfCurrent
-            val proxy = proxies.getProxy(ID_WG_BASE + id)
-            val status = proxy.status()
-            if (!coordinator.isCurrent(token)) return@applyIfCurrent
-            val policy = wgRecoveryPolicy(id) ?: return@applyIfCurrent
-            if (!policy.allows(mobile, wifi, ssid)) { pauseOwnedProxy(proxy, token); return@applyIfCurrent }
-            if (status == Backend.TNT) proxy.refresh()
-            if (!ensureWgHop(id, token, proxy)) return@applyIfCurrent
-            val dnsReady = ensureWgDns(ID_WG_BASE + id) { wgStillWanted(id, token, mobile, wifi, ssid) }
-            if (!dnsReady && wgDnsRequired(id)) {
-                pauseOwnedProxy(proxy, token)
-                return@applyIfCurrent
-            }
-            if (!wgStillWanted(id, token, mobile, wifi, ssid)) return@applyIfCurrent
-            if (status == Backend.TPU) proxy.resume()
-        }
-    }
+    internal suspend fun recoverRpnRoot(token: Long, mobile: Boolean, wifi: Boolean, ssid: String) = proxyRecoveryRunner.recoverRpnRoot(token, mobile, wifi, ssid)
+
+    internal suspend fun proxyReconcileStep(id: String, action: suspend () -> Unit) = proxyRecoveryRunner.proxyReconcileStep(id, action)
+
+    internal fun wgRecoveryPolicy(id: Int): ProxyNetworkPolicy? = proxyRecoveryRunner.wgRecoveryPolicy(id)
+
+    internal suspend fun wgStillWanted(id: Int, token: Long, mobile: Boolean, wifi: Boolean, ssid: String, defer: () -> Unit = {}): Boolean = proxyRecoveryRunner.wgStillWanted(id, token, mobile, wifi, ssid, defer)
+
+    internal suspend fun recoverDeferredWg(initial: Set<Int>, token: Long, mobile: Boolean, wifi: Boolean, ssid: String) = proxyRecoveryRunner.recoverDeferredWg(initial, token, mobile, wifi, ssid)
+
+    internal suspend fun reconcileWg(id: Int, token: Long, mobile: Boolean, wifi: Boolean, ssid: String, defer: () -> Unit) = proxyRecoveryRunner.reconcileWg(id, token, mobile, wifi, ssid, defer)
+
+    internal suspend fun applyWgPolicy(id: Int, token: Long, mobile: Boolean, wifi: Boolean, ssid: String) = proxyRecoveryRunner.applyWgPolicy(id, token, mobile, wifi, ssid)
 
     /** Mirrors VpnDnsQueryRouter DF selection, including the unknown-UID one-WG path. */
-    private fun wgDnsRequired(id: Int): Boolean {
-        if (!appConfig.getBraveMode().isDnsFirewallMode()) return false
-        val selectedOneWg = WireguardManager.getOneWireGuardProxyId()
-        if (selectedOneWg != null) return selectedOneWg == id
-        if (WireguardManager.oneWireGuardEnabled()) return false
-        val mapping = WireguardManager.getConfigFilesById(id) ?: return false
-        if (!mapping.isActive || mapping.oneWireGuard) return false
-        return persistentState.splitDns && WireguardManager.isAdvancedWgActive()
-    }
+    internal fun wgDnsRequired(id: Int): Boolean = proxyRecoveryRunner.wgDnsRequired(id)
 
-    private suspend fun ensureWgDns(id: String, isCurrent: suspend () -> Boolean): Boolean {
-        val resolver = getResolver() ?: return false
-        val exists = try {
-            resolver.get(id) != null
-        } catch (cancelled: kotlinx.coroutines.CancellationException) {
-            throw cancelled
-        } catch (e: Exception) {
-            Logger.w(LOG_TAG_VPN, "$TAG missing WireGuard DNS alias for $id", e)
-            false
-        }
-        return exists || (isCurrent() && setWireGuardDns(id))
-    }
+    internal suspend fun ensureWgDns(id: String, isCurrent: suspend () -> Boolean): Boolean = proxyRecoveryRunner.ensureWgDns(id, isCurrent)
 
     /** Called under the mutation owner, before a recovered/paused origin can be used unhopped. */
-    private suspend fun ensureWgHop(id: Int, token: Long, origin: Proxy): Boolean {
-        val coordinator = proxyRecovery()
-        if (!coordinator.isCurrent(token)) return false
-        val hop = WgHopManager.getHop(ID_WG_BASE + id)
-        if (hop.isEmpty()) return true
-        return try {
-            val hopId = hop.removePrefix(ID_WG_BASE).toIntOrNull() ?: return pauseOwnedProxy(origin, token)
-            val proxies = getProxies() ?: return pauseOwnedProxy(origin, token)
-            if (wgRecoveryPolicy(hopId) == null || !proxies.hasProxy(hop)) return pauseOwnedProxy(origin, token)
-            if (proxies.getProxy(hop).status() == Backend.TPU) return pauseOwnedProxy(origin, token)
-            val via = nativeHopId(origin)
-            if (!coordinator.isCurrent(token) || wgRecoveryPolicy(id) == null || wgRecoveryPolicy(hopId) == null) return false
-            if (via != hop) proxies.hop(hop, ID_WG_BASE + id)
-            true
-        } catch (cancelled: kotlinx.coroutines.CancellationException) {
-            throw cancelled
-        } catch (e: Exception) {
-            Logger.e(LOG_TAG_VPN, "$TAG cannot restore configured hop for WG$id", e)
-            pauseOwnedProxy(origin, token)
-        }
-    }
+    internal suspend fun ensureWgHop(id: Int, token: Long, origin: Proxy): Boolean = proxyRecoveryRunner.ensureWgHop(id, token, origin)
 
-    private fun pauseOwnedProxy(proxy: Proxy, token: Long): Boolean {
-        if (proxyRecovery().isCurrent(token) && proxy.status() != Backend.TPU) proxy.pause()
-        return false
-    }
+    internal fun pauseOwnedProxy(proxy: Proxy, token: Long): Boolean = proxyRecoveryRunner.pauseOwnedProxy(proxy, token)
 
-    private fun nativeHopId(proxy: Proxy): String? = try {
-        proxy.router().via()?.id()
-    } catch (cancelled: kotlinx.coroutines.CancellationException) {
-        throw cancelled
-    } catch (e: Exception) {
-        Logger.w(LOG_TAG_VPN, "$TAG cannot read current native hop", e)
-        null
-    }
+    internal fun nativeHopId(proxy: Proxy): String? = proxyRecoveryRunner.nativeHopId(proxy)
 
-    private suspend fun restoreActiveRpnHop(key: String, token: Long) {
-        val coordinator = proxyRecovery()
-        coordinator.applyIfCurrent(token) {
-            val root = getWinByKey("") ?: return@applyIfCurrent
-            val hop = Backend.RpnWin + key
-            if (nativeHopId(root) == hop) return@applyIfCurrent
-            val config = RpnProxyManager.getEnabledConfigs().firstOrNull { it.key == key } ?: return@applyIfCurrent
-            if (!config.hopEnabled || rpnRecoveryPolicy(key) == null || !coordinator.isCurrent(token)) return@applyIfCurrent
-            if (tunnel.proxies.rpn().win().has(key)) tunnel.proxies.hop(hop, root.id())
-        }
-    }
+    internal suspend fun restoreActiveRpnHop(key: String, token: Long) = proxyRecoveryRunner.restoreActiveRpnHop(key, token)
 
-    private suspend fun rpnRecoveryPolicy(key: String): ProxyNetworkPolicy? {
-        if (!RpnProxyManager.isRpnActive()) return null
-        val config = RpnProxyManager.getEnabledConfigs().firstOrNull { it.key == key } ?: return null
-        val auto = if (config.hopEnabled) RpnProxyManager.getCountryConfigByKey(AUTO_SERVER_ID) else null
-        return ProxyNetworkPolicy.forRpn(config, auto)
-    }
+    internal suspend fun rpnRecoveryPolicy(key: String): ProxyNetworkPolicy? = proxyRecoveryRunner.rpnRecoveryPolicy(key)
 
-    private suspend fun rpnStillWanted(key: String, token: Long, mobile: Boolean, wifi: Boolean, ssid: String): Boolean =
-        proxyRecovery().isCurrent(token) && tunnel.isConnected && rpnRecoveryPolicy(key)?.allows(mobile, wifi, ssid) == true
+    internal suspend fun rpnStillWanted(key: String, token: Long, mobile: Boolean, wifi: Boolean, ssid: String): Boolean = proxyRecoveryRunner.rpnStillWanted(key, token, mobile, wifi, ssid)
 
-    private suspend fun reconcileRpn(key: String, token: Long, mobile: Boolean, wifi: Boolean, ssid: String) {
-        val nativeKey = if (key.equals(AUTO_SERVER_ID, true)) "" else key
-        val coordinator = proxyRecovery()
-        if (nativeKey.isNotEmpty()) coordinator.recover(token,
-            wanted = { rpnStillWanted(key, token, mobile, wifi, ssid) },
-            exists = { tunnel.proxies.rpn().win()?.has(nativeKey) != false },
-            install = {
-                val result = addNewWinServerLocked(nativeKey) {
-                    rpnStillWanted(key, token, mobile, wifi, ssid)
-                }
-                check(result.first) { result.second }
-                if (rpnStillWanted(key, token, mobile, wifi, ssid)) addRpnDns(nativeKey)
-            },
-            discard = { removeWinServerLocked(nativeKey) })
-        coordinator.applyIfCurrent(token) {
-            val proxy = getWinByKey(nativeKey) ?: return@applyIfCurrent
-            val policy = rpnRecoveryPolicy(key)
-            if (policy == null) {
-                // A relay without AUTO policy cannot become unrestricted.
-                proxy.pause()
-                return@applyIfCurrent
-            }
-            val status = proxy.status()
-            if (!coordinator.isCurrent(token)) return@applyIfCurrent
-            val currentPolicy = rpnRecoveryPolicy(key)
-            if (currentPolicy == null) { proxy.pause(); return@applyIfCurrent }
-            if (status == Backend.TNT) proxy.refresh()
-            if (!currentPolicy.allows(mobile, wifi, ssid)) proxy.pause()
-            else if (status == Backend.TPU) proxy.resume()
-        }
-    }
+    internal suspend fun reconcileRpn(key: String, token: Long, mobile: Boolean, wifi: Boolean, ssid: String) = proxyRecoveryRunner.reconcileRpn(key, token, mobile, wifi, ssid)
 
     suspend fun getProxyStats(id: String): RouterStats? {
         return try {
@@ -1141,26 +573,7 @@ class GoVpnAdapter(
         }
     }
 
-    suspend fun getWireGuardStats(id: String): WireguardManager.WgStats? {
-        return try {
-            val proxy = getProxies()?.getProxy(id)
-            val status = proxy?.status()
-
-            val router = proxy?.router()
-            val stat = router?.stat()
-            val mtu = router?.mtu()
-            val ip4 = router?.iP4()
-            val ip6 = router?.iP6()
-
-            WireguardManager.WgStats(stat, mtu, status, ip4, ip6, null, null)
-        } catch (_: java.util.concurrent.TimeoutException) {
-            Logger.w(LOG_TAG_VPN, "$TAG timeout getting wg stats($id)")
-            null
-        } catch (e: Exception) {
-            Logger.w(LOG_TAG_VPN, "$TAG err getting wg stats($id): ${e.message}")
-            null
-        }
-    }
+    suspend fun getWireGuardStats(id: String): WireguardManager.WgStats? = wireguardHopController.getWireGuardStats(id)
 
     suspend fun getRpnStats(id: String): RpnProxyManager.RpnStats? {
         return try {
@@ -1214,37 +627,9 @@ class GoVpnAdapter(
         }
     }
 
-    suspend fun pauseWireguard(id: String): Boolean {
-        return try {
-            val res = getProxies()?.getProxy(id)?.pause()
-            Logger.i(LOG_TAG_VPN, "$TAG paused wg proxy: $id, res: $res")
-            logEvent(
-                Severity.LOW,
-                "wireguard proxy paused",
-                "Wireguard proxy with id $id paused successfully"
-            )
-            res ?: false
-        } catch (e: Exception) {
-            Logger.e(LOG_TAG_VPN, "$TAG err pausing wg proxy($id): ${e.message}", e)
-            logEvent(
-                Severity.MEDIUM,
-                "wireguard proxy pause failure",
-                "Wireguard proxy with id $id failed to pause: ${e.message}"
-            )
-            false
-        }
-    }
+    suspend fun pauseWireguard(id: String): Boolean = wireguardHopController.pauseWireguard(id)
 
-    suspend fun resumeWireguard(id: String): Boolean {
-        return try {
-            val res = getProxies()?.getProxy(id)?.resume()
-            Logger.i(LOG_TAG_VPN, "$TAG resumed wg proxy: $id, res: $res")
-            res ?: false
-        } catch (e: Exception) {
-            Logger.e(LOG_TAG_VPN, "$TAG err resuming wg proxy($id): ${e.message}", e)
-            false
-        }
-    }
+    suspend fun resumeWireguard(id: String): Boolean = wireguardHopController.resumeWireguard(id)
 
     suspend fun getNetStat(): NetStat? {
         return try {
@@ -1889,7 +1274,7 @@ class GoVpnAdapter(
         return -1L
     }
 
-    private suspend fun getResolver(): DNSResolver? {
+    internal suspend fun getResolver(): DNSResolver? {
         try {
             if (!tunnel.isConnected) {
                 Logger.i(LOG_TAG_VPN, "$TAG no tunnel, skip get resolver")
@@ -1915,7 +1300,7 @@ class GoVpnAdapter(
         return null
     }
 
-    private suspend fun getProxies(): Proxies? {
+    internal suspend fun getProxies(): Proxies? {
         try {
             if (!tunnel.isConnected) {
                 Logger.w(LOG_TAG_VPN, "$TAG no tunnel, skip get proxies")
@@ -1929,61 +1314,11 @@ class GoVpnAdapter(
         return null
     }
 
-    suspend fun getSupportedIpVersion(proxyId: String): Pair<Boolean, Boolean> {
-        try {
-            val router =
-                getProxies()?.getProxy(proxyId)?.router() ?: return Pair(false, false)
-            val has4 = router.iP4()
-            val has6 = router.iP6()
-            Logger.d(LOG_TAG_VPN, "$TAG supported ip version($proxyId): has4? $has4, has6? $has6")
-            return Pair(has4, has6)
-        } catch (e: Exception) {
-            Logger.e(LOG_TAG_VPN, "$TAG err supported ip version($proxyId): ${e.message}")
-        }
-        return Pair(false, false)
-    }
+    suspend fun getSupportedIpVersion(proxyId: String): Pair<Boolean, Boolean> = wireguardHopController.getSupportedIpVersion(proxyId)
 
-    suspend fun isSplitTunnelProxy(proxyId: String, pair: Pair<Boolean, Boolean>): Boolean {
-        proxyId.removePrefix(ID_WG_BASE).toIntOrNull()?.let { id ->
-            WireguardManager.getConfigFilesById(id)?.let { return it.isSplitProxy }
-        }
-        return try {
-            val router = getProxies()?.getProxy(proxyId)?.router() ?: return false
-            // if the router contains 0.0.0.0, then it is not split tunnel for ipv4
-            // if the router contains ::, then it is not split tunnel for ipv6
-            val res: Boolean =
-                if (pair.first && pair.second) {
-                    // if the pair is true, check for both ipv4 and ipv6
-                    !router.contains(UNSPECIFIED_IP_IPV4, "") || !router.contains(
-                        UNSPECIFIED_IP_IPV6, ""
-                    )
-                } else if (pair.first) {
-                    !router.contains(UNSPECIFIED_IP_IPV4, "")
-                } else if (pair.second) {
-                    !router.contains(UNSPECIFIED_IP_IPV6, "")
-                } else {
-                    false
-                }
+    suspend fun isSplitTunnelProxy(proxyId: String, pair: Pair<Boolean, Boolean>): Boolean = wireguardHopController.isSplitTunnelProxy(proxyId, pair)
 
-            Logger.d(
-                LOG_TAG_VPN,
-                "$TAG split tunnel proxy($proxyId): ipv4? ${pair.first}, ipv6? ${pair.second}, res? $res"
-            )
-            res
-        } catch (e: Exception) {
-            Logger.e(LOG_TAG_VPN, "$TAG err isSplitTunnelProxy($proxyId): ${e.message}")
-            false
-        }
-    }
-
-    suspend fun initiateWgPing(proxyId: String) {
-        try {
-            val res = getProxies()?.getProxy(proxyId)?.ping()
-            Logger.i(LOG_TAG_VPN, "$TAG initiateWgPing($proxyId): $res")
-        } catch (e: Exception) {
-            Logger.e(LOG_TAG_VPN, "$TAG err initiateWgPing($proxyId): ${e.message}")
-        }
-    }
+    suspend fun initiateWgPing(proxyId: String) = wireguardHopController.initiateWgPing(proxyId)
 
     private val proxyGeneration = java.util.concurrent.atomic.AtomicLong()
 
@@ -2115,303 +1450,33 @@ class GoVpnAdapter(
         }
     }
 
-    suspend fun getRpnProps(rpnType: RpnProxyManager.RpnType): Pair<RpnProxyManager.RpnProps?, String?> {
-        if (!tunnel.isConnected) {
-            Logger.i(LOG_TAG_PROXY, "$TAG no tunnel, skip fetching rpn props")
-            return Pair(null, "No tun")
-        }
+    suspend fun getRpnProps(rpnType: RpnProxyManager.RpnType): Pair<RpnProxyManager.RpnProps?, String?> = rpnController.getRpnProps(rpnType)
 
-        try {
-            var errMsg: String? = ""
-            val rpn: RpnProxy? = try {
-                when (rpnType) {
-                    RpnProxyManager.RpnType.WIN -> {
-                        tunnel.proxies.rpn().win()
-                    }
-                    RpnProxyManager.RpnType.EXIT -> {
-                        null
-                    }
-                }
-            } catch (e: Exception) {
-                Logger.w(LOG_TAG_PROXY, "$TAG err rpn proxy($rpnType): ${e.message}")
-                errMsg = e.message
-                null
-            }
-            if (rpn == null) { // exit is not an rpn proxy, so return null
-                Logger.i(LOG_TAG_PROXY, "$TAG rpn props($rpnType) is null")
-                return Pair(null, errMsg)
-            }
+    suspend fun getRpnLocations(rpnType: RpnProxyManager.RpnType): Pair<RpnServers?, String?> = rpnController.getRpnLocations(rpnType)
 
-            val id = rpn.id() ?: ""
-            val status = rpn.status()
-            val type = rpn.type() ?: ""
-            val addr = rpn.addr ?: ""
-            val created = rpn.created()
-            val expires = rpn.expires()
-            val locations = rpn.locations()
-            val who = rpn.who() ?: ""
-            val prop = RpnProxyManager.RpnProps(id, status, type, addr, created, expires, who, locations)
-            return Pair(prop, errMsg)
-        } catch (e: Exception) {
-            Logger.w(LOG_TAG_PROXY, "$TAG err rpn props($rpnType): ${e.message}")
-            return Pair(null, e.message)
-        }
-    }
+    suspend fun getRpnClientInfoById(id: String): Client? = rpnController.getRpnClientInfoById(id)
 
-    suspend fun getRpnLocations(rpnType: RpnProxyManager.RpnType): Pair<RpnServers?, String?> {
-        if (!tunnel.isConnected) {
-            Logger.i(LOG_TAG_PROXY, "$TAG no tunnel, skip fetching rpn props")
-            return Pair(null, "No tun")
-        }
+    suspend fun getWgClientInfoById(id: String): Client? = wireguardHopController.getWgClientInfoById(id)
 
-        try {
-            var errMsg: String? = ""
-            val rpn: RpnProxy? = try {
-                when (rpnType) {
-                    RpnProxyManager.RpnType.WIN -> {
-                        tunnel.proxies.rpn().win()
-                    }
-                    RpnProxyManager.RpnType.EXIT -> {
-                        null
-                    }
-                }
-            } catch (e: Exception) {
-                Logger.w(LOG_TAG_PROXY, "$TAG err rpn locations($rpnType): ${e.message}")
-                errMsg = e.message
-                null
-            }
-            if (rpn == null) { // exit is not an rpn proxy, so return null
-                Logger.i(LOG_TAG_PROXY, "$TAG rpn locations($rpnType) is null")
-                return Pair(null, errMsg)
-            }
+    suspend fun testRpnProxy(): Boolean = rpnController.testRpnProxy()
 
-            val locations = rpn.locations()
-            return Pair(locations, errMsg)
-        } catch (e: Exception) {
-            Logger.w(LOG_TAG_PROXY, "$TAG err rpn locations($rpnType): ${e.message}")
-            return Pair(null, e.message)
-        }
-    }
+    suspend fun getEntitlementDetails(prevBytes: ByteArray?, deviceId: String): RpnEntitlement? = rpnController.getEntitlementDetails(prevBytes, deviceId)
 
-    suspend fun getRpnClientInfoById(id: String): Client? {
-        if (!tunnel.isConnected) {
-            Logger.i(LOG_TAG_PROXY, "$TAG no tunnel, skip fetching rpn props by id")
-            return null
-        }
+    suspend fun registerAndFetchWinIfNeeded(prevBytes: ByteArray? = null, deviceId: String): ByteArray? = rpnController.registerAndFetchWinIfNeeded(prevBytes, deviceId)
 
-        return try {
-            // if id is empty or AUTO, resolve to the current win proxy id from the tunnel
-            return if (id.isEmpty() || id.equals(AUTO_SERVER_ID, true)) {
-                tunnel.proxies.rpn().win().client()
-            } else {
-                tunnel.proxies.rpn().win().get(id).client()
-            }
-        } catch (e: Exception) {
-            Logger.w(LOG_TAG_PROXY, "$TAG err get rpn client info by id($id): ${e.message}")
-            null
-        }
-    }
+    suspend fun registerAndFetchWinIfNeeded(prevBytes: ByteArray?, stateBytes: ByteArray?, deviceId: String): ByteArray? = rpnController.registerAndFetchWinIfNeeded(prevBytes, stateBytes, deviceId)
 
-    suspend fun getWgClientInfoById(id: String): Client? {
-        if (!tunnel.isConnected) {
-            Logger.i(LOG_TAG_PROXY, "$TAG no tunnel, skip fetching wg client by id")
-            return null
-        }
+    internal fun constructRpnOps(): RpnOps = rpnController.constructRpnOps()
 
-        return try {
-            tunnel.proxies.getProxy(id).client()
-        } catch (e: Exception) {
-            Logger.w(LOG_TAG_PROXY, "$TAG err get wg client info by id($id): ${e.message}")
-            null
-        }
-    }
+    suspend fun addRpnDns(id: String) = rpnController.addRpnDns(id)
 
-    suspend fun testRpnProxy(): Boolean {
-        if (!tunnel.isConnected) {
-            Logger.i(LOG_TAG_PROXY, "$TAG no tunnel, skip test rpn proxy")
-            return false
-        }
-        try {
-            val ippcsv = tunnel.proxies.rpn().testWin()
-            Logger.i(LOG_TAG_PROXY, "$TAG test rpn-win proxy: $ippcsv")
-            logEvent(Severity.LOW, "test rpn proxy", "test rpn-win proxy, $ippcsv")
-            return !ippcsv.isNullOrEmpty()
-        } catch (e: Exception) {
-            Logger.e(LOG_TAG_PROXY, "$TAG err test rpn-win proxy: ${e.message}")
-        }
-        return false
-    }
+    internal suspend fun addRpnProxyDns(id: String) = rpnController.addRpnProxyDns(id)
 
-    suspend fun getEntitlementDetails(prevBytes: ByteArray?, deviceId: String): RpnEntitlement? {
-        if (!tunnel.isConnected) {
-            Logger.i(LOG_TAG_PROXY, "$TAG no tunnel, skip get entitlement details")
-            return null
-        }
+    suspend fun refreshRpnProxy(id: String): Boolean = rpnController.refreshRpnProxy(id)
 
-        try {
-            val rpnEnt = tunnel.proxies.rpn().entitlementFrom(prevBytes,  Backend.RpnWin, deviceId)
-            Logger.i(LOG_TAG_PROXY, "$TAG entitlement details: $rpnEnt")
-            return rpnEnt
-        } catch (e: Exception) {
-            Logger.w(LOG_TAG_PROXY, "$TAG err get entitlement details: ${e.message}")
-            return null
-        }
+    suspend fun reconnectRpnProxy(id: String): Boolean = rpnController.reconnectRpnProxy(id)
 
-    }
-
-    suspend fun registerAndFetchWinIfNeeded(prevBytes: ByteArray? = null, deviceId: String): ByteArray? =
-        registerAndFetchWinIfNeeded(prevBytes, null, deviceId)
-
-    suspend fun registerAndFetchWinIfNeeded(prevBytes: ByteArray?, stateBytes: ByteArray?, deviceId: String): ByteArray? {
-        if (!tunnel.isConnected) {
-            Logger.e(LOG_TAG_PROXY, "$TAG no tunnel, skip register win(rpn)")
-            return null
-        }
-        try {
-            if (tunnel.proxies.rpn().win() != null) {
-                Logger.i(LOG_TAG_PROXY, "$TAG win(rpn) already registered")
-                return null
-            }
-        } catch (_: Exception) {
-            Logger.i(LOG_TAG_PROXY, "$TAG win(rpn) not registered, fall through")
-        }
-        return try {
-            val rpn = tunnel.proxies.rpn()
-            Logger.i(LOG_TAG_PROXY, "$TAG start win(rpn) reg, existing bytes size: ${prevBytes?.size}, device-len: ${deviceId.length}")
-            if (DEBUG) Logger.i(LOG_TAG_PROXY, "$TAG win(rpn) reg bytes: ${prevBytes?.toString()}")
-            val bytes = rpn.registerWin(prevBytes, stateBytes, deviceId, constructRpnOps())
-            Logger.i(LOG_TAG_PROXY, "$TAG win(rpn) registered, ${bytes?.size} bytes")
-            logEvent(Severity.MEDIUM, "register win(rpn)", "win(rpn) registered, ${bytes?.size} bytes")
-            bytes
-        } catch (e: Exception) {
-            Logger.e(LOG_TAG_PROXY, "$TAG err register win(rpn), prev: ${prevBytes?.size} bytes: ${e.message}", e)
-            logEvent(Severity.CRITICAL, "register win(rpn)", "error registering win(rpn): ${e.message}")
-            null
-        }
-    }
-
-    private fun constructRpnOps(): RpnOps {
-        val rpnOps = RpnOps()
-        val dnsConfig = persistentState.rpnDnsTunTypes
-        if (dnsConfig.isEmpty()) {
-            rpnOps.setDNSConfig(RpnProxyManager.DnsMode.DEFAULT.tunType)
-        } else {
-            rpnOps.setDNSConfig(dnsConfig)
-        }
-        rpnOps.excludeCCs = persistentState.rpnAutoExcludedCcs
-        // no need to check for config in AUTO mode
-        if (!persistentState.rpnConfigHandlingManual) {
-            Logger.v(LOG_TAG_PROXY, "$TAG, using default RpnOps config: $rpnOps")
-            return rpnOps
-        }
-
-        // for now remove the permanent config, always send false
-        // persistentState.rpnUsePermanentConfig is not used
-        rpnOps.setPermaCreds(false)
-        rpnOps.setRotateCreds(persistentState.rpnAlwaysChangeIdentity)
-        rpnOps.setPort(persistentState.rpnPort)
-        Logger.v(LOG_TAG_PROXY, "$TAG, using custom RpnOps config: $rpnOps")
-        return rpnOps
-    }
-
-    suspend fun addRpnDns(id: String) {
-        // The dns mode is selected from four predefined options (Default, Anti-Ad,
-        // Parental Control, Security). In the future, this will be replaced with
-        // a user configurable screen allowing users to choose custom blocklists.
-        // The selected configuration will then be reflected in the DNS URL used here.
-        // or a screen to choose multiple user-added dns as well.
-        addRpnProxyDns(id)
-    }
-
-    private suspend fun addRpnProxyDns(id: String) {
-        Logger.v(LOG_TAG_VPN, "$TAG addRpnProxyDns, id: $id")
-        try {
-            val p = tunnel.proxies.rpn().win().get(id)
-            if (p == null) {
-                Logger.w(LOG_TAG_VPN, "$TAG addRpnProxyDns; rpn proxy not found for id: $id")
-                return
-            }
-            installProxyDns(tunnel, p)
-            val type = persistentState.rpnDnsTunTypes
-            logEvent(
-                Severity.LOW,
-                "rpn dns($id) added",
-                "id: $id, selected: $type"
-            )
-        } catch (cancelled: kotlinx.coroutines.CancellationException) {
-            throw cancelled
-        } catch (e: Exception) {
-            Logger.e(LOG_TAG_VPN, "$TAG addRpnProxyDns: dns err;", e)
-            logEvent(
-                Severity.HIGH,
-                "rpn dns($id) error",
-                "error adding rpn dns, reason: ${e.message}"
-            )
-        }
-        Logger.v(LOG_TAG_VPN, "$TAG rpn addDnsProxyTransport done")
-    }
-
-    suspend fun refreshRpnProxy(id: String): Boolean {
-        if (!tunnel.isConnected) {
-            Logger.i(LOG_TAG_PROXY, "$TAG no tunnel, skip refresh rpn proxy")
-            return false
-        }
-
-        return try {
-            // if id is empty or AUTO, resolve to the current win proxy id from the tunnel
-            if (id.isEmpty() || id.equals(AUTO_SERVER_ID, true) || id == Backend.RpnWin) {
-                tunnel.proxies.rpn().win().refresh()
-            } else {
-                tunnel.proxies.rpn().win().get(id).refresh()
-            }
-            // refresh the dns resolvers regardless of split dns
-            refreshResolvers()
-            Logger.i(LOG_TAG_PROXY, "$TAG refreshed rpn proxy $id")
-            true
-        } catch (e: Exception) {
-            Logger.i(LOG_TAG_PROXY, "$TAG err refresh rpn proxies: ${e.message}")
-            false
-        }
-    }
-
-    suspend fun reconnectRpnProxy(id: String): Boolean {
-        if (!tunnel.isConnected) {
-            Logger.i(LOG_TAG_PROXY, "$TAG no tunnel, skip reconnect rpn proxy")
-            return true
-        }
-
-        return try {
-            // if id is empty or AUTO, resolve to the current win proxy id from the tunnel
-            val iid = if (id.isEmpty() || id.equals(AUTO_SERVER_ID, true)) tunnel.proxies.rpn().win().id() else id
-            Logger.vv(LOG_TAG_PROXY, "initiating reconnect for id: $iid")
-            val p = tunnel.proxies.rpn().win().fork(iid)
-            Logger.i(LOG_TAG_PROXY, "$TAG reconnected rpn proxy: ${p.id()}")
-            logEvent(Severity.LOW, "reconnect rpn proxy", "reconnected rpn proxy: ${p.id()}")
-            true
-        } catch (e: Exception) {
-            Logger.w(LOG_TAG_PROXY, "$TAG err reconnect rpn proxy: ${e.message}")
-            logEvent(
-                Severity.CRITICAL,
-                "reconnect rpn proxy",
-                "error reconnecting rpn proxy: ${e.message}"
-            )
-            false
-        }
-    }
-
-    suspend fun isWinRegistered(): Boolean {
-        if (!tunnel.isConnected) {
-            Logger.i(LOG_TAG_PROXY, "$TAG no tunnel, skip is win(rpn) registered")
-            return false
-        }
-        return try {
-            val res = tunnel.proxies.rpn().win() != null
-            Logger.i(LOG_TAG_PROXY, "$TAG is win(rpn) registered? $res")
-            res
-        } catch (_: Exception) {
-            false
-        }
-    }
+    suspend fun isWinRegistered(): Boolean = rpnController.isWinRegistered()
 
     /**
      * Returns the proxy ID of the current WIN proxy as reported by the tunnel
@@ -2420,226 +1485,29 @@ class GoVpnAdapter(
      * lookups always target the real, live proxy entry.
      * Returns null when the tunnel is not connected or win is not registered.
      */
-    suspend fun getWinProxyId(): String? {
-        if (!tunnel.isConnected) {
-            Logger.i(LOG_TAG_PROXY, "$TAG no tunnel, skip get win proxy id")
-            return null
-        }
-        return try {
-            val id = tunnel.proxies.rpn().win().id()
-            id
-        } catch (e: Exception) {
-            Logger.w(LOG_TAG_PROXY, "$TAG err get win proxy id: ${e.message}")
-            null
-        }
-    }
+    suspend fun getWinProxyId(): String? = rpnController.getWinProxyId()
 
-    suspend fun getWinIdentifier(): String? {
-        if (!tunnel.isConnected) {
-            Logger.i(LOG_TAG_PROXY, "$TAG no tunnel, skip get win(rpn)")
-            return null
-        }
+    suspend fun getWinIdentifier(): String? = rpnController.getWinIdentifier()
 
-        try {
-            return tunnel.proxies.rpn().win().who()
-        } catch (e: Exception) {
-            Logger.w(LOG_TAG_PROXY, "$TAG err get win(rpn): ${e.message}")
-            return null
-        }
-    }
+    suspend fun getWinByKey(key: String): Proxy? = rpnController.getWinByKey(key)
 
-    suspend fun getWinByKey(key: String): Proxy? {
-        if (!tunnel.isConnected) {
-            Logger.i(LOG_TAG_PROXY, "$TAG no tunnel, skip get win(rpn) by key")
-            return null
-        }
-        if (key.isEmpty() || key.equals(AUTO_SERVER_ID, true) || key == Backend.RpnWin) {
-            return try {
-                tunnel.proxies.rpn().win()
-            } catch (e: Exception) {
-                Logger.w(LOG_TAG_PROXY, "$TAG err get win(rpn): ${e.message}")
-                null
-            }
-        }
-        return try {
-            val win = tunnel.proxies.rpn().win().get(key)
-            Logger.i(LOG_TAG_PROXY, "$TAG win(rpn) found by key: $key")
-            win
-        } catch (e: Exception) {
-            Logger.e(LOG_TAG_PROXY, "$TAG err get win(rpn) by key($key): ${e.message}")
-            null
-        }
-    }
+    suspend fun getActiveWinKidsProxies(): Set<String> = rpnController.getActiveWinKidsProxies()
 
-    suspend fun getActiveWinKidsProxies(): Set<String> {
-        if (!tunnel.isConnected) {
-            Logger.i(LOG_TAG_PROXY, "$TAG no tunnel, skip get active win(rpn) proxies")
-            return emptySet()
-        }
+    suspend fun initiateRpnPing(id: String): Boolean = rpnController.initiateRpnPing(id)
 
-        return try {
-            val kids = tunnel.proxies.rpn().win().kids()
-            val set: MutableSet<String> = mutableSetOf()
-            if (kids.len() > 0 ) {
-                for (i in 0 until kids.len()) {
-                    set.add(kids.get(i).key)
-                }
-            }
-            Logger.d(LOG_TAG_PROXY, "$TAG active win(rpn) proxies: $set")
-            set
-        } catch (e: Exception) {
-            Logger.w(LOG_TAG_PROXY, "$TAG err get active win(rpn) proxies: ${e.message}")
-            emptySet()
-        }
-    }
+    suspend fun getWinExpiryTs(): Long? = rpnController.getWinExpiryTs()
 
-    suspend fun initiateRpnPing(id: String): Boolean {
-        if (!tunnel.isConnected) {
-            Logger.i(LOG_TAG_PROXY, "$TAG no tunnel, skip ping win(rpn) proxy by id")
-            return false
-        }
-        if (id.isEmpty() || id.equals(AUTO_SERVER_ID, true) || id == Backend.RpnWin) {
-            return try {
-                tunnel.proxies.rpn().win().ping()
-                true
-            } catch (e: Exception) {
-                Logger.w(LOG_TAG_PROXY, "$TAG err get win(rpn): ${e.message}")
-                false
-            }
-        }
-        return try {
-            tunnel.proxies.rpn().win().get(id).ping()
-            true
-        } catch (e: Exception) {
-            Logger.e(LOG_TAG_PROXY, "$TAG err ping win(rpn) proxy by id($id): ${e.message}")
-            false
-        }
-    }
+    suspend fun updateWin(): ByteArray? = rpnController.updateWin()
 
-    suspend fun getWinExpiryTs(): Long? {
-        if (!tunnel.isConnected) {
-            Logger.i(LOG_TAG_PROXY, "$TAG no tunnel, skip fetching win(rpn) expires")
-            return null
-        }
-        try {
-            return tunnel.proxies.rpn().win().expires()
-        } catch (e: Exception) {
-            Logger.e(LOG_TAG_PROXY, "$TAG err get win(rpn) expires: ${e.message}")
-            return null
-        }
-    }
+    suspend fun onRpnOptsChange() = rpnController.onRpnOptsChange()
 
-    suspend fun updateWin(): ByteArray? {
-        if (!tunnel.isConnected) {
-            Logger.i(LOG_TAG_PROXY, "$TAG no tunnel, skip update win(rpn)")
-            return null
-        }
-        val rpn: RpnProxy? = try {
-            tunnel.proxies.rpn().win()
-        } catch (e: Exception) {
-            Logger.w(LOG_TAG_PROXY, "$TAG err get win(rpn) for update: ${e.message}")
-            null
-        }
-        return try {
-            val bytes = rpn?.update(constructRpnOps())
-            Logger.i(LOG_TAG_PROXY, "$TAG updated win(rpn), ${bytes?.size} bytes")
-            logEvent(Severity.MEDIUM, "update win(rpn)", "win(rpn) updated, ${bytes?.size} bytes")
-            bytes
-        } catch (e: Exception) {
-            Logger.e(LOG_TAG_PROXY, "$TAG err update win(rpn): ${e.message}", e)
-            logEvent(Severity.CRITICAL, "update win(rpn)", "error updating win(rpn): ${e.message}")
-            null
-        }
-    }
+    suspend fun stopRpnProxy(): Boolean = rpnController.stopRpnProxy()
 
-    suspend fun onRpnOptsChange() {
-        if (!RpnProxyManager.isRpnActive()) {
-            Logger.i(LOG_TAG_PROXY, "$TAG rpn dns change, rpn not active")
-            return
-        }
+    suspend fun addNewWinServer(key: String): Pair<Boolean, String> = rpnController.addNewWinServer(key)
 
-        try {
-            // update win will fetch the new dns config from persistent state and apply it to the
-            // win proxy, these updates will not return the bytes like the manual call
-            // so it's safe to ignore the return value here
-            updateWin()
-        } catch (e: Exception) {
-            Logger.e(LOG_TAG_PROXY, "$TAG err on rpn dns change: ${e.message}")
-        }
-    }
+    internal suspend fun addNewWinServerLocked(key: String, isCurrent: suspend () -> Boolean = { true }): Pair<Boolean, String> = rpnController.addNewWinServerLocked(key, isCurrent)
 
-    suspend fun stopRpnProxy(): Boolean {
-        if (!tunnel.isConnected) {
-            Logger.i(LOG_TAG_PROXY, "$TAG no tunnel, skip stop win(rpn) proxy")
-            return false
-        }
-
-        return try {
-            tunnel.proxies.rpn().win().stop()
-            Logger.i(LOG_TAG_PROXY, "$TAG stopped win(rpn) proxy")
-            logEvent(Severity.HIGH, "stop win(rpn) proxy", "stopped win(rpn) proxy")
-            true
-        } catch (e: Exception) {
-            Logger.e(LOG_TAG_PROXY, "$TAG err stop win(rpn) proxy: ${e.message}", e)
-            logEvent(Severity.CRITICAL, "stop win(rpn) proxy", "error stopping win(rpn) proxy: ${e.message}")
-            false
-        }
-    }
-
-    suspend fun addNewWinServer(key: String): Pair<Boolean, String> = proxyRecovery().mutate {
-        addNewWinServerLocked(key)
-    }
-
-    private suspend fun addNewWinServerLocked(key: String, isCurrent: suspend () -> Boolean = { true }): Pair<Boolean, String> {
-        if (!tunnel.isConnected) {
-            Logger.i(LOG_TAG_PROXY, "$TAG no tunnel, skip add new win(rpn) server")
-            return Pair(false, "No tunnel connected")
-        }
-        if (key.isEmpty()) {
-            Logger.w(LOG_TAG_PROXY, "$TAG empty country code for new win(rpn) server")
-            return Pair(false, "Empty country code for server")
-        }
-        return try {
-            // skip auto, as it will be already added while registering win
-            if (key.equals(AUTO_SERVER_ID, true)) {
-                Logger.w(LOG_TAG_PROXY, "$TAG auto server id, skipping add")
-                return Pair(true, "Already added")
-            }
-
-            val win = tunnel.proxies.rpn().win()
-
-            val alreadyAdded = win.has(key)
-            if (alreadyAdded) {
-                Logger.i(LOG_TAG_PROXY, "$TAG already added win(rpn) server: $key")
-                return Pair(true, "Already added server: $key")
-            }
-
-            val kids = win.kids()
-            val prevServerCount = kids?.len() ?: 0
-            if (prevServerCount >= RpnProxyManager.MAX_WIN_SERVERS) {
-                Logger.w(LOG_TAG_PROXY, "$TAG max win servers reached: $prevServerCount, skipping add")
-                return Pair(false, "Max servers reached: $prevServerCount, skipping add")
-            }
-            Logger.i(LOG_TAG_PROXY, "$TAG kids: $kids")
-
-            Logger.d(LOG_TAG_PROXY, "$TAG init add new win(rpn) server: $key")
-            if (!isCurrent()) return Pair(false, "Server selection changed during recovery")
-            val res = win.fork(key)
-            logEvent(Severity.MEDIUM, "add new win(rpn) server", "Added new server: $key, id? ${res.id()}")
-            return Pair(true, "Added new server: $key")
-        } catch (cancelled: kotlinx.coroutines.CancellationException) {
-            throw cancelled
-        } catch (e: Exception) {
-            Logger.e(LOG_TAG_PROXY, "$TAG err add new win(rpn) server: ${e.message}", e)
-            logEvent(Severity.CRITICAL, "add new win(rpn) server", "Error adding new server: ${e.message}")
-            Pair(false, e.message ?: "Error adding new server")
-        }
-    }
-
-    suspend fun handleOnRpnAddedOrUpdated(id: String) {
-        addRpnDns(id)
-        handleRpnHop(id)
-    }
+    suspend fun handleOnRpnAddedOrUpdated(id: String) = rpnController.handleOnRpnAddedOrUpdated(id)
 
     suspend fun handleOnProxyRemoved(id: String): Boolean {
         // for now, it's enough to remove the dns transport, the hop is automatically taken
@@ -2648,245 +1516,33 @@ class GoVpnAdapter(
         return removeResolver(id)
     }
 
-    suspend fun handleRpnHop(hopId: String, configChanged: Boolean = false): Pair<Boolean, String> =
-        proxyRecovery().mutate { handleRpnHopLocked(hopId, configChanged) }
+    suspend fun handleRpnHop(hopId: String, configChanged: Boolean = false): Pair<Boolean, String> = rpnController.handleRpnHop(hopId, configChanged)
 
-    private suspend fun handleRpnHopLocked(hopId: String, configChanged: Boolean): Pair<Boolean, String> {
-        val config = RpnProxyManager.getCountryConfigByKey(hopId)
-        if (config == null) {
-            Logger.w(LOG_TAG_PROXY, "$TAG no rpn config found for hop id: $hopId")
-            return Pair(false, "No rpn config found for hop id: $hopId")
-        }
-        return if (config.hopEnabled) {
-            addRpnHop(hopId)
-        } else if (configChanged){
-            val rpnWinId = Backend.RpnWin + hopId
-            removeHopLocked(rpnWinId)
-        } else {
-            Logger.i(LOG_TAG_PROXY, "$TAG hop not enabled for $hopId, skipping add/remove")
-            Pair(true, "Hop not enabled, skipping add/remove")
-        }
-    }
+    internal suspend fun handleRpnHopLocked(hopId: String, configChanged: Boolean): Pair<Boolean, String> = rpnController.handleRpnHopLocked(hopId, configChanged)
 
-    private suspend fun addRpnHop(hopId: String): Pair<Boolean, String> {
-        // assumption: by this time the add call should have happened
-        val origin = getWinProxyId()
-        if (origin.isNullOrEmpty()) {
-            Logger.w(LOG_TAG_VPN, "$TAG addRpnHop; no origin win proxy id found, skip add hop for $hopId")
-            return Pair(false, "No origin win proxy id found, cannot add hop")
-        }
-        val win = tunnel.proxies.rpn().win()
-        Logger.vv(LOG_TAG_VPN, "$TAG addRpnHop; hopId: $hopId")
-        // see if the id which is passed is already in the list, if not no need to proceed
-        if (!win.has(hopId)) {
-            Logger.i(LOG_TAG_VPN, "$TAG addRpnHop; no hop found for $origin")
-            return Pair(false, "No hop found for $origin")
-        }
-        // TODO: see if the hop is already added, if so no need to redo this
-        try {
-            val rpnWinId = Backend.RpnWin + hopId
-            tunnel.proxies.hop(rpnWinId, origin)
-            logEvent(Severity.LOW, "set hop", "set hop for $origin -> $rpnWinId")
-            Logger.i(LOG_TAG_VPN, "$TAG addRpnHop; new hop for $origin -> $rpnWinId")
-            return Pair(true, "Set hop for $origin -> $hopId")
-        } catch (e: Exception) {
-            Logger.e(LOG_TAG_VPN, "$TAG addRpnHop; err setting hop for $origin -> $hopId; ${e.message}")
-            showHopFailureNotification(origin, hopId, err = e.message)
-            logEvent(Severity.HIGH, "set hop error", "error setting hop for $origin -> $hopId, reason: ${e.message}")
-            return Pair(false, "Error setting hop: ${e.message}")
-        }
-    }
+    internal suspend fun addRpnHop(hopId: String): Pair<Boolean, String> = rpnController.addRpnHop(hopId)
 
-    suspend fun removeWinServer(key: String): Pair<Boolean, String> = proxyRecovery().mutate {
-        removeWinServerLocked(key)
-    }
+    suspend fun removeWinServer(key: String): Pair<Boolean, String> = rpnController.removeWinServer(key)
 
-    private suspend fun removeWinServerLocked(key: String): Pair<Boolean, String> {
-        if (!tunnel.isConnected) {
-            Logger.i(LOG_TAG_PROXY, "$TAG no tunnel, skip remove win(rpn) server")
-            return Pair(false, "No tunnel connected")
-        }
-        if (key.isEmpty()) {
-            Logger.w(LOG_TAG_PROXY, "$TAG empty country code for remove win(rpn) server")
-            return Pair(false, "Empty country code for server")
-        }
-        // AUTO is the base win proxy and cannot be removed via purge
-        if (key.equals(AUTO_SERVER_ID, true)) {
-            Logger.w(LOG_TAG_PROXY, "$TAG auto server cannot be removed, skipping")
-            return Pair(false, "Auto server cannot be removed")
-        }
-        return try {
-            val win = tunnel.proxies.rpn().win()
-            val res = win.purge(key)
-            Logger.i(LOG_TAG_PROXY, "$TAG remove win(rpn) server: $res")
-            logEvent(Severity.MEDIUM, "remove win(rpn) server", "Removed server: $key")
-            return Pair(true, "Removed server: $key")
-        } catch (e: Exception) {
-            Logger.e(LOG_TAG_PROXY, "$TAG err remove win(rpn) server: ${e.message}", e)
-            logEvent(Severity.CRITICAL, "remove win(rpn) server", "Error removing server: ${e.message}")
-            Pair(false, e.message ?: "Error removing server")
-        }
-    }
+    internal suspend fun removeWinServerLocked(key: String): Pair<Boolean, String> = rpnController.removeWinServerLocked(key)
 
-    // Generated RPN JNI accessor declares Exception.
-    @Suppress("TooGenericExceptionCaught")
-    suspend fun getActiveEntitlement(): RpnEntitlement? = try {
-        if (tunnel.isConnected) tunnel.proxies.rpn().win()?.entitlement() else null
-    } catch (cancelled: kotlinx.coroutines.CancellationException) {
-        throw cancelled
-    } catch (error: Exception) {
-        Logger.w(LOG_TAG_PROXY, "$TAG active entitlement unavailable", error)
-        null
-    }
+    suspend fun getActiveEntitlement(): RpnEntitlement? = rpnController.getActiveEntitlement()
 
-    suspend fun unregisterWin(): Boolean {
-        proxyRecovery().invalidate()
-        if (!tunnel.isConnected) {
-            Logger.i(LOG_TAG_PROXY, "$TAG no tunnel, skip unregister win(rpn)")
-            return false
-        }
-        return try {
-            val rpn = tunnel.proxies.rpn()
-            // remove all the dns resolvers when unregistered
-            val kids = rpn.win().kids()
-            Logger.vv(LOG_TAG_PROXY, "$TAG unregister win, kids: $kids")
-            if (kids.len() > 0) {
-                for (i in 0 until kids.len()) {
-                    try {
-                        removeResolver(kids.get(i).key)
-                    } catch (_: Exception) { }
-                }
-            }
-            val res = rpn.unregisterWin()
-            Logger.i(LOG_TAG_PROXY, "$TAG unregister win(rpn): $res")
-            logEvent(Severity.MEDIUM, "unregister win(rpn)", "unregister win(rpn): $res")
-            res
-        } catch (e: Exception) {
-            Logger.e(LOG_TAG_PROXY, "$TAG err unregister win(rpn): ${e.message}")
-            logEvent(Severity.CRITICAL, "unregister win(rpn)", "error unregistering win(rpn): ${e.message}")
-            false
-        }
-    }
+    suspend fun unregisterWin(): Boolean = rpnController.unregisterWin()
 
-    suspend fun setRpnAutoMode(): Boolean {
-        if (!tunnel.isConnected) {
-            Logger.i(LOG_TAG_PROXY, "$TAG no tunnel, skip set rpn auto mode")
-            return false
-        }
-        if (!RpnProxyManager.isRpnEnabled()) {
-            Logger.i(LOG_TAG_PROXY, "$TAG rpn is not enabled, skip set rpn auto mode")
-            return false
-        }
-        return try {
-            val mode = RpnProxyManager.RpnTunMode.getTunModeForAuto()
-            val prev = Settings.setAutoMode(mode)
+    suspend fun setRpnAutoMode(): Boolean = rpnController.setRpnAutoMode()
 
-            if (mode == prev) return false
+    suspend fun isProxyReachable(proxyId: String, csv: String): Boolean = rpnController.isProxyReachable(proxyId, csv)
 
-            if (!RpnProxyManager.rpnMode().isNone()) { // reset if mode is anti-censorship/hide ip
-                // set dial strategy to split_auto and retry to retry_after_split regardless
-                // of what is set in the settings
-                val dialMode = DialStrategies.SPLIT_AUTO.mode
-                val retryMode = RetryStrategies.RETRY_AFTER_SPLIT.mode
-                setDialStrategy(mode = dialMode, retry = retryMode)
-            } else {
-                // set dial strategy to default values
-                setDialStrategy()
-            }
-            Logger.i(LOG_TAG_PROXY, "$TAG set auto mode to: $mode, prev? $prev")
-            true
-        } catch (e: Exception) {
-            Logger.e(LOG_TAG_PROXY, "$TAG err set rpn auto mode: ${e.message}", e)
-            false
-        }
-    }
+    suspend fun isRpnReachable(csv: String): Boolean = rpnController.isRpnReachable(csv)
 
-    // JNI reports checked native failures without a narrower Kotlin exception contract.
-    @Suppress("TooGenericExceptionCaught")
-    suspend fun isProxyReachable(proxyId: String, csv: String): Boolean {
-        if (!tunnel.isConnected) return false
-        return try {
-            tunnel.proxies.getProxy(proxyId).router().reaches(csv)
-        } catch (cancelled: kotlinx.coroutines.CancellationException) {
-            throw cancelled
-        } catch (error: Exception) {
-            Logger.w(LOG_TAG_PROXY, "$TAG reachability failed for $proxyId", error)
-            false
-        }
-    }
+    suspend fun registerSeProxyIfNeeded() = rpnController.registerSeProxyIfNeeded()
 
-    suspend fun isRpnReachable(csv: String): Boolean {
-        if (!tunnel.isConnected) {
-            Logger.i(LOG_TAG_PROXY, "$TAG no tunnel, skip ping rpn proxy")
-            return false
-        }
-        return try {
-            val res = tunnel.proxies.rpn().win().router().reaches(csv)
-            Logger.i(LOG_TAG_PROXY, "$TAG ping rpn? ($csv) $res")
-            res
-        } catch (e: Exception) {
-            Logger.w(LOG_TAG_PROXY, "$TAG err ping rpn: ${e.message}")
-            false
-        }
-    }
+    suspend fun setFloodWgMode() = wireguardHopController.setFloodWgMode()
 
-    suspend fun registerSeProxyIfNeeded() {
-        if (!persistentState.autoProxyEnabled) return
+    suspend fun unregisterSeProxyIfNeeded() = rpnController.unregisterSeProxyIfNeeded()
 
-        if (!tunnel.isConnected) {
-            Logger.e(LOG_TAG_PROXY, "$TAG no tunnel, skip register se proxy")
-            return
-        }
-    }
-
-    suspend fun setFloodWgMode() {
-        if (!tunnel.isConnected) {
-            Logger.e(LOG_TAG_VPN, "$TAG no tunnel, skip set flood wg mode")
-            return
-        }
-        try {
-            Intra.floodWireGuard(persistentState.floodWireGuard)
-            Logger.i(LOG_TAG_VPN, "$TAG set flood wg mode: ${persistentState.floodWireGuard}")
-            logEvent(
-                Severity.LOW,
-                "tun: set flood wg mode",
-                "Set flood wg mode to ${persistentState.floodWireGuard}"
-            )
-        } catch (e: Exception) {
-            Logger.e(LOG_TAG_VPN, "$TAG err set flood wg mode: ${e.message}", e)
-        }
-    }
-
-    suspend fun unregisterSeProxyIfNeeded() {
-        if (!tunnel.isConnected) {
-            Logger.e(LOG_TAG_PROXY, "$TAG no tunnel, skip unregister se proxy")
-            return
-        }
-    }
-
-    suspend fun setExperimentalWireGuardSettings(value: Boolean = persistentState.nwEngExperimentalFeatures) {
-        if (!tunnel.isConnected) {
-            Logger.e(LOG_TAG_VPN, "$TAG no tunnel, skip set experimental settings")
-            return
-        }
-        try {
-            // modified from overall experimental settings to only wireguard experimental settings
-            Intra.experimentalWireGuard(value)
-            Logger.i(LOG_TAG_VPN, "$TAG set experimental settings: $value")
-            logEvent(
-                Severity.LOW,
-                "Set experimental settings",
-                "Set experimental settings to $value"
-            )
-        } catch (e: Exception) {
-            Logger.e(LOG_TAG_VPN, "$TAG err set experimental settings: ${e.message}", e)
-            logEvent(
-                Severity.HIGH,
-                "Set experimental settings failed",
-                "Failed to set experimental settings to $value: ${e.message}"
-            )
-        }
-    }
+    suspend fun setExperimentalWireGuardSettings(value: Boolean = persistentState.nwEngExperimentalFeatures) = wireguardHopController.setExperimentalWireGuardSettings(value)
 
     suspend fun setAutoDialsParallel(value: Boolean = persistentState.autoDialsParallel) {
         if (!tunnel.isConnected) {
@@ -2971,47 +1627,9 @@ class GoVpnAdapter(
         }
     }
 
-    suspend fun createHop(origin: String, hop: String): Pair<Boolean, String> = proxyRecovery().mutate { createHopLocked(origin, hop) }
+    suspend fun createHop(origin: String, hop: String): Pair<Boolean, String> = wireguardHopController.createHop(origin, hop)
 
-    private suspend fun createHopLocked(origin: String, hop: String): Pair<Boolean, String> {
-        if (!tunnel.isConnected) {
-            Logger.e(LOG_TAG_VPN, "$TAG createHop; no tunnel, skip create hop")
-            logEvent(
-                Severity.CRITICAL,
-                "Hop creation failed",
-                "Failed to create hop from $origin to $hop: no tunnel"
-            )
-            return Pair(false, "no tunnel")
-        }
-        // to remove hop there is a separate method, so no need to check for empty
-        if (hop.isEmpty()) {
-            Logger.i(LOG_TAG_VPN, "$TAG createHop; hop is empty, returning")
-            logEvent(
-                Severity.MEDIUM,
-                "Hop creation failed",
-                "Failed to create hop from $origin to $hop: hop is empty"
-            )
-            return Pair(false, "hop is empty")
-        }
-        return try {
-            Logger.i(LOG_TAG_VPN, "$TAG create hop: $origin, hop: $hop")
-            tunnel.proxies.hop(hop, origin)
-            logEvent(
-                Severity.LOW,
-                "Hop created",
-                "Created hop from $origin to $hop"
-            )
-            Pair(true, context.getString(R.string.config_add_success_toast))
-        } catch (e: Exception) {
-            Logger.e(LOG_TAG_VPN, "$TAG err create hop: ${e.message}", e)
-            logEvent(
-                Severity.HIGH,
-                "Hop creation failed",
-                "Failed to create hop from $origin to $hop: ${e.message}"
-            )
-            Pair(false, e.message ?: "Hop creation failed")
-        }
-    }
+    internal suspend fun createHopLocked(origin: String, hop: String): Pair<Boolean, String> = wireguardHopController.createHopLocked(origin, hop)
 
     suspend fun addMultipleDnsAsPlus() {
         if (!tunnel.isConnected) {
@@ -3209,11 +1827,11 @@ class GoVpnAdapter(
         }
     }
 
-    private fun logEvent(severity: Severity, msg: String, details: String) {
+    internal fun logEvent(severity: Severity, msg: String, details: String) {
         eventLogger.log(EventType.TUN_UPDATE, severity, msg, EventSource.VPN, false, details)
     }
 
-    private fun ui(f: suspend () -> Unit) {
+    internal fun ui(f: suspend () -> Unit) {
         externalScope.launch(Dispatchers.Main) { f() }
     }
 }

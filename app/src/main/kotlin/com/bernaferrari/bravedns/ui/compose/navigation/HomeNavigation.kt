@@ -86,7 +86,7 @@ fun HomeScreenRoot(
             val core = dependencies.core
             homeTabEntries(nav, latestHomeUiState, dependencies.protection, core.persistentState)
             appsEntries(nav, core.eventLogger, dependencies.apps)
-            activityEntries(nav, activityView, core, dependencies.activity)
+            activityEntries(nav, activityView, core)
             settingsEntries(nav, core, dependencies.settings, latestAboutUiState)
             diagnosticsEntries(nav, core, dependencies.diagnostics)
             dnsEntries(nav, core, dependencies.dns)

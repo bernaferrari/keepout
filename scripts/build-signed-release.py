@@ -25,11 +25,14 @@ def tool(name: str) -> Path:
 def main() -> None:
     channel = os.environ.get("RELEASE_CHANNEL", "fdroid")
     version = os.environ.get("VERSION_CODE", "")
+    version_name = os.environ.get("VERSION_NAME", "1")
     certificate = os.environ.get("EXPECTED_CERT_SHA256", "").replace(":", "").lower()
     if channel not in {"fdroid", "play", "website"}:
         raise ValueError("Invalid release channel")
     if not re.fullmatch(r"[1-9][0-9]{0,6}", version):
         raise ValueError("VERSION_CODE must be between 1 and 9,999,999")
+    if not re.fullmatch(r"[0-9A-Za-z._+-]{1,64}", version_name):
+        raise ValueError("VERSION_NAME must match ^[0-9A-Za-z._+-]{1,64}$")
     if not re.fullmatch(r"[a-f0-9]{64}", certificate):
         raise ValueError("Expected certificate must be a SHA-256 digest")
     if any(not os.environ.get(name) for name in SECRETS):
@@ -49,16 +52,16 @@ def main() -> None:
         ], capture_output=True)
         if certificate_result.returncode or hashlib.sha256(certificate_result.stdout).hexdigest() != certificate:
             raise ValueError("Keystore certificate does not match the expected signer")
-        build_and_sign(channel, version, certificate, workspace, keystore, build_environment)
+        build_and_sign(channel, version, version_name, certificate, workspace, keystore, build_environment)
     print(f"Signed artifacts verified at app/build/outputs/signed-release/{channel}; nothing was published")
 
 
-def build_and_sign(channel, version, certificate, workspace, keystore, build_environment):
+def build_and_sign(channel, version, version_name, certificate, workspace, keystore, build_environment):
     tasks = [f":app:assemble{channel.title()}Release"]
     if channel == "play":
         tasks.append(":app:bundlePlayRelease")
     subprocess.run([
-        str(ROOT / "gradlew"), *tasks, f"-PVERSION_CODE={version}",
+        str(ROOT / "gradlew"), *tasks, f"-PVERSION_CODE={version}", f"-PVERSION_NAME={version_name}",
         "--no-daemon", "--console=plain",
     ], cwd=ROOT, env=build_environment, check=True)
     source = ROOT / f"app/build/outputs/apk/{channel}/release"
@@ -77,10 +80,13 @@ def build_and_sign(channel, version, certificate, workspace, keystore, build_env
         ], capture_output=True)
         if result.returncode:
             raise ValueError("APK signing failed; check the supplied signing credentials")
-    subprocess.run([
+    verify_arguments = [
         sys.executable, str(ROOT / "scripts/verify-release-apks.py"), str(output),
-        "--version-code", version, "--expected-cert", certificate,
-    ], env=build_environment, check=True)
+        "--version-code", version, "--version-name", version_name, "--expected-cert", certificate,
+    ]
+    if channel == "fdroid":
+        verify_arguments.append("--forbid-play-billing")
+    subprocess.run(verify_arguments, env=build_environment, check=True)
 
 
     if channel == "play":

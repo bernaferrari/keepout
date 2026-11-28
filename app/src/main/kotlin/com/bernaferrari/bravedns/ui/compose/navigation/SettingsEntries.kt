@@ -37,6 +37,7 @@ import com.bernaferrari.bravedns.ui.compose.settings.LoggingSettingsScreen
 import com.bernaferrari.bravedns.ui.compose.settings.MiscSettingsScreen
 import com.bernaferrari.bravedns.ui.compose.settings.PingTestScreen
 import com.bernaferrari.bravedns.ui.compose.settings.TunnelSettingsScreen
+import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * The Settings tab: its searchable hub and the screens it opens (firewall, network, other
@@ -115,14 +116,14 @@ internal fun EntryProviderScope<NavKey>.diagnosticsEntries(
 ) {
     entry<RethinkRoute.Events> {
         EventsScreen(
-            viewModel = diagnostics.eventsViewModel,
+            viewModel = koinViewModel(),
             eventDao = diagnostics.eventDao,
             onBackClick = { nav.popBackStack() }
         )
     }
     entry<RethinkRoute.ConsoleLogs> {
         ConsoleLogScreen(
-            viewModel = diagnostics.consoleLogViewModel,
+            viewModel = koinViewModel(),
             consoleLogRepository = diagnostics.consoleLogRepository,
             persistentState = core.persistentState,
             onShareClick = diagnostics.onShareConsoleLogs,

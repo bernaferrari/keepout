@@ -16,8 +16,9 @@
 package com.bernaferrari.bravedns.rpnproxy
 
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule
-import com.android.billingclient.api.BillingClient
-import com.android.billingclient.api.Purchase
+import com.bernaferrari.bravedns.iab.BillingProductType
+import com.bernaferrari.bravedns.iab.BillingPurchaseRecord
+import com.bernaferrari.bravedns.iab.BillingPurchaseState
 import com.bernaferrari.bravedns.database.SubscriptionStatus
 import com.bernaferrari.bravedns.database.SubscriptionStatusRepository
 import com.bernaferrari.bravedns.iab.PurchaseDetail
@@ -552,7 +553,7 @@ class SubscriptionStateMachineV2Test : KoinTest {
         repeat(2) {
             machine.reconcileWithPlayBilling(
                 purchases = emptyList(),
-                queriedProductType = BillingClient.ProductType.SUBS
+                queriedProductType = BillingProductType.SUBS
             )
         }
 
@@ -573,7 +574,7 @@ class SubscriptionStateMachineV2Test : KoinTest {
         repeat(3) {
             machine.reconcileWithPlayBilling(
                 purchases = emptyList(),
-                queriedProductType = BillingClient.ProductType.SUBS
+                queriedProductType = BillingProductType.SUBS
             )
         }
 
@@ -596,7 +597,7 @@ class SubscriptionStateMachineV2Test : KoinTest {
         repeat(3) {
             machine.reconcileWithPlayBilling(
                 purchases = emptyList(),
-                queriedProductType = BillingClient.ProductType.SUBS
+                queriedProductType = BillingProductType.SUBS
             )
         }
 
@@ -612,7 +613,7 @@ class SubscriptionStateMachineV2Test : KoinTest {
 
         machine.reconcileWithPlayBilling(
             purchases = emptyList(),
-            queriedProductType = BillingClient.ProductType.INAPP
+            queriedProductType = BillingProductType.INAPP
         )
 
         coVerify(exactly = 0) { mockRepository.upsert(any()) }
@@ -628,7 +629,7 @@ class SubscriptionStateMachineV2Test : KoinTest {
         val purchase = makeMockPurchase(
             productId      = STD_PRODUCT,
             purchaseToken  = token,
-            purchaseState  = Purchase.PurchaseState.PURCHASED,
+            purchaseState  = BillingPurchaseState.PURCHASED,
             isAcknowledged = true,
             isAutoRenewing = true
         )
@@ -639,7 +640,7 @@ class SubscriptionStateMachineV2Test : KoinTest {
         machine.reconcileWithPlayBilling(
             purchases         = listOf(purchase),
             purchaseExpiryMap = mapOf(token to expiry),
-            queriedProductType = BillingClient.ProductType.SUBS
+            queriedProductType = BillingProductType.SUBS
         )
         delay(100)
 
@@ -655,7 +656,7 @@ class SubscriptionStateMachineV2Test : KoinTest {
         val purchase = makeMockPurchase(
             productId      = STD_PRODUCT,
             purchaseToken  = token,
-            purchaseState  = Purchase.PurchaseState.PURCHASED,
+            purchaseState  = BillingPurchaseState.PURCHASED,
             isAcknowledged = true,
             isAutoRenewing = false  // cancelled but still in billing period
         )
@@ -667,7 +668,7 @@ class SubscriptionStateMachineV2Test : KoinTest {
         machine.reconcileWithPlayBilling(
             purchases         = listOf(purchase),
             purchaseExpiryMap = mapOf(token to expiry),
-            queriedProductType = BillingClient.ProductType.SUBS
+            queriedProductType = BillingProductType.SUBS
         )
         delay(100)
 
@@ -685,7 +686,7 @@ class SubscriptionStateMachineV2Test : KoinTest {
         val purchase = makeMockPurchase(
             productId      = STD_PRODUCT,
             purchaseToken  = "tok-pending",
-            purchaseState  = Purchase.PurchaseState.PENDING,
+            purchaseState  = BillingPurchaseState.PENDING,
             isAcknowledged = false,
             isAutoRenewing = false
         )
@@ -695,7 +696,7 @@ class SubscriptionStateMachineV2Test : KoinTest {
 
         machine.reconcileWithPlayBilling(
             purchases          = listOf(purchase),
-            queriedProductType = BillingClient.ProductType.SUBS
+            queriedProductType = BillingProductType.SUBS
         )
         delay(100)
 
@@ -709,7 +710,7 @@ class SubscriptionStateMachineV2Test : KoinTest {
         val purchase = makeMockPurchase(
             productId      = STD_PRODUCT,
             purchaseToken  = "tok-unack",
-            purchaseState  = Purchase.PurchaseState.PURCHASED,
+            purchaseState  = BillingPurchaseState.PURCHASED,
             isAcknowledged = false,  // not yet acknowledged
             isAutoRenewing = true
         )
@@ -719,7 +720,7 @@ class SubscriptionStateMachineV2Test : KoinTest {
 
         machine.reconcileWithPlayBilling(
             purchases          = listOf(purchase),
-            queriedProductType = BillingClient.ProductType.SUBS
+            queriedProductType = BillingProductType.SUBS
         )
         delay(100)
 
@@ -735,7 +736,7 @@ class SubscriptionStateMachineV2Test : KoinTest {
         val purchase = makeMockPurchase(
             productId      = STD_PRODUCT,
             purchaseToken  = token,
-            purchaseState  = Purchase.PurchaseState.PURCHASED,
+            purchaseState  = BillingPurchaseState.PURCHASED,
             isAcknowledged = true,
             isAutoRenewing = true
         )
@@ -747,7 +748,7 @@ class SubscriptionStateMachineV2Test : KoinTest {
         machine.reconcileWithPlayBilling(
             purchases         = listOf(purchase),
             purchaseExpiryMap = mapOf(token to expiry),
-            queriedProductType = BillingClient.ProductType.SUBS
+            queriedProductType = BillingProductType.SUBS
         )
         delay(100)
         assertEquals(SubscriptionStateMachineV2.SubscriptionState.Active, machine.getCurrentState())
@@ -765,7 +766,7 @@ class SubscriptionStateMachineV2Test : KoinTest {
         machine.reconcileWithPlayBilling(
             purchases         = listOf(purchase),
             purchaseExpiryMap = mapOf(token to expiry),
-            queriedProductType = BillingClient.ProductType.SUBS
+            queriedProductType = BillingProductType.SUBS
         )
         delay(100)
 
@@ -789,7 +790,7 @@ class SubscriptionStateMachineV2Test : KoinTest {
         val purchase = makeMockPurchase(
             productId      = STD_PRODUCT,
             purchaseToken  = newTok,
-            purchaseState  = Purchase.PurchaseState.PURCHASED,
+            purchaseState  = BillingPurchaseState.PURCHASED,
             isAcknowledged = true,
             isAutoRenewing = true
         )
@@ -797,7 +798,7 @@ class SubscriptionStateMachineV2Test : KoinTest {
         machine.reconcileWithPlayBilling(
             purchases         = listOf(purchase),
             purchaseExpiryMap = mapOf(newTok to expiry),
-            queriedProductType = BillingClient.ProductType.SUBS
+            queriedProductType = BillingProductType.SUBS
         )
         delay(100)
 
@@ -823,7 +824,7 @@ class SubscriptionStateMachineV2Test : KoinTest {
         val purchase = makeMockPurchase(
             productId      = INAPP_2YRS,
             purchaseToken  = token,
-            purchaseState  = Purchase.PurchaseState.PURCHASED,
+            purchaseState  = BillingPurchaseState.PURCHASED,
             isAcknowledged = true,
             isAutoRenewing = false  // INAPP: no auto-renewal
         )
@@ -834,7 +835,7 @@ class SubscriptionStateMachineV2Test : KoinTest {
         machine.reconcileWithPlayBilling(
             purchases         = listOf(purchase),
             purchaseExpiryMap = mapOf(token to futureExpiry),
-            queriedProductType = BillingClient.ProductType.INAPP
+            queriedProductType = BillingProductType.INAPP
         )
         delay(100)
 
@@ -850,7 +851,7 @@ class SubscriptionStateMachineV2Test : KoinTest {
         val purchase = makeMockPurchase(
             productId      = INAPP_2YRS,
             purchaseToken  = token,
-            purchaseState  = Purchase.PurchaseState.PURCHASED,
+            purchaseState  = BillingPurchaseState.PURCHASED,
             isAcknowledged = true,
             isAutoRenewing = false
         )
@@ -861,7 +862,7 @@ class SubscriptionStateMachineV2Test : KoinTest {
         machine.reconcileWithPlayBilling(
             purchases         = listOf(purchase),
             purchaseExpiryMap = mapOf(token to pastExpiry),
-            queriedProductType = BillingClient.ProductType.INAPP
+            queriedProductType = BillingProductType.INAPP
         )
         delay(100)
 
@@ -877,7 +878,7 @@ class SubscriptionStateMachineV2Test : KoinTest {
         val purchase = makeMockPurchase(
             productId      = INAPP_2YRS,
             purchaseToken  = token,
-            purchaseState  = Purchase.PurchaseState.PURCHASED,
+            purchaseState  = BillingPurchaseState.PURCHASED,
             isAcknowledged = true,
             isAutoRenewing = false
         )
@@ -889,7 +890,7 @@ class SubscriptionStateMachineV2Test : KoinTest {
         machine.reconcileWithPlayBilling(
             purchases         = listOf(purchase),
             purchaseExpiryMap = mapOf(token to Long.MAX_VALUE),
-            queriedProductType = BillingClient.ProductType.INAPP
+            queriedProductType = BillingProductType.INAPP
         )
         delay(100)
 
@@ -1194,13 +1195,13 @@ class SubscriptionStateMachineV2Test : KoinTest {
         val expiry1 = now + 1000L
         val expiry2 = now + 2000L // Better because later expiry
 
-        val p1 = makeMockPurchase(INAPP_2YRS, token1, Purchase.PurchaseState.PURCHASED, true, false)
-        val p2 = makeMockPurchase(INAPP_2YRS, token2, Purchase.PurchaseState.PURCHASED, true, false)
+        val p1 = makeMockPurchase(INAPP_2YRS, token1, BillingPurchaseState.PURCHASED, true, false)
+        val p2 = makeMockPurchase(INAPP_2YRS, token2, BillingPurchaseState.PURCHASED, true, false)
 
         machine.reconcileWithPlayBilling(
             purchases = listOf(p1, p2),
             purchaseExpiryMap = mapOf(token1 to expiry1, token2 to expiry2),
-            queriedProductType = BillingClient.ProductType.INAPP
+            queriedProductType = BillingProductType.INAPP
         )
         delay(100)
 
@@ -1218,13 +1219,13 @@ class SubscriptionStateMachineV2Test : KoinTest {
         val expirySubs = now + 1000L
         val expiryInApp = now + 5000L // Later but INAPP
 
-        val pSubs = makeMockPurchase(STD_PRODUCT, tokenSubs, Purchase.PurchaseState.PURCHASED, true, true)
-        val pInApp = makeMockPurchase(INAPP_2YRS, tokenInApp, Purchase.PurchaseState.PURCHASED, true, false)
+        val pSubs = makeMockPurchase(STD_PRODUCT, tokenSubs, BillingPurchaseState.PURCHASED, true, true)
+        val pInApp = makeMockPurchase(INAPP_2YRS, tokenInApp, BillingPurchaseState.PURCHASED, true, false)
 
         machine.reconcileWithPlayBilling(
             purchases = listOf(pSubs, pInApp),
             purchaseExpiryMap = mapOf(tokenSubs to expirySubs, tokenInApp to expiryInApp),
-            queriedProductType = BillingClient.ProductType.SUBS // Mixed query
+            queriedProductType = BillingProductType.SUBS // Mixed query
         )
         delay(100)
 
@@ -1241,13 +1242,13 @@ class SubscriptionStateMachineV2Test : KoinTest {
         val expiryExpired = now - 5000L
         val expiryValid   = now + 10000L
 
-        val pExpired = makeMockPurchase(INAPP_2YRS, tokenExpired, Purchase.PurchaseState.PURCHASED, true, false)
-        val pValid   = makeMockPurchase(INAPP_2YRS, tokenValid, Purchase.PurchaseState.PURCHASED, true, false)
+        val pExpired = makeMockPurchase(INAPP_2YRS, tokenExpired, BillingPurchaseState.PURCHASED, true, false)
+        val pValid   = makeMockPurchase(INAPP_2YRS, tokenValid, BillingPurchaseState.PURCHASED, true, false)
 
         machine.reconcileWithPlayBilling(
             purchases = listOf(pExpired, pValid),
             purchaseExpiryMap = mapOf(tokenExpired to expiryExpired, tokenValid to expiryValid),
-            queriedProductType = BillingClient.ProductType.INAPP
+            queriedProductType = BillingProductType.INAPP
         )
         delay(100)
 
@@ -1262,12 +1263,12 @@ class SubscriptionStateMachineV2Test : KoinTest {
         val tokenExpired = "tok-expired-only"
         val expiry = System.currentTimeMillis() - 1000L
 
-        val p = makeMockPurchase(INAPP_2YRS, tokenExpired, Purchase.PurchaseState.PURCHASED, true, false)
+        val p = makeMockPurchase(INAPP_2YRS, tokenExpired, BillingPurchaseState.PURCHASED, true, false)
 
         machine.reconcileWithPlayBilling(
             purchases = listOf(p),
             purchaseExpiryMap = mapOf(tokenExpired to expiry),
-            queriedProductType = BillingClient.ProductType.INAPP
+            queriedProductType = BillingProductType.INAPP
         )
         delay(100)
 
@@ -1290,13 +1291,12 @@ class SubscriptionStateMachineV2Test : KoinTest {
         coVerify { mockRepository.upsert(match { it.developerPayload == goodPayload }) }
 
         // 2. Reconcile with generic payload
-        val pGeneric = makeMockPurchase(STD_PRODUCT, token, Purchase.PurchaseState.PURCHASED, true, true).also {
-            every { it.developerPayload } returns genericPayload
-        }
+        val pGeneric = makeMockPurchase(STD_PRODUCT, token, BillingPurchaseState.PURCHASED, true, true)
+            .copy(developerPayload = genericPayload)
         
         machine.reconcileWithPlayBilling(
             purchases = listOf(pGeneric),
-            queriedProductType = BillingClient.ProductType.SUBS
+            queriedProductType = BillingProductType.SUBS
         )
         delay(100)
 
@@ -1376,7 +1376,7 @@ class SubscriptionStateMachineV2Test : KoinTest {
 
         val pd = machine.createPurchaseDetailFromSubscription(sub)
 
-        assertEquals(BillingClient.ProductType.SUBS, pd.productType)
+        assertEquals(BillingProductType.SUBS, pd.productType)
         assertTrue("SUBS should be auto-renewing unless cancelled", pd.isAutoRenewing)
     }
 
@@ -1387,7 +1387,7 @@ class SubscriptionStateMachineV2Test : KoinTest {
 
         val pd = machine.createPurchaseDetailFromSubscription(sub)
 
-        assertEquals(BillingClient.ProductType.INAPP, pd.productType)
+        assertEquals(BillingProductType.INAPP, pd.productType)
         assertFalse("INAPP should never auto-renew", pd.isAutoRenewing)
     }
 
@@ -1501,13 +1501,13 @@ class SubscriptionStateMachineV2Test : KoinTest {
         productId        = productId,
         planId           = productId,
         productTitle     = "Test Product",
-        state            = Purchase.PurchaseState.PURCHASED,
+        state            = BillingPurchaseState.PURCHASED,
         planTitle        = "Test Plan",
         purchaseToken    = purchaseToken,
         productType      = if (productId.contains("onetime", true) || productId.contains("yearly-"))
-                               BillingClient.ProductType.INAPP
+                               BillingProductType.INAPP
                            else
-                               BillingClient.ProductType.SUBS,
+                               BillingProductType.SUBS,
         purchaseTime     = "2025-01-01",
         purchaseTimeMillis = System.currentTimeMillis() - 24 * 60 * 60 * 1000L,
         isAutoRenewing   = isAutoRenewing,
@@ -1531,7 +1531,7 @@ class SubscriptionStateMachineV2Test : KoinTest {
         planId        = productId
         productTitle  = "Test Product"
         status        = SubscriptionStatus.SubscriptionState.STATE_ACTIVE.id
-        state         = Purchase.PurchaseState.PURCHASED
+        state         = BillingPurchaseState.PURCHASED
         purchaseTime  = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
         billingExpiry = System.currentTimeMillis() + 30 * 24 * 60 * 60 * 1000L
         accountExpiry = billingExpiry
@@ -1548,27 +1548,24 @@ class SubscriptionStateMachineV2Test : KoinTest {
         lastTransitionTime  = System.currentTimeMillis()
     )
 
-    /** Creates a mock [Purchase] with the given parameters. */
+    /** Creates a purchase snapshot with the given parameters. */
     private fun makeMockPurchase(
         productId: String,
         purchaseToken: String,
         purchaseState: Int,
         isAcknowledged: Boolean,
         isAutoRenewing: Boolean
-    ): Purchase {
-        val p = mockk<Purchase>()
-        every { p.products }           returns listOf(productId)
-        every { p.purchaseToken }      returns purchaseToken
-        every { p.purchaseState }      returns purchaseState
-        every { p.isAcknowledged }     returns isAcknowledged
-        every { p.isAutoRenewing }     returns isAutoRenewing
-        every { p.developerPayload }   returns ""
-        every { p.originalJson }       returns ""
-        every { p.accountIdentifiers } returns null
-        every { p.orderId }            returns "order-mock"
-        every { p.purchaseTime }       returns System.currentTimeMillis() - 3_600_000L
-        return p
-    }
+    ): BillingPurchaseRecord = BillingPurchaseRecord(
+        products = listOf(productId),
+        purchaseToken = purchaseToken,
+        purchaseState = purchaseState,
+        isAcknowledged = isAcknowledged,
+        isAutoRenewing = isAutoRenewing,
+        developerPayload = "",
+        originalJson = "",
+        orderId = "order-mock",
+        purchaseTime = System.currentTimeMillis() - 3_600_000L,
+    )
 
     /** Transitions the machine from [Initial] to [Active] via a synthetic [paymentSuccessful]. */
     private suspend fun transitionToActive(machine: SubscriptionStateMachineV2) {

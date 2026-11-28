@@ -1,10 +1,7 @@
-@file:Suppress("DEPRECATION")
 package com.bernaferrari.bravedns.service
 
 import android.content.Context
 import android.system.Os
-import androidx.security.crypto.EncryptedFile
-import androidx.security.crypto.MasterKey
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.io.File
@@ -16,7 +13,7 @@ import org.junit.*
 import org.junit.Assert.*
 import org.junit.runner.RunWith
 
-/** Real Android Keystore/AndroidX encryption, never a plaintext stub or a shared-keyset reset. */
+/** Real AndroidKeyStore AES-GCM encryption, never a plaintext stub or a shared-keyset reset. */
 @RunWith(AndroidJUnit4::class)
 class EncryptedFileReplacementInstrumentedTest {
     private lateinit var directory: File
@@ -61,9 +58,7 @@ class EncryptedFileReplacementInstrumentedTest {
     }
 
     private fun failingOutput(file: File, failure: String): OutputStream {
-        val key = MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
-        val encrypted = EncryptedFile.Builder(context, file, key,
-            EncryptedFile.FileEncryptionScheme.AES256_GCM_HKDF_4KB).build().openFileOutput()
+        val encrypted = EncryptedFileManager.openEncryptedOutputStream(file)
         return object : OutputStream() {
             override fun write(value: Int) {
                 encrypted.write(value)

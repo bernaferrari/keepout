@@ -99,9 +99,6 @@ open class RethinkDnsApplication : Application() {
             StrictMode.ThreadPolicy.Builder()
                 .detectAll()
                 .penaltyLog()
-                .permitDiskReads()
-                .permitDiskWrites()
-                .permitNetwork()
                 .build()
         )
         StrictMode.setVmPolicy(

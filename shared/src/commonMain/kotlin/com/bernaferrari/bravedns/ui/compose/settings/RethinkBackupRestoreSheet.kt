@@ -46,7 +46,7 @@ data class RethinkBackupRestoreStrings(
     val backupDescription: String,
     val restoreTitle: String,
     val restoreDescription: String,
-    /** Not shown: creating a backup is non-destructive, so it starts without a confirmation step. */
+    /** Shown before export because backups carry unencrypted WireGuard private keys. */
     val backupConfirmation: RethinkBackupRestoreDialogCopy,
     val restoreConfirmation: RethinkBackupRestoreDialogCopy,
     val backupFailure: RethinkBackupRestoreDialogCopy,
@@ -130,7 +130,7 @@ fun RethinkBackupRestoreSheet(
                     leadingIcon = MaterialSymbols.Filled.Backup,
                     // Hosted in a surfaceContainerLow sheet: rows step up one tone to stay visible.
                     position = CardPosition.First,
-                    onClick = onBackup,
+                    onClick = { confirmation = RethinkBackupRestoreFailure.Backup },
                 )
                 RethinkListItem(
                     enabled = !busy,

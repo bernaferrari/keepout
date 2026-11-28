@@ -235,7 +235,7 @@ internal class PurchaseResultProcessor(
 
                 consecutiveEmptySubsQueries = 0
                 subscriptionStateMachine.reconcileWithPlayBilling(
-                    purchases = emptyList(),
+                    purchases = emptyList<BillingPurchaseRecord>(),
                     queriedProductType = queriedProductType
                 )
             } else {
@@ -473,7 +473,7 @@ internal class PurchaseResultProcessor(
             if (subsForReconcile.isNotEmpty()) {
                 try {
                     subscriptionStateMachine.reconcileWithPlayBilling(
-                        subsForReconcile,
+                        subsForReconcile.map { it.toBillingPurchaseRecord() },
                         productMetaByPlanId,
                         purchaseExpiryMap,
                         queriedProductType ?: ProductType.SUBS
@@ -507,7 +507,7 @@ internal class PurchaseResultProcessor(
                 consecutiveEmptySubsQueries = 0
                 try {
                     subscriptionStateMachine.reconcileWithPlayBilling(
-                        purchases = emptyList(),
+                        purchases = emptyList<BillingPurchaseRecord>(),
                         queriedProductType = ProductType.SUBS
                     )
                 } catch (e: IllegalStateException) {

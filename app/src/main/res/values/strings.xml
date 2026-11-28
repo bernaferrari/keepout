@@ -1109,13 +1109,13 @@
     <!-- backup / restore bottom sheet -->
     <string name="brbs_title" translatable="true">Backup &amp; restore</string>
     <string name="brbs_backup_title" translatable="true">Back up</string>
-    <string name="brbs_backup_desc" translatable="true">Back up app settings, network logs, and DNS logs</string>
+    <string name="brbs_backup_desc" translatable="true">Back up app settings, network logs, DNS logs, and WireGuard keys (unencrypted)</string>
     <string name="brbs_restore_title" translatable="true">Restore</string>
     <string name="brbs_restore_desc" translatable="true">Restore from a backup file</string>
     <string name="brbs_backup_restore_desc" translatable="true">Restore a backup with the same app version that made it</string>
 
     <string name="brbs_backup_dialog_title" translatable="true">Back up data</string>
-    <string name="brbs_backup_dialog_message" translatable="true">Saves app settings, network logs, and DNS logs to a file. The VPN restarts.</string>
+    <string name="brbs_backup_dialog_message" translatable="true">Saves app settings, network logs, DNS logs, and unencrypted WireGuard private keys to a file. Store the backup safely. The VPN restarts.</string>
     <string name="brbs_backup_dialog_positive" translatable="true">Back up</string>
 
     <string name="brbs_restore_dialog_title" translatable="true">Restore backup</string>

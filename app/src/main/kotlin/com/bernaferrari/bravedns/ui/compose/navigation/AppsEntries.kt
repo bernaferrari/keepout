@@ -44,6 +44,7 @@ import com.bernaferrari.bravedns.ui.compose.firewall.LocalSelectedFirewallAppUid
 import com.bernaferrari.bravedns.ui.compose.firewall.RethinkRulesMode
 import com.bernaferrari.bravedns.ui.compose.firewall.RethinkRulesTab
 import com.bernaferrari.bravedns.ui.icons.MaterialSymbols
+import org.koin.compose.viewmodel.koinViewModel
 
 /** The Apps tab: the app list (beside the selected app on wide windows), an app's detail and its rules. */
 internal fun EntryProviderScope<NavKey>.appsEntries(
@@ -59,30 +60,30 @@ internal fun EntryProviderScope<NavKey>.appsEntries(
         AppListWithDetail(
             appList = { onAppClick ->
                 AppListScreen(
-                    viewModel = apps.appInfoViewModel,
+                    viewModel = koinViewModel(),
                     eventLogger = eventLogger,
                     refreshDatabase = apps.refreshDatabase,
                     onAppClick = onAppClick,
                     onBackClick = null,
                 )
             },
-            appInfo = { uid, onBack -> AppInfoEntry(uid, nav, eventLogger, apps, onBack) },
+            appInfo = { uid, onBack -> AppInfoEntry(uid, nav, eventLogger, onBack) },
             onOpenApp = { uid -> nav.push(RethinkRoute.AppInfo(uid)) },
         )
     }
     entry<RethinkRoute.AppInfo> { args ->
-        AppInfoEntry(args.uid, nav, eventLogger, apps, onBack = { nav.popBackStack() })
+        AppInfoEntry(args.uid, nav, eventLogger, onBack = { nav.popBackStack() })
     }
     entry<RethinkRoute.KeepoutConnections> {
-        KeepoutConnectionsScreen(viewModel = apps.connectionsViewModel, onBackClick = { nav.popBackStack() })
+        KeepoutConnectionsScreen(viewModel = koinViewModel(), onBackClick = { nav.popBackStack() })
     }
     entry<RethinkRoute.CustomRules> { args ->
         CustomRulesScreen(
             uid = args.uid,
             initialTab = RethinkRulesTab.fromValue(args.tab),
             initialMode = RethinkRulesMode.fromValue(args.mode),
-            domainViewModel = apps.domainRulesViewModel,
-            ipViewModel = apps.ipRulesViewModel,
+            domainViewModel = koinViewModel(),
+            ipViewModel = koinViewModel(),
             eventLogger = eventLogger,
             initialQuery = args.query,
             onBackClick = { nav.popBackStack() }
@@ -96,16 +97,15 @@ private fun AppInfoEntry(
     uid: Int,
     nav: RethinkNavOps,
     eventLogger: EventLogger,
-    apps: HomeAppsDependencies,
     onBack: () -> Unit,
 ) {
     key(uid) {
         AppInfoScreen(
             uid = uid,
             eventLogger = eventLogger,
-            ipRulesViewModel = apps.ipRulesViewModel,
-            domainRulesViewModel = apps.domainRulesViewModel,
-            networkLogsViewModel = apps.connectionsViewModel,
+            ipRulesViewModel = koinViewModel(),
+            domainRulesViewModel = koinViewModel(),
+            networkLogsViewModel = koinViewModel(),
             onBackClick = onBack,
             onSeeAllActivity = { appName -> nav.open(RethinkRoute.NetworkLogs(uid = uid, appName = appName)) },
             onSeeKeepoutConnections = { nav.push(RethinkRoute.KeepoutConnections) },

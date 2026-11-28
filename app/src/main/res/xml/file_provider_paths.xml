@@ -1,9 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
     <files-path
-        name="file_path"
-        path="." />
+        name="bugreport"
+        path="bugreport/" />
+    <files-path
+        name="tombstone"
+        path="tombstone/" />
+    <files-path
+        name="pcap"
+        path="pcap/" />
+    <files-path
+        name="support"
+        path="support/" />
     <cache-path
-        name="cache_path"
-        path="." />
+        name="bugreport_share"
+        path="bugreport_share/" />
 </paths>

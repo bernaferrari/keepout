@@ -26,6 +26,7 @@ import com.bernaferrari.bravedns.ui.compose.dns.DnsDetailScreen
 import com.bernaferrari.bravedns.ui.compose.dns.DnsListScreen
 import com.bernaferrari.bravedns.ui.compose.dns.DnsScreenType
 import com.bernaferrari.bravedns.ui.compose.dns.isDnsAdvancedFocusKey
+import org.koin.compose.viewmodel.koinViewModel
 
 /** DNS: the resolver screen and its Advanced page, blocklists, and the other-DNS endpoint lists. */
 internal fun EntryProviderScope<NavKey>.dnsEntries(
@@ -48,7 +49,7 @@ internal fun EntryProviderScope<NavKey>.dnsEntries(
         DnsEntry(nav, core, dns, focusKey = args.focusKey.asFocusKey(), advanced = true)
     }
     entry<RethinkRoute.BlockFreeDns> {
-        BlockFreeDnsScreen(dns.blockFreeDnsViewModel, core.persistentState) { nav.popBackStack() }
+        BlockFreeDnsScreen(koinViewModel(), core.persistentState) { nav.popBackStack() }
     }
     entry<RethinkRoute.Blocklists> {
         BlocklistsEntry(nav, core, dns, screenType = ConfigureRethinkScreenType.REMOTE)
@@ -65,31 +66,29 @@ internal fun EntryProviderScope<NavKey>.dnsEntries(
         )
     }
     entry<RethinkRoute.DnsList> {
-        val endpoints = dns.endpoints
         DnsListScreen(
             appConfig = core.appConfig,
             persistentState = core.persistentState,
-            dohViewModel = endpoints.doh,
-            dotViewModel = endpoints.dot,
-            dnsProxyViewModel = endpoints.dnsProxy,
-            dnsCryptViewModel = endpoints.dnsCrypt,
-            oDohViewModel = endpoints.oDoh,
+            dohViewModel = koinViewModel(),
+            dotViewModel = koinViewModel(),
+            dnsProxyViewModel = koinViewModel(),
+            dnsCryptViewModel = koinViewModel(),
+            oDohViewModel = koinViewModel(),
             onConfigureOtherDns = dns.actions.onConfigureOtherDns,
             onBackClick = { nav.popBackStack() }
         )
     }
     entry<RethinkRoute.ConfigureOtherDns> { args ->
-        val endpoints = dns.endpoints
         ConfigureOtherDnsScreen(
             dnsType = DnsScreenType.fromIndex(args.dnsType),
             appConfig = core.appConfig,
             persistentState = core.persistentState,
-            dohViewModel = endpoints.doh,
-            dotViewModel = endpoints.dot,
-            dnsProxyViewModel = endpoints.dnsProxy,
-            dnsCryptViewModel = endpoints.dnsCrypt,
-            dnsCryptRelayViewModel = endpoints.dnsCryptRelay,
-            oDohViewModel = endpoints.oDoh,
+            dohViewModel = koinViewModel(),
+            dotViewModel = koinViewModel(),
+            dnsProxyViewModel = koinViewModel(),
+            dnsCryptViewModel = koinViewModel(),
+            dnsCryptRelayViewModel = koinViewModel(),
+            oDohViewModel = koinViewModel(),
             onBackClick = { nav.popBackStack() }
         )
     }
@@ -108,7 +107,7 @@ private fun DnsEntry(
     advanced: Boolean = false,
 ) {
     DnsDetailScreen(
-        viewModel = dns.settingsViewModel,
+        viewModel = koinViewModel(),
         persistentState = core.persistentState,
         appDownloadManager = dns.appDownloadManager,
         initialFocusKey = focusKey,
@@ -133,7 +132,6 @@ private fun BlocklistsEntry(
     remoteUrl: String = "",
     uid: Int = -1,
 ) {
-    val blocklists = dns.blocklists
     ConfigureRethinkBasicScreen(
         screenType = screenType,
         remoteName = remoteName,
@@ -142,11 +140,11 @@ private fun BlocklistsEntry(
         persistentState = core.persistentState,
         appConfig = core.appConfig,
         appDownloadManager = dns.appDownloadManager,
-        rethinkEndpointViewModel = blocklists.rethinkEndpoint,
-        remoteFileTagViewModel = blocklists.remoteFileTag,
-        localFileTagViewModel = blocklists.localFileTag,
-        remoteBlocklistPacksMapViewModel = blocklists.remotePacksMap,
-        localBlocklistPacksMapViewModel = blocklists.localPacksMap,
+        rethinkEndpointViewModel = koinViewModel(),
+        remoteFileTagViewModel = koinViewModel(),
+        localFileTagViewModel = koinViewModel(),
+        remoteBlocklistPacksMapViewModel = koinViewModel(),
+        localBlocklistPacksMapViewModel = koinViewModel(),
         onEditConfiguration = { type, name, url -> nav.push(configureRethinkBasicRoute(type, name, url)) },
         onBackClick = { nav.popBackStack() }
     )

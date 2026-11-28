@@ -1,5 +1,4 @@
 /* Copyright 2026 RethinkDNS and its authors */
-@file:Suppress("DEPRECATION")
 package com.bernaferrari.bravedns.service
 
 import Logger
@@ -7,8 +6,6 @@ import android.content.Context
 import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
-import androidx.security.crypto.EncryptedFile
-import androidx.security.crypto.MasterKey
 import com.bernaferrari.bravedns.wireguard.Config
 import com.bernaferrari.bravedns.wireguard.ConfigIo
 import java.io.ByteArrayInputStream
@@ -16,6 +13,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.nio.charset.StandardCharsets
 import java.io.IOException
+import java.io.OutputStream
 import java.security.GeneralSecurityException
 import java.security.ProviderException
 import com.bernaferrari.bravedns.wireguard.BadConfigException
@@ -38,9 +36,10 @@ object EncryptedFileManager {
 
     fun read(ctx: Context, file: File): String = readByteArray(ctx, file).toString(StandardCharsets.UTF_8)
 
+    @Suppress("UnusedParameter") // Context remains part of the stable encrypted-file facade signature.
     @Throws(EncryptionException::class)
     fun readByteArray(ctx: Context, file: File): ByteArray = try {
-        encryptedFile(ctx, file).openFileInput().use { it.readBytes() }
+        cipher.decrypt(file.readBytes(), file.name)
     } catch (error: GeneralSecurityException) {
         readFailure(file, error)
     } catch (error: ProviderException) {
@@ -83,7 +82,7 @@ object EncryptedFileManager {
 
     internal fun atomicWriter(ctx: Context): AtomicEncryptedFileWriter = AtomicEncryptedFileWriter(
         stagingRoot = ctx.noBackupFilesDir,
-        openEncrypted = { encryptedFile(ctx, it).openFileOutput() },
+        openEncrypted = { file -> cipher.openEncryptingOutputStream(file) },
         sync = { file -> FileOutputStream(file, true).use { it.fd.sync() } },
         replace = { staging, target ->
             Os.rename(staging.absolutePath, target.absolutePath)
@@ -99,11 +98,9 @@ object EncryptedFileManager {
         cleanupFailed = { Logger.w(Logger.LOG_TAG_PROXY, "Unable to remove private encrypted staging directory", it) },
     )
 
-    private fun encryptedFile(ctx: Context, file: File): EncryptedFile {
-        val masterKey = MasterKey.Builder(ctx.applicationContext).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
-        return EncryptedFile.Builder(ctx.applicationContext, file, masterKey,
-            EncryptedFile.FileEncryptionScheme.AES256_GCM_HKDF_4KB).build()
-    }
+    internal fun openEncryptedOutputStream(file: File): OutputStream = cipher.openEncryptingOutputStream(file)
+
+    private val cipher = AesGcmFileCipher(AndroidKeyStoreKeyProvider::getOrCreateKey)
 }
 
 private fun wireguardReadFailure(error: Exception): Config? {

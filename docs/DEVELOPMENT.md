@@ -20,7 +20,7 @@ cd rethink-app
 | --- | --- | --- |
 | JDK | 17 | The build's toolchain; Gradle's foojay resolver downloads it if missing. CI's web job uses 21. |
 | Android SDK | API 37 | `compileSdk` 37 (minor 2), `targetSdk` 37, `minSdk` 24. |
-| Gradle | 9.8.2 | Use `./gradlew`. |
+| Gradle | 9.9.1 | Use `./gradlew`. |
 | Node | any recent | Only for the store listing tools. |
 
 No Go toolchain is needed: the tunnel ships as Celzero's prebuilt

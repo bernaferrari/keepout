@@ -33,6 +33,7 @@ import com.bernaferrari.bravedns.ui.compose.settings.CheckoutScreen
 import com.bernaferrari.bravedns.ui.compose.theme.CompactEmptyState
 import com.bernaferrari.bravedns.ui.compose.theme.RethinkTopBarLazyColumnScreen
 import com.bernaferrari.bravedns.viewmodel.CheckoutViewModel
+import org.koin.compose.viewmodel.koinViewModel
 
 /** The Rethink Proxy Network: countries, server settings, the account and checkout. */
 internal fun EntryProviderScope<NavKey>.rpnEntries(
@@ -61,20 +62,19 @@ internal fun EntryProviderScope<NavKey>.rpnEntries(
         RpnWinProxyDetailsScreen(countryCode = args.key, onBackClick = { nav.popBackStack() })
     }
     entry<RethinkRoute.Checkout> {
-        val checkoutViewModel = rpn.checkoutViewModel
-        if (checkoutViewModel == null) {
+        if (!rpn.canCheckout) {
             CheckoutUnavailable(onBackClick = { nav.popBackStack() })
         } else {
-            CheckoutEntry(nav, checkoutViewModel, onNavigateToProxy)
+            CheckoutEntry(nav, koinViewModel(), onNavigateToProxy)
         }
     }
     entry<RethinkRoute.RpnAccount> {
         RpnAccountScreen(
-            manageViewModel = rpn.managePurchaseViewModel,
-            historyViewModel = rpn.purchaseHistoryViewModel,
-            ordersViewModel = rpn.serverOrderHistoryViewModel,
+            manageViewModel = koinViewModel(),
+            historyViewModel = koinViewModel(),
+            ordersViewModel = koinViewModel(),
             onBackClick = { nav.popBackStack() },
-            onViewPlans = viewPlansAction(canCheckout = rpn.checkoutViewModel != null, nav = nav),
+            onViewPlans = viewPlansAction(canCheckout = rpn.canCheckout, nav = nav),
         )
     }
 }

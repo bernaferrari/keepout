@@ -8,7 +8,7 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.bernaferrari.bravedns.database.EventSource
@@ -140,8 +140,8 @@ fun AppearanceSettingsSection(
     onThemeModeChanged: ((Int) -> Unit)? = null,
     onThemeColorChanged: ((Int) -> Unit)? = null,
 ) {
-    var theme by remember { mutableStateOf(persistentState.theme) }
-    var preset by remember { mutableStateOf(persistentState.themeColorPreset) }
+    var theme by remember { mutableIntStateOf(persistentState.theme) }
+    var preset by remember { mutableIntStateOf(persistentState.themeColorPreset) }
     AppearanceSettingsCard(
         themePreference = theme,
         colorPresetId = preset,

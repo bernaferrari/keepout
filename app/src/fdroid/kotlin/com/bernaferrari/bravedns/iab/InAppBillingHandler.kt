@@ -148,10 +148,6 @@ object InAppBillingHandler {
         purchase: PurchaseDetail
     ): PurchaseDetail = purchase
 
-    fun getProductType(purchase: com.android.billingclient.api.Purchase, pt: String? = null): String {
-        return PRODUCT_TYPE_SUBS
-    }
-
     /** Returns an empty byte array: F-Droid build has no test purchase payload. */
     fun getTestPurchasePayloadBytes(): ByteArray = ByteArray(0)
 }

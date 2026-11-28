@@ -1,102 +1,36 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<issues format="6" by="lint 9.3.1" type="baseline" client="gradle" dependencies="true" name="AGP (9.3.1)" variant="all" version="9.3.1">
-
-    <issue
-        id="NewApi"
-        message="Call requires API level 28 (current min is 23): `android.view.Window#setNavigationBarDividerColor`"
-        errorLine1="        window.navigationBarDividerColor = AndroidColor.TRANSPARENT"
-        errorLine2="               ~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/com/bernaferrari/bravedns/ui/HomeScreenActivity.kt"
-            line="288"
-            column="16"/>
-    </issue>
-
-    <issue
-        id="NewApi"
-        message="Call requires API level 28 (current min is 23): `android.view.Window#setNavigationBarDividerColor`"
-        errorLine1="        window.navigationBarDividerColor = AndroidColor.TRANSPARENT"
-        errorLine2="                                         ~">
-        <location
-            file="src/main/kotlin/com/bernaferrari/bravedns/ui/HomeScreenActivity.kt"
-            line="288"
-            column="42"/>
-    </issue>
-
-    <issue
-        id="NewApi"
-        message="Call requires API level 29 (current min is 23): `android.view.Window#setNavigationBarContrastEnforced`"
-        errorLine1="        window.isNavigationBarContrastEnforced = false"
-        errorLine2="               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/com/bernaferrari/bravedns/ui/HomeScreenActivity.kt"
-            line="289"
-            column="16"/>
-    </issue>
-
-    <issue
-        id="NewApi"
-        message="Call requires API level 29 (current min is 23): `android.view.Window#setNavigationBarContrastEnforced`"
-        errorLine1="        window.isNavigationBarContrastEnforced = false"
-        errorLine2="                                               ~">
-        <location
-            file="src/main/kotlin/com/bernaferrari/bravedns/ui/HomeScreenActivity.kt"
-            line="289"
-            column="48"/>
-    </issue>
-
-    <issue
-        id="NewApi"
-        message="Call requires API level 29 (current min is 23): `android.view.Window#setStatusBarContrastEnforced`"
-        errorLine1="        window.isStatusBarContrastEnforced = false"
-        errorLine2="               ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/com/bernaferrari/bravedns/ui/HomeScreenActivity.kt"
-            line="290"
-            column="16"/>
-    </issue>
-
-    <issue
-        id="NewApi"
-        message="Call requires API level 29 (current min is 23): `android.view.Window#setStatusBarContrastEnforced`"
-        errorLine1="        window.isStatusBarContrastEnforced = false"
-        errorLine2="                                           ~">
-        <location
-            file="src/main/kotlin/com/bernaferrari/bravedns/ui/HomeScreenActivity.kt"
-            line="290"
-            column="44"/>
-    </issue>
+<issues format="6" by="lint 9.5.1" type="baseline" client="gradle" dependencies="true" name="AGP (9.5.1)" variant="all" version="9.5.1">
 
     <issue
         id="UnusedAttribute"
-        message="Attribute `allowNativeHeapPointerTagging` is only used in API level 30 and higher (current min is 23)"
+        message="Attribute `allowNativeHeapPointerTagging` is only used in API level 30 and higher (current min is 24)"
         errorLine1="        android:allowNativeHeapPointerTagging=&quot;false&quot;"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/AndroidManifest.xml"
-            line="46"
+            line="52"
             column="9"/>
     </issue>
 
     <issue
         id="UnusedAttribute"
-        message="Attribute `gwpAsanMode` is only used in API level 30 and higher (current min is 23)"
+        message="Attribute `gwpAsanMode` is only used in API level 30 and higher (current min is 24)"
         errorLine1="        android:gwpAsanMode=&quot;never&quot;"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/AndroidManifest.xml"
-            line="47"
+            line="53"
             column="9"/>
     </issue>
 
     <issue
         id="UnusedAttribute"
-        message="Attribute `memtagMode` is only used in API level 31 and higher (current min is 23)"
+        message="Attribute `memtagMode` is only used in API level 31 and higher (current min is 24)"
         errorLine1="        android:memtagMode=&quot;off&quot;"
         errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/AndroidManifest.xml"
-            line="48"
+            line="54"
             column="9"/>
     </issue>
 
@@ -107,7 +41,7 @@
         errorLine2="                ~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/kotlin/com/bernaferrari/bravedns/ui/compose/dns/DnsEndpointShared.kt"
-            line="279"
+            line="290"
             column="17"/>
     </issue>
 
@@ -118,7 +52,7 @@
         errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/AndroidManifest.xml"
-            line="128"
+            line="151"
             column="13"/>
     </issue>
 
@@ -129,30 +63,8 @@
         errorLine2="                                  ~~~~~~~~~~~~~">
         <location
             file="src/main/kotlin/com/bernaferrari/bravedns/ui/compose/dns/DnsEndpointShared.kt"
-            line="279"
+            line="290"
             column="35"/>
-    </issue>
-
-    <issue
-        id="DotPathAttribute"
-        message="The &quot;path&quot; attribute should not be set to &quot;.&quot;"
-        errorLine1="    &lt;files-path"
-        errorLine2="     ~~~~~~~~~~">
-        <location
-            file="src/main/res/xml/file_provider_paths.xml"
-            line="3"
-            column="6"/>
-    </issue>
-
-    <issue
-        id="DotPathAttribute"
-        message="The &quot;path&quot; attribute should not be set to &quot;.&quot;"
-        errorLine1="    &lt;cache-path"
-        errorLine2="     ~~~~~~~~~~">
-        <location
-            file="src/main/res/xml/file_provider_paths.xml"
-            line="6"
-            column="6"/>
     </issue>
 
     <issue
@@ -162,7 +74,7 @@
         errorLine2="         ~~~~~~~~">
         <location
             file="src/main/AndroidManifest.xml"
-            line="157"
+            line="176"
             column="10"/>
     </issue>
 
@@ -173,41 +85,8 @@
         errorLine2="                                            ~~~~">
         <location
             file="src/main/res/xml/network_security_config.xml"
-            line="3"
+            line="4"
             column="45"/>
-    </issue>
-
-    <issue
-        id="AutoboxingStateCreation"
-        message="Prefer `mutableIntStateOf` instead of `mutableStateOf`"
-        errorLine1="            var composeThemePreference by remember { mutableStateOf(persistentState.theme) }"
-        errorLine2="                                                     ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/com/bernaferrari/bravedns/ui/HomeScreenActivity.kt"
-            line="317"
-            column="54"/>
-    </issue>
-
-    <issue
-        id="AutoboxingStateCreation"
-        message="Prefer `mutableIntStateOf` instead of `mutableStateOf`"
-        errorLine1="            var composeThemeColorPreset by remember { mutableStateOf(persistentState.themeColorPreset) }"
-        errorLine2="                                                      ~~~~~~~~~~~~~~">
-        <location
-            file="src/main/kotlin/com/bernaferrari/bravedns/ui/HomeScreenActivity.kt"
-            line="318"
-            column="55"/>
-    </issue>
-
-    <issue
-        id="UseTomlInstead"
-        message="Use version catalog instead"
-        errorLine1="    testImplementation(&quot;androidx.arch.core:core-testing:2.2.0&quot;)"
-        errorLine2="                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="build.gradle.kts"
-            line="381"
-            column="24"/>
     </issue>
 
 </issues>

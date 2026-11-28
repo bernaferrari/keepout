@@ -45,6 +45,14 @@ val appVersionCode = providers.environmentVariable("VERSION_CODE")
         code
     }
 
+val appVersionName = providers.environmentVariable("VERSION_NAME")
+    .orElse(providers.gradleProperty("VERSION_NAME"))
+    .orElse("1")
+    .map { value ->
+        require(value.isNotBlank()) { "VERSION_NAME must not be blank." }
+        value
+    }
+
 try {
     if (keystorePropertiesFile.exists()) {
         keystoreProperties.load(FileInputStream(keystorePropertiesFile))
@@ -73,7 +81,7 @@ android {
         targetSdk = 37
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = appVersionCode.get()
-        versionName = "1"
+        versionName = appVersionName.get()
         vectorDrawables.useSupportLibrary = true
     }
 
@@ -308,6 +316,7 @@ dependencies {
     implementation(platform(libs.koin.bom))
     implementation(libs.koin.core)
     implementation(libs.koin.compose)
+    implementation(libs.koin.compose.viewmodel)
     implementation(libs.koin.android)
     implementation(libs.koin.annotations)
 
@@ -335,7 +344,7 @@ dependencies {
     testImplementation(libs.roborazzi.compose)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.test.ext.junit)
-    testImplementation("androidx.arch.core:core-testing:2.2.0")
+    testImplementation(libs.androidx.arch.core.testing)
     testImplementation(libs.mockk)
     testImplementation(libs.mockk.android)
 
@@ -353,7 +362,6 @@ dependencies {
     "playImplementation"(libs.play.billing)
     "websiteImplementation"(libs.play.billing)
 
-    implementation(libs.androidx.security.crypto)
 
     implementation(libs.zxing.embedded)
 

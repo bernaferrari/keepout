@@ -39,8 +39,8 @@ import java.io.File
  * supply the [Env] that matches the API endpoint used to obtain the IDs.
  *
  * ### Storage
- * Each file is AES-256-GCM encrypted via [EncryptedFileManager] (Jetpack Security
- * [androidx.security.crypto.EncryptedFile] + [androidx.security.crypto.MasterKey]).
+ * Each file is AES-256-GCM encrypted via [EncryptedFileManager], backed directly
+ * by an AndroidKeyStore-generated master key.
  * Files are private to the app process and are never stored in plain text or
  * SharedPreferences.
  *

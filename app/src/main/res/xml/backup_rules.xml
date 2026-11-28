@@ -5,6 +5,11 @@
     <exclude domain="database" path="rethink_logs.db-shm" />
     <exclude domain="sharedpref" path="device_opt_ins.xml" />
     <exclude domain="file" path="wireguard" />
+    <exclude domain="file" path="pip" />
+    <exclude domain="file" path="tcp" />
+    <exclude domain="file" path="rpnproxy" />
+    <exclude domain="file" path="pcap" />
+    <exclude domain="file" path="support" />
     <exclude domain="file" path="tombstone" />
     <exclude domain="file" path="bugreport" />
     <exclude domain="file" path="rethinkdns.tombstone.zip" />
