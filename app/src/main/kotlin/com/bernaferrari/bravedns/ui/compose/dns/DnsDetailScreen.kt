@@ -97,7 +97,7 @@ fun DnsDetailScreen(
     val bullet = stringResource(R.string.symbol_star)
 
     LaunchedEffect(Unit) { blocklists.refresh() }
-    LocalBlocklistDownloadEffects(blocklists.downloader, appDownloadManager)
+    LocalBlocklistDownloadEffects(blocklists.downloader)
     DnsStatusEffects(viewModel)
 
     val navigation = RethinkDnsSettingsNavigation(

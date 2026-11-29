@@ -18,8 +18,8 @@ package com.bernaferrari.bravedns.ui.compose.dns
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.bernaferrari.bravedns.customdownloader.LocalBlocklistCoordinator.Companion.CUSTOM_DOWNLOAD
@@ -91,17 +91,9 @@ internal fun RethinkBlocklistDownloadEffects(
     onDownloadFail: () -> Unit,
     onDownloadSuccess: () -> Unit,
 ) {
-    val workManager = WorkManager.getInstance(context)
-    val customDownload by workManager.workInfosByTagFlow(CUSTOM_DOWNLOAD)
-        .collectAsState(initial = emptyList())
-    val downloadTag by workManager.workInfosByTagFlow(DOWNLOAD_TAG)
-        .collectAsState(initial = emptyList())
-    val fileTag by workManager.workInfosByTagFlow(FILE_TAG)
-        .collectAsState(initial = emptyList())
-
-    LaunchedEffect(customDownload) {
-        val workInfo = customDownload.getOrNull(0) ?: return@LaunchedEffect
-        when (workInfo.state) {
+    val workManager = remember(context) { WorkManager.getInstance(context) }
+    EditorWorkStateEffect(workManager, CUSTOM_DOWNLOAD) { state ->
+        when (state) {
             WorkInfo.State.ENQUEUED,
             WorkInfo.State.RUNNING -> onDownloadStart()
 
@@ -112,10 +104,8 @@ internal fun RethinkBlocklistDownloadEffects(
             else -> Unit
         }
     }
-
-    LaunchedEffect(downloadTag) {
-        val workInfo = downloadTag.getOrNull(0) ?: return@LaunchedEffect
-        when (workInfo.state) {
+    EditorWorkStateEffect(workManager, DOWNLOAD_TAG) { state ->
+        when (state) {
             WorkInfo.State.ENQUEUED,
             WorkInfo.State.RUNNING -> onDownloadStart()
 
@@ -125,15 +115,27 @@ internal fun RethinkBlocklistDownloadEffects(
             else -> Unit
         }
     }
-
-    LaunchedEffect(fileTag) {
-        val workInfo = fileTag.getOrNull(0) ?: return@LaunchedEffect
-        when (workInfo.state) {
+    EditorWorkStateEffect(workManager, FILE_TAG) { state ->
+        when (state) {
             WorkInfo.State.SUCCEEDED -> onDownloadSuccess()
             WorkInfo.State.CANCELLED,
             WorkInfo.State.FAILED -> onDownloadFail()
 
             else -> Unit
         }
+    }
+}
+
+@Composable
+private fun EditorWorkStateEffect(
+    workManager: WorkManager,
+    tag: String,
+    onState: (WorkInfo.State) -> Unit,
+) {
+    val currentOnState = rememberUpdatedState(onState)
+    LaunchedEffect(workManager, tag) {
+        workManager.workInfosByTagFlow(tag)
+            .localBlocklistWorkStates()
+            .collect { state -> currentOnState.value(state) }
     }
 }

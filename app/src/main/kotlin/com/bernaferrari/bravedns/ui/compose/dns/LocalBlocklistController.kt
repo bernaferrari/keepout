@@ -17,7 +17,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.work.WorkInfo
-import androidx.work.WorkManager
 import com.bernaferrari.bravedns.R
 import com.bernaferrari.bravedns.customdownloader.LocalBlocklistCoordinator
 import com.bernaferrari.bravedns.download.AppDownloadManager
@@ -34,6 +33,7 @@ import com.bernaferrari.bravedns.util.UIUtils
 import com.bernaferrari.bravedns.util.Utilities
 import com.bernaferrari.bravedns.util.Utilities.blocklistCanonicalPath
 import com.bernaferrari.bravedns.util.Utilities.deleteRecursive
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -83,9 +83,8 @@ internal class LocalBlocklistUiState {
 
 /** Download an update when a newer one is known; otherwise offer to check. */
 internal fun initialOffer(prefs: PersistentState): LocalBlocklistOffer = when {
-    prefs.localBlocklistTimestamp == INIT_TIME_MS -> LocalBlocklistOffer.CheckUpdate
-    prefs.newestLocalBlocklistTimestamp == INIT_TIME_MS -> LocalBlocklistOffer.CheckUpdate
-    prefs.newestLocalBlocklistTimestamp > prefs.localBlocklistTimestamp -> LocalBlocklistOffer.Download
+    prefs.newestLocalBlocklistTimestamp != INIT_TIME_MS &&
+        prefs.newestLocalBlocklistTimestamp > prefs.localBlocklistTimestamp -> LocalBlocklistOffer.Download
     else -> LocalBlocklistOffer.CheckUpdate
 }
 
@@ -108,25 +107,21 @@ internal enum class LocalBlocklistWork(
     val tag: String,
     val reportsProgress: Boolean,
     val reportsCompletion: Boolean,
-    val cancelOnFailure: List<String>,
 ) {
     InApp(
         LocalBlocklistCoordinator.CUSTOM_DOWNLOAD,
         reportsProgress = true,
         reportsCompletion = true,
-        cancelOnFailure = listOf(LocalBlocklistCoordinator.CUSTOM_DOWNLOAD),
     ),
     SystemDownload(
         DownloadConstants.DOWNLOAD_TAG,
         reportsProgress = true,
         reportsCompletion = false,
-        cancelOnFailure = listOf(DownloadConstants.DOWNLOAD_TAG, DownloadConstants.FILE_TAG),
     ),
     SystemFile(
         DownloadConstants.FILE_TAG,
         reportsProgress = false,
         reportsCompletion = true,
-        cancelOnFailure = listOf(DownloadConstants.FILE_TAG),
     ),
 }
 
@@ -139,12 +134,19 @@ internal class LocalBlocklistDownloader(
     private val appDownloadManager: AppDownloadManager,
     private val messages: LocalBlocklistMessages,
 ) {
-    private val workManager by lazy { WorkManager.getInstance(context) }
-
     fun checkForUpdate() {
+        if (state.checking) return
         state.checking = true
-        scope.launch(Dispatchers.IO) {
-            appDownloadManager.isDownloadRequired(RethinkBlocklistManager.DownloadType.LOCAL)
+        scope.launch {
+            try {
+                onDownloadStatus(
+                    withContext(Dispatchers.IO) {
+                        appDownloadManager.isDownloadRequired(RethinkBlocklistManager.DownloadType.LOCAL)
+                    }
+                )
+            } finally {
+                state.checking = false
+            }
         }
     }
 
@@ -163,8 +165,13 @@ internal class LocalBlocklistDownloader(
             state.downloading = !request.redownload
             state.redownloading = request.redownload
             val currentTs = persistentState.localBlocklistTimestamp
-            val status = withContext(Dispatchers.IO) {
-                appDownloadManager.downloadLocalBlocklist(currentTs, request.redownload)
+            val status = try {
+                withContext(Dispatchers.IO) {
+                    appDownloadManager.downloadLocalBlocklist(currentTs, request.redownload)
+                }
+            } catch (e: CancellationException) {
+                state.settle()
+                throw e
             }
             onDownloadStatus(status)
         }
@@ -172,23 +179,21 @@ internal class LocalBlocklistDownloader(
 
     fun onDownloadStatus(status: DownloadManagerStatus) {
         when (status) {
-            DownloadManagerStatus.IN_PROGRESS, DownloadManagerStatus.STARTED -> state.checking = true
+            DownloadManagerStatus.IN_PROGRESS, DownloadManagerStatus.STARTED,
             DownloadManagerStatus.NOT_STARTED -> Unit
-            DownloadManagerStatus.SUCCESS -> {
-                state.offer(LocalBlocklistOffer.Download)
-                acknowledge()
-            }
+            DownloadManagerStatus.SUCCESS -> state.offer(LocalBlocklistOffer.Download)
             DownloadManagerStatus.FAILURE -> {
                 state.settle()
                 context.toast(messages.updateFailed)
-                acknowledge()
             }
             DownloadManagerStatus.NOT_REQUIRED -> {
                 state.offer(LocalBlocklistOffer.Redownload)
                 context.toast(messages.updateNotRequired)
-                acknowledge()
             }
-            DownloadManagerStatus.NOT_AVAILABLE -> context.toast(messages.notAvailable)
+            DownloadManagerStatus.NOT_AVAILABLE -> {
+                state.offer(LocalBlocklistOffer.CheckUpdate)
+                context.toast(messages.notAvailable)
+            }
         }
     }
 
@@ -198,22 +203,20 @@ internal class LocalBlocklistDownloader(
             WorkInfo.State.ENQUEUED, WorkInfo.State.RUNNING ->
                 if (work.reportsProgress) state.downloading = true
             WorkInfo.State.SUCCEEDED -> if (work.reportsCompletion) {
-                state.offer(LocalBlocklistOffer.Download)
-                workManager.pruneWork()
+                state.offer(initialOffer(persistentState))
             }
-            WorkInfo.State.CANCELLED, WorkInfo.State.FAILED -> {
-                state.downloading = false
+            WorkInfo.State.CANCELLED -> {
+                state.settle()
+                // A failed watcher cancels its chained file worker before that worker runs; the
+                // watcher already reports that failure. A real file-install failure is FAILED.
+                if (work != LocalBlocklistWork.SystemFile) context.toast(messages.updateFailed)
+            }
+            WorkInfo.State.FAILED -> {
+                state.settle()
                 context.toast(messages.updateFailed)
-                workManager.pruneWork()
-                work.cancelOnFailure.forEach(workManager::cancelAllWorkByTag)
             }
             WorkInfo.State.BLOCKED -> Unit
         }
-    }
-
-    /** The status was handled: reset it so the same one isn't handled again. */
-    private fun acknowledge() {
-        appDownloadManager.downloadRequired.value = DownloadManagerStatus.NOT_STARTED
     }
 }
 

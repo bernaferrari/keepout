@@ -19,9 +19,7 @@ package com.bernaferrari.bravedns.ui.compose.dns
 
 import androidx.compose.material3.LoadingIndicator
 import android.content.Context
-import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -29,7 +27,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -37,11 +34,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.paging.compose.collectAsLazyPagingItems
-import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.bernaferrari.bravedns.R
 import com.bernaferrari.bravedns.ui.compose.dns.RethinkEndpointRow
@@ -51,11 +48,8 @@ import com.bernaferrari.bravedns.service.PersistentState
 import com.bernaferrari.bravedns.ui.compose.theme.RethinkContainedCard
 import com.bernaferrari.bravedns.util.Constants
 import com.bernaferrari.bravedns.util.Utilities
-import com.bernaferrari.bravedns.util.workInfosByTagFlow
 import com.bernaferrari.bravedns.viewmodel.RethinkEndpointViewModel
 import com.bernaferrari.bravedns.ui.compose.theme.SharedDimensions
-import Logger
-import Logger.LOG_TAG_UI
 
 @Composable
 internal fun RethinkListContent(
@@ -68,29 +62,31 @@ internal fun RethinkListContent(
     updateUi: RethinkListUpdateUi,
     onUpdateMaxSwitchUi: () -> Unit,
     onRefreshUpdateUi: () -> Unit,
-    onCheckUpdateInProgressChanged: (Boolean) -> Unit,
-    onUpdateInProgressChanged: (Boolean) -> Unit,
     onCheckBlocklistUpdate: () -> Unit,
     onDownload: (Long, Boolean) -> Unit,
     localBlocklistVersionTemplate: String,
-    downloadFailureMessage: String,
     onEditConfiguration: (ConfigureRethinkScreenType, String, String) -> Unit,
 ) {
     val pagingItems = rethinkEndpointViewModel.rethinkEndpointList.collectAsLazyPagingItems()
-    val workInfos by WorkManager.getInstance(context)
-        .workInfosByTagFlow(RemoteBlocklistCoordinator.REMOTE_DOWNLOAD_WORKER)
-        .collectAsState(initial = emptyList())
+    val workManager = remember(context) { WorkManager.getInstance(context) }
+    val workInfos by remember(workManager) {
+        workManager.getWorkInfosForUniqueWorkFlow(RemoteBlocklistCoordinator.REMOTE_DOWNLOAD_WORKER)
+    }.collectAsState(initial = emptyList())
+    val remoteWorkActive = workInfos.any { !it.state.isFinished }
 
-    RethinkListWorkEffects(
-        rethinkEndpointViewModel = rethinkEndpointViewModel,
-        uid = uid,
-        workInfos = workInfos,
-        context = context,
-        downloadFailureMessage = downloadFailureMessage,
-        onUpdateMaxSwitchUi = onUpdateMaxSwitchUi,
-        onRefreshUpdateUi = onRefreshUpdateUi,
-        onCheckUpdateInProgressChanged = onCheckUpdateInProgressChanged,
-        onUpdateInProgressChanged = onUpdateInProgressChanged,
+    LaunchedEffect(Unit) {
+        rethinkEndpointViewModel.setFilter(uid)
+        onUpdateMaxSwitchUi()
+        onRefreshUpdateUi()
+    }
+    val wasRemoteWorkActive = remember { mutableStateOf(false) }
+    LaunchedEffect(remoteWorkActive) {
+        if (wasRemoteWorkActive.value && !remoteWorkActive) onRefreshUpdateUi()
+        wasRemoteWorkActive.value = remoteWorkActive
+    }
+    val effectiveUpdateUi = updateUi.copy(
+        updateInProgress = updateUi.updateInProgress || remoteWorkActive,
+        checkUpdateInProgress = updateUi.checkUpdateInProgress || remoteWorkActive,
     )
 
     // The table sorts the active endpoint first; keep the order the screen opened with so the
@@ -114,9 +110,7 @@ internal fun RethinkListContent(
         item(key = "update") {
             RethinkListUpdateCard(
                 persistentState = persistentState,
-                updateUi = updateUi,
-                onCheckUpdateInProgressChanged = onCheckUpdateInProgressChanged,
-                onUpdateInProgressChanged = onUpdateInProgressChanged,
+                updateUi = effectiveUpdateUi,
                 onCheckBlocklistUpdate = onCheckBlocklistUpdate,
                 onDownload = onDownload,
                 localBlocklistVersionTemplate = localBlocklistVersionTemplate,
@@ -130,56 +124,9 @@ internal fun RethinkListContent(
 }
 
 @Composable
-private fun RethinkListWorkEffects(
-    rethinkEndpointViewModel: RethinkEndpointViewModel,
-    uid: Int,
-    workInfos: List<WorkInfo>,
-    context: Context,
-    downloadFailureMessage: String,
-    onUpdateMaxSwitchUi: () -> Unit,
-    onRefreshUpdateUi: () -> Unit,
-    onCheckUpdateInProgressChanged: (Boolean) -> Unit,
-    onUpdateInProgressChanged: (Boolean) -> Unit,
-) {
-    LaunchedEffect(Unit) {
-        rethinkEndpointViewModel.setFilter(uid)
-        onUpdateMaxSwitchUi()
-        onRefreshUpdateUi()
-    }
-
-    LaunchedEffect(workInfos) {
-        val workInfo = workInfos.getOrNull(0) ?: return@LaunchedEffect
-        Logger.i(LOG_TAG_UI, "Remote blocklist worker state: ${workInfo.state}")
-        when (workInfo.state) {
-            WorkInfo.State.SUCCEEDED -> {
-                onCheckUpdateInProgressChanged(false)
-                onUpdateInProgressChanged(false)
-                onRefreshUpdateUi()
-            }
-
-            WorkInfo.State.CANCELLED,
-            WorkInfo.State.FAILED -> {
-                onCheckUpdateInProgressChanged(false)
-                onUpdateInProgressChanged(false)
-                onRefreshUpdateUi()
-                Utilities.showToastUiCentered(
-                    context,
-                    downloadFailureMessage,
-                    Toast.LENGTH_SHORT
-                )
-            }
-
-            else -> {}
-        }
-    }
-}
-
-@Composable
 private fun RethinkListUpdateCard(
     persistentState: PersistentState,
     updateUi: RethinkListUpdateUi,
-    onCheckUpdateInProgressChanged: (Boolean) -> Unit,
-    onUpdateInProgressChanged: (Boolean) -> Unit,
     onCheckBlocklistUpdate: () -> Unit,
     onDownload: (Long, Boolean) -> Unit,
     localBlocklistVersionTemplate: String,
@@ -191,7 +138,7 @@ private fun RethinkListUpdateCard(
     // DNS › Advanced ("Rethink DNS network"), so the presets are the first thing here.
     if (persistentState.remoteBlocklistTimestamp == Constants.INIT_TIME_MS && actionText == null) return
     RethinkContainedCard(verticalArrangement = Arrangement.spacedBy(SharedDimensions.spacingMd)) {
-        if (persistentState.remoteBlocklistTimestamp != Constants.INIT_TIME_MS || actionText != null) {
+        if (persistentState.remoteBlocklistTimestamp != Constants.INIT_TIME_MS) {
             Text(
                 text = localBlocklistVersionTemplate.format(
                     Utilities.convertLongToTime(
@@ -209,8 +156,6 @@ private fun RethinkListUpdateCard(
                 actionInProgress = actionInProgress,
                 updateUi = updateUi,
                 timestamp = persistentState.remoteBlocklistTimestamp,
-                onCheckUpdateInProgressChanged = onCheckUpdateInProgressChanged,
-                onUpdateInProgressChanged = onUpdateInProgressChanged,
                 onCheckBlocklistUpdate = onCheckBlocklistUpdate,
                 onDownload = onDownload,
             )
@@ -240,26 +185,15 @@ private fun RethinkListUpdateActionButton(
     actionInProgress: Boolean,
     updateUi: RethinkListUpdateUi,
     timestamp: Long,
-    onCheckUpdateInProgressChanged: (Boolean) -> Unit,
-    onUpdateInProgressChanged: (Boolean) -> Unit,
     onCheckBlocklistUpdate: () -> Unit,
     onDownload: (Long, Boolean) -> Unit,
 ) {
     FilledTonalButton(
         onClick = {
             when {
-                updateUi.updateAvailable -> {
-                    onUpdateInProgressChanged(true)
-                    onDownload(timestamp, false)
-                }
-                updateUi.checkUpdateVisible -> {
-                    onCheckUpdateInProgressChanged(true)
-                    onCheckBlocklistUpdate()
-                }
-                updateUi.redownloadVisible -> {
-                    onUpdateInProgressChanged(true)
-                    onDownload(timestamp, true)
-                }
+                updateUi.updateAvailable -> onDownload(timestamp, false)
+                updateUi.checkUpdateVisible -> onCheckBlocklistUpdate()
+                updateUi.redownloadVisible -> onDownload(timestamp, true)
             }
         },
         enabled = !actionInProgress

@@ -48,10 +48,14 @@ class RemoteBlocklistCoordinator(val context: Context, workerParams: WorkerParam
     }
 
     override suspend fun doWork(): Result {
+        val timestamp = inputData.getLong("blocklistTimestamp", 0)
+        if (timestamp <= Constants.INIT_TIME_MS) {
+            Logger.w(LOG_TAG_DOWNLOAD, "timestamp version invalid $timestamp")
+            return Result.failure()
+        }
         Logger.i(LOG_TAG_DOWNLOAD, "Remote blocklist download worker started")
         try {
             val startTime = inputData.getLong("workerStartTime", 0)
-            val timestamp = inputData.getLong("blocklistTimestamp", 0)
 
             if (startTime > 0L && System.currentTimeMillis() - startTime > BLOCKLIST_DOWNLOAD_TIMEOUT_MS) {
                 return Result.failure()
@@ -113,6 +117,8 @@ class RemoteBlocklistCoordinator(val context: Context, workerParams: WorkerParam
             }
         } catch (ex: IOException) {
             Logger.e(LOG_TAG_DOWNLOAD, "err in downloadRemoteBlocklist: ${ex.message}", ex)
+        } catch (ex: CancellationException) {
+            throw ex
         } catch (ex: IllegalStateException) {
             Logger.e(LOG_TAG_DOWNLOAD, "err in downloadRemoteBlocklist: ${ex.message}", ex)
         }

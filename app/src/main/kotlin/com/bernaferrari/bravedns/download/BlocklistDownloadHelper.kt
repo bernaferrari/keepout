@@ -18,6 +18,7 @@ package com.bernaferrari.bravedns.download
 import Logger
 import Logger.LOG_TAG_DOWNLOAD
 import android.content.Context
+import com.bernaferrari.bravedns.download.AppDownloadManager.DownloadManagerStatus
 import com.bernaferrari.bravedns.network.BlocklistApi
 import com.bernaferrari.bravedns.service.RethinkBlocklistManager
 import com.bernaferrari.bravedns.util.Constants
@@ -27,8 +28,35 @@ import com.bernaferrari.bravedns.util.Utilities.blocklistCanonicalPath
 import com.bernaferrari.bravedns.util.Utilities.deleteRecursive
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import java.io.File
 import java.io.IOException
+
+internal fun BlocklistDownloadHelper.BlocklistUpdateServerResponse?.downloadStatus(
+    current: Long,
+    redownload: Boolean = false,
+): DownloadManagerStatus {
+    return when {
+        this == null ||
+            version != Constants.UPDATE_CHECK_RESPONSE_VERSION ||
+            timestamp <= INIT_TIME_MS ||
+            timestamp < current -> DownloadManagerStatus.FAILURE
+        timestamp > current && !update -> DownloadManagerStatus.NOT_AVAILABLE
+        timestamp == current && !redownload -> DownloadManagerStatus.NOT_REQUIRED
+        else -> DownloadManagerStatus.SUCCESS
+    }
+}
+
+internal fun BlocklistDownloadHelper.BlocklistUpdateServerResponse?.offeredTimestamp(
+    current: Long,
+): Long? {
+    return when (downloadStatus(current)) {
+        DownloadManagerStatus.SUCCESS -> this!!.timestamp
+        DownloadManagerStatus.NOT_AVAILABLE, DownloadManagerStatus.NOT_REQUIRED -> INIT_TIME_MS
+        else -> null
+    }
+}
 
 class BlocklistDownloadHelper {
 
@@ -161,6 +189,8 @@ class BlocklistDownloadHelper {
                 }
             } catch (ex: IOException) {
                 logw("exception in checkBlocklistUpdate: ${ex.message}", ex)
+            } catch (ex: kotlinx.coroutines.CancellationException) {
+                throw ex
             } catch (ex: IllegalStateException) {
                 logw("exception in checkBlocklistUpdate: ${ex.message}", ex)
             }
@@ -187,9 +217,14 @@ class BlocklistDownloadHelper {
                 val version = JsonHelper.getInt(response, Constants.JSON_VERSION)
                 logd("client onResponse for refresh blocklist files:  $version")
 
-                val hasUpdate = JsonHelper.getBoolean(response, Constants.JSON_UPDATE)
+                val updatePrimitive = response[Constants.JSON_UPDATE] as? JsonPrimitive
+                val hasUpdate = updatePrimitive?.takeUnless { it.isString }?.booleanOrNull
+                    ?: return null
                 val timestamp = JsonHelper.getLong(response, Constants.JSON_LATEST, INIT_TIME_MS)
-                logi("response for blocklist update check: version: $version, update? $hasUpdate, timestamp: $timestamp")
+                logi(
+                    "response for blocklist update check: version: $version, " +
+                        "update? $hasUpdate, timestamp: $timestamp"
+                )
 
                 BlocklistUpdateServerResponse(version, hasUpdate, timestamp)
             } catch (e: SerializationException) {
@@ -199,14 +234,6 @@ class BlocklistDownloadHelper {
                 logw("err parsing the response: ${e.message}", e)
                 null
             }
-        }
-
-        fun getDownloadableTimestamp(response: BlocklistUpdateServerResponse): Long {
-            if (response.version != Constants.UPDATE_CHECK_RESPONSE_VERSION) {
-                return INIT_TIME_MS
-            }
-
-            return response.timestamp
         }
     }
 }

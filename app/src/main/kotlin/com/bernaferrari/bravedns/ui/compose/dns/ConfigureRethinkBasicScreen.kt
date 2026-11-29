@@ -27,12 +27,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.work.WorkInfo
-import androidx.work.WorkManager
-import com.bernaferrari.bravedns.customdownloader.RemoteBlocklistCoordinator
-import com.bernaferrari.bravedns.scheduler.WorkScheduler
-import com.bernaferrari.bravedns.util.workInfosByTagFlow
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -104,6 +98,9 @@ fun ConfigureRethinkBasicScreen(
     val localBlocklistVersionTemplate = stringResource(R.string.settings_local_blocklist_version)
     val downloadSuccessMessage = stringResource(R.string.download_update_dialog_message_success)
     val downloadFailureMessage = stringResource(R.string.download_update_dialog_failure_message)
+    val updateNotRequiredMessage = stringResource(R.string.blocklist_update_check_not_required)
+    val updateCheckFailureMessage = stringResource(R.string.blocklist_update_check_failure)
+    val blocklistNotAvailableMessage = stringResource(R.string.blocklist_not_available_toast)
     val filterDescriptionTemplate = stringResource(R.string.rt_filter_desc)
     val filterDescriptionSubgroupsTemplate = stringResource(R.string.rt_filter_desc_subgroups)
 
@@ -123,11 +120,7 @@ fun ConfigureRethinkBasicScreen(
     var showRemoteProgress by remember { mutableStateOf(false) }
     var downloadFailed by remember { mutableStateOf(false) }
     var activeView by remember { mutableStateOf(RethinkBlocklistState.BlocklistView.PACKS) }
-    var updateAvailable by remember { mutableStateOf(false) }
-    var checkUpdateVisible by remember { mutableStateOf(false) }
-    var redownloadVisible by remember { mutableStateOf(false) }
-    var checkUpdateInProgress by remember { mutableStateOf(false) }
-    var updateInProgress by remember { mutableStateOf(false) }
+    val remoteMaintenance = remember { RemoteBlocklistMaintenance() }
     var isMax by remember { mutableStateOf(false) }
     var filterLabelText by remember { mutableStateOf("") }
     var showLockdownDialog by remember { mutableStateOf(false) }
@@ -208,7 +201,6 @@ fun ConfigureRethinkBasicScreen(
         isDownloading = false
         showDownload = true
         showConfigure = false
-        showRemoteProgress = false
     }
 
     fun onDownloadSuccess() {
@@ -216,7 +208,6 @@ fun ConfigureRethinkBasicScreen(
         isDownloading = false
         showDownload = false
         showConfigure = true
-        showRemoteProgress = false
         showToastUiCentered(
             context,
             downloadSuccessMessage,
@@ -232,7 +223,7 @@ fun ConfigureRethinkBasicScreen(
             AppDownloadManager.DownloadManagerStatus.NOT_AVAILABLE -> {
                 showToastUiCentered(
                     context,
-                    "Download latest version to update the blocklists",
+                    blocklistNotAvailableMessage,
                     Toast.LENGTH_SHORT
                 )
             }
@@ -244,50 +235,51 @@ fun ConfigureRethinkBasicScreen(
     fun proceedWithBlocklistDownload(type: RethinkBlocklistManager.RethinkBlocklistType) {
         scope.launch {
             if (type.isLocal()) {
+                val currentTs = persistentState.localBlocklistTimestamp
+                val repair = currentTs != Constants.INIT_TIME_MS &&
+                    !withContext(Dispatchers.IO) { hasLocalBlocklists(context, currentTs) }
                 val status = withContext(Dispatchers.IO) {
-                    appDownloadManager.downloadLocalBlocklist(
-                        persistentState.localBlocklistTimestamp,
-                        isRedownload = false
-                    )
+                    appDownloadManager.downloadLocalBlocklist(currentTs, isRedownload = repair)
                 }
                 handleDownloadStatus(status)
             } else {
-                // Only the list of blocklists (about 50 KB) is fetched, by a worker; the effect
-                // below follows it to the editor or to Retry.
                 downloadFailed = false
                 showRemoteProgress = true
-                val started = withContext(Dispatchers.IO) {
-                    appDownloadManager.downloadRemoteBlocklist(
-                        persistentState.remoteBlocklistTimestamp,
-                        isRedownload = true
-                    )
-                }
-                val running = withContext(Dispatchers.IO) {
-                    WorkScheduler.isWorkScheduled(context, RemoteBlocklistCoordinator.REMOTE_DOWNLOAD_WORKER) ||
-                        WorkScheduler.isWorkRunning(context, RemoteBlocklistCoordinator.REMOTE_DOWNLOAD_WORKER)
-                }
-                val blocklistsExist = withContext(Dispatchers.IO) { hasBlocklists() }
-                when {
-                    blocklistsExist -> {
-                        showRemoteProgress = false
-                        showConfigure = true
-                        showDownload = false
+                try {
+                    val status = withContext(Dispatchers.IO) {
+                        appDownloadManager.downloadRemoteBlocklist(
+                            persistentState.remoteBlocklistTimestamp,
+                            isRedownload = true,
+                        )
                     }
-                    started || running -> Unit
-                    else -> {
-                        // The update check itself failed (offline, server down): say so, offer Retry.
-                        showRemoteProgress = false
-                        downloadFailed = true
-                        showConfigure = false
-                        showDownload = true
+                    val blocklistsExist = withContext(Dispatchers.IO) { hasBlocklists() }
+                    when (remoteCatalogOutcome(status, blocklistsExist)) {
+                        RemoteCatalogOutcome.Open -> {
+                            showConfigure = true
+                            showDownload = false
+                            downloadFailed = false
+                        }
+                        RemoteCatalogOutcome.Retry -> {
+                            showConfigure = false
+                            showDownload = true
+                            downloadFailed = true
+                        }
+                        RemoteCatalogOutcome.Incompatible -> {
+                            showConfigure = false
+                            showDownload = true
+                            downloadFailed = true
+                            showToastUiCentered(context, blocklistNotAvailableMessage, Toast.LENGTH_SHORT)
+                        }
                     }
+                } finally {
+                    showRemoteProgress = false
                 }
             }
         }
     }
 
     fun downloadBlocklist(type: RethinkBlocklistManager.RethinkBlocklistType) {
-        if (VpnController.isVpnLockdown() && !persistentState.useCustomDownloadManager) {
+        if (type.isLocal() && VpnController.isVpnLockdown() && !persistentState.useCustomDownloadManager) {
             lockdownDialogType = type
             showLockdownDialog = true
             return
@@ -326,48 +318,63 @@ fun ConfigureRethinkBasicScreen(
         }
     }
 
-    fun isBlocklistUpdateAvailable(): Boolean {
-        Logger.d(LOG_TAG_UI, "Update available? newest: ${persistentState.newestRemoteBlocklistTimestamp}, available: ${persistentState.remoteBlocklistTimestamp}")
-        return (persistentState.newestRemoteBlocklistTimestamp != Constants.INIT_TIME_MS &&
-                persistentState.newestRemoteBlocklistTimestamp > persistentState.remoteBlocklistTimestamp)
-    }
-
     fun refreshUpdateUi() {
-        if (persistentState.remoteBlocklistTimestamp == Constants.INIT_TIME_MS) {
-            updateAvailable = false
-            checkUpdateVisible = false
-            redownloadVisible = false
-            return
-        }
-
-        if (isBlocklistUpdateAvailable()) {
-            updateAvailable = true
-            checkUpdateVisible = false
-            redownloadVisible = false
-            return
-        }
-
-        updateAvailable = false
-        checkUpdateVisible = true
-        redownloadVisible = false
+        remoteMaintenance.refreshPersisted(
+            persistentState.remoteBlocklistTimestamp,
+            persistentState.newestRemoteBlocklistTimestamp,
+        )
     }
 
     fun checkBlocklistUpdate() {
-        scope.launch(Dispatchers.IO) {
-            appDownloadManager.isDownloadRequired(RethinkBlocklistManager.DownloadType.REMOTE)
+        scope.launch {
+            remoteMaintenance.perform(RemoteBlocklistMaintenanceAction.Check) {
+                val status = withContext(Dispatchers.IO) {
+                    appDownloadManager.isDownloadRequired(RethinkBlocklistManager.DownloadType.REMOTE)
+                }
+                remoteMaintenance.applyResult(
+                    status,
+                    persistentState.remoteBlocklistTimestamp,
+                    persistentState.newestRemoteBlocklistTimestamp,
+                )
+                when (status) {
+                    AppDownloadManager.DownloadManagerStatus.NOT_REQUIRED ->
+                        showToastUiCentered(context, updateNotRequiredMessage, Toast.LENGTH_SHORT)
+                    AppDownloadManager.DownloadManagerStatus.NOT_AVAILABLE ->
+                        showToastUiCentered(context, blocklistNotAvailableMessage, Toast.LENGTH_SHORT)
+                    AppDownloadManager.DownloadManagerStatus.FAILURE ->
+                        showToastUiCentered(context, updateCheckFailureMessage, Toast.LENGTH_SHORT)
+                    else -> Unit
+                }
+            }
         }
     }
 
     fun download(timestamp: Long, isRedownload: Boolean) {
-        scope.launch(Dispatchers.IO) {
-            val initiated = appDownloadManager.downloadRemoteBlocklist(timestamp, isRedownload)
-            if (!initiated) {
-                withContext(Dispatchers.Main) {
-                    showToastUiCentered(
-                        context,
-                        downloadFailureMessage,
-                        Toast.LENGTH_SHORT
-                    )
+        val action = if (isRedownload) {
+            RemoteBlocklistMaintenanceAction.Redownload
+        } else {
+            RemoteBlocklistMaintenanceAction.Download
+        }
+        scope.launch {
+            remoteMaintenance.perform(action) {
+                val status = withContext(Dispatchers.IO) {
+                    appDownloadManager.downloadRemoteBlocklist(timestamp, isRedownload)
+                }
+                remoteMaintenance.applyResult(
+                    status,
+                    persistentState.remoteBlocklistTimestamp,
+                    persistentState.newestRemoteBlocklistTimestamp,
+                )
+                when (status) {
+                    AppDownloadManager.DownloadManagerStatus.SUCCESS ->
+                        showToastUiCentered(context, downloadSuccessMessage, Toast.LENGTH_SHORT)
+                    AppDownloadManager.DownloadManagerStatus.NOT_REQUIRED ->
+                        showToastUiCentered(context, updateNotRequiredMessage, Toast.LENGTH_SHORT)
+                    AppDownloadManager.DownloadManagerStatus.NOT_AVAILABLE ->
+                        showToastUiCentered(context, blocklistNotAvailableMessage, Toast.LENGTH_SHORT)
+                    AppDownloadManager.DownloadManagerStatus.FAILURE ->
+                        showToastUiCentered(context, downloadFailureMessage, Toast.LENGTH_SHORT)
+                    else -> Unit
                 }
             }
         }
@@ -385,36 +392,6 @@ fun ConfigureRethinkBasicScreen(
             updateSelectedFileTags(list.toMutableSet(), blocklistType)
             setStamp(stamp)
             onBackClick?.invoke()
-        }
-    }
-
-    // The remote list of blocklists comes from a worker; follow it while this editor waits.
-    if (screenType == ConfigureRethinkScreenType.REMOTE) {
-        val remoteWork by WorkManager.getInstance(context)
-            .workInfosByTagFlow(RemoteBlocklistCoordinator.REMOTE_DOWNLOAD_WORKER)
-            .collectAsState(initial = emptyList())
-        LaunchedEffect(remoteWork) {
-            val state = remoteWork.getOrNull(0)?.state ?: return@LaunchedEffect
-            if (!showRemoteProgress && !showDownload) return@LaunchedEffect
-            when (state) {
-                WorkInfo.State.ENQUEUED, WorkInfo.State.RUNNING, WorkInfo.State.BLOCKED -> {
-                    downloadFailed = false
-                    showRemoteProgress = true
-                }
-                WorkInfo.State.SUCCEEDED -> if (showRemoteProgress) {
-                    val blocklistsExist = withContext(Dispatchers.IO) { hasBlocklists() }
-                    showRemoteProgress = false
-                    showConfigure = blocklistsExist
-                    showDownload = !blocklistsExist
-                    downloadFailed = !blocklistsExist
-                }
-                WorkInfo.State.FAILED, WorkInfo.State.CANCELLED -> if (showRemoteProgress) {
-                    showRemoteProgress = false
-                    showConfigure = false
-                    showDownload = true
-                    downloadFailed = true
-                }
-            }
         }
     }
 
@@ -520,20 +497,17 @@ fun ConfigureRethinkBasicScreen(
                         uid = uid,
                         updateUi = RethinkListUpdateUi(
                             isMax = isMax,
-                            updateAvailable = updateAvailable,
-                            checkUpdateVisible = checkUpdateVisible,
-                            redownloadVisible = redownloadVisible,
-                            checkUpdateInProgress = checkUpdateInProgress,
-                            updateInProgress = updateInProgress,
+                            updateAvailable = remoteMaintenance.updateAvailable,
+                            checkUpdateVisible = remoteMaintenance.checkUpdateVisible,
+                            redownloadVisible = remoteMaintenance.redownloadVisible,
+                            checkUpdateInProgress = remoteMaintenance.checkUpdateInProgress,
+                            updateInProgress = remoteMaintenance.updateInProgress,
                         ),
                         onUpdateMaxSwitchUi = { updateMaxSwitchUi() },
                         onRefreshUpdateUi = { refreshUpdateUi() },
-                        onCheckUpdateInProgressChanged = { checkUpdateInProgress = it },
-                        onUpdateInProgressChanged = { updateInProgress = it },
                         onCheckBlocklistUpdate = { checkBlocklistUpdate() },
                         onDownload = { timestamp, isRedownload -> download(timestamp, isRedownload) },
                         localBlocklistVersionTemplate = localBlocklistVersionTemplate,
-                        downloadFailureMessage = downloadFailureMessage,
                         onEditConfiguration = onEditConfiguration,
                     )
                 }

@@ -34,6 +34,9 @@ import com.bernaferrari.bravedns.network.BlocklistApi
 import com.bernaferrari.bravedns.network.StreamingBody
 import com.bernaferrari.bravedns.data.AppConfig
 import io.ktor.utils.io.jvm.javaio.toInputStream
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import com.bernaferrari.bravedns.download.BlocklistDownloadHelper
 import com.bernaferrari.bravedns.service.PersistentState
 import com.bernaferrari.bravedns.service.RethinkBlocklistManager
@@ -100,10 +103,14 @@ class LocalBlocklistCoordinator(val context: Context, workerParams: WorkerParame
     }
 
     override suspend fun doWork(): Result {
+        val timestamp = inputData.getLong("blocklistTimestamp", 0)
+        if (timestamp <= INIT_TIME_MS) {
+            Logger.w(LOG_TAG_DOWNLOAD, "timestamp version invalid $timestamp")
+            return Result.failure()
+        }
         Logger.d(LOG_TAG_DOWNLOAD, "Local blocklist download started")
         try {
             val startTime = inputData.getLong("workerStartTime", 0)
-            val timestamp = inputData.getLong("blocklistTimestamp", 0)
 
             if (runAttemptCount > MAX_RETRY_COUNT) {
                 Logger.w(LOG_TAG_DOWNLOAD, "Local blocklist download failed after $MAX_RETRY_COUNT attempts")
@@ -295,6 +302,8 @@ class LocalBlocklistCoordinator(val context: Context, workerParams: WorkerParame
             }
         } catch (e: IOException) {
             Logger.e(LOG_TAG_DOWNLOAD, "Error in startFileDownload: ${e.message}", e)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: IllegalStateException) {
             Logger.e(LOG_TAG_DOWNLOAD, "Error in startFileDownload: ${e.message}", e)
         }
@@ -312,7 +321,7 @@ class LocalBlocklistCoordinator(val context: Context, workerParams: WorkerParame
         return retryCount < MAX_RETRY_COUNT
     }
 
-    private fun downloadFile(context: Context, body: StreamingBody?, fileName: String): Boolean {
+    private suspend fun downloadFile(context: Context, body: StreamingBody?, fileName: String): Boolean {
         if (body == null) {
             return false
         }
@@ -331,13 +340,14 @@ class LocalBlocklistCoordinator(val context: Context, workerParams: WorkerParame
             var downloadedMB = 0.0
             // StreamingBody carries a multiplatform ByteReadChannel; bridge to InputStream on Android.
             input = BufferedInputStream(
-                body.channel.toInputStream(),
+                body.channel.toInputStream(currentCoroutineContext()[Job]),
                 BUFFERED_INPUT_STREAM_SIZE,
             )
             val startMs = SystemClock.elapsedRealtime()
             var progressJumpsMs = PROGRESS_UPDATE_INTERVAL_MS
             val buf = ByteArray(BYTE_BUFFER_SIZE)
             while (input.read(buf).also { bytesRead = it } != -1) {
+                currentCoroutineContext().ensureActive()
                 val elapsedMs = SystemClock.elapsedRealtime() - startMs
                 downloadedMB += bytesToMB(bytesRead)
                 val progress =
@@ -349,6 +359,7 @@ class LocalBlocklistCoordinator(val context: Context, workerParams: WorkerParame
                     // update in the intervals of once every [1, 2, 3, 4, ...] secs
                     progressJumpsMs += PROGRESS_UPDATE_INTERVAL_MS
                 }
+                currentCoroutineContext().ensureActive()
                 output.write(buf, 0, bytesRead)
             }
             output.flush()

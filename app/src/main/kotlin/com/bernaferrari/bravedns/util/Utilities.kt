@@ -544,11 +544,11 @@ object Utilities {
     }
 
     fun hasLocalBlocklists(ctx: Context, timestamp: Long): Boolean {
-        val a =
-            Constants.ONDEVICE_BLOCKLISTS_ADM.all {
-                localBlocklistFile(ctx, it.filename, timestamp)?.exists() == true
-            }
-        return a
+        if (timestamp <= Constants.INIT_TIME_MS) return false
+        return Constants.ONDEVICE_BLOCKLISTS_ADM.all {
+            val file = localBlocklistFile(ctx, it.filename, timestamp)
+            file?.isFile == true && file.length() > 0L
+        }
     }
 
     fun tempDownloadBasePath(ctx: Context, which: String, timestamp: Long): String {
@@ -582,7 +582,7 @@ object Utilities {
         val remoteFile =
             blocklistFile(remoteDir.absolutePath, Constants.ONDEVICE_BLOCKLIST_FILE_TAG)
                 ?: return false
-        return remoteFile.exists()
+        return timestamp > Constants.INIT_TIME_MS && remoteFile.isFile && remoteFile.length() > 0L
     }
 
     fun blocklistDir(ctx: Context?, which: String, timestamp: Long): File? {

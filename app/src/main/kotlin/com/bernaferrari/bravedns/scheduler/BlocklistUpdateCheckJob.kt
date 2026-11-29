@@ -21,6 +21,7 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.bernaferrari.bravedns.download.BlocklistDownloadHelper
+import com.bernaferrari.bravedns.download.offeredTimestamp
 import com.bernaferrari.bravedns.service.PersistentState
 import com.bernaferrari.bravedns.service.RethinkBlocklistManager
 import com.bernaferrari.bravedns.util.Utilities
@@ -60,12 +61,7 @@ class BlocklistUpdateCheckJob(val context: Context, workerParameters: WorkerPara
                 persistentState.routeRethinkInRethink
             ) ?: return
 
-        val updatableTs = BlocklistDownloadHelper.getDownloadableTimestamp(response)
-        if (response.update && updatableTs > timestamp) {
-            setUpdatableTimestamp(updatableTs, type)
-        } else {
-            // no-op
-        }
+        response.offeredTimestamp(timestamp)?.let { setUpdatableTimestamp(it, type) }
     }
 
     private fun setUpdatableTimestamp(timestamp: Long, type: RethinkBlocklistManager.DownloadType) {

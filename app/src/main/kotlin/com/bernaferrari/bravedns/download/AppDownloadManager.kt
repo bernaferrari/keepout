@@ -23,7 +23,6 @@ import android.app.DownloadManager
 import android.content.Context
 import androidx.core.net.toUri
 import androidx.work.BackoffPolicy
-import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.work.Data
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
@@ -32,7 +31,6 @@ import androidx.work.workDataOf
 import com.bernaferrari.bravedns.customdownloader.LocalBlocklistCoordinator
 import com.bernaferrari.bravedns.customdownloader.RemoteBlocklistCoordinator
 import com.bernaferrari.bravedns.download.BlocklistDownloadHelper.Companion.checkBlocklistUpdate
-import com.bernaferrari.bravedns.download.BlocklistDownloadHelper.Companion.getDownloadableTimestamp
 import com.bernaferrari.bravedns.download.DownloadConstants.Companion.DOWNLOAD_TAG
 import com.bernaferrari.bravedns.download.DownloadConstants.Companion.FILE_TAG
 import com.bernaferrari.bravedns.scheduler.WorkScheduler
@@ -56,11 +54,6 @@ class AppDownloadManager(
 
     private lateinit var downloadManager: DownloadManager
 
-    // live data to initiate the download, contains time stamp if the download is required,
-    // else will have
-    val downloadRequired: MutableStateFlow<DownloadManagerStatus> =
-        MutableStateFlow(DownloadManagerStatus.NOT_STARTED)
-
     // various download status used as part of Work manager.
     enum class DownloadManagerStatus(val id: Int) {
         NOT_AVAILABLE(-5),
@@ -79,42 +72,20 @@ class AppDownloadManager(
         private const val WORK_INITIAL_DELAY_SECONDS = 10L
     }
 
-    suspend fun isDownloadRequired(type: DownloadType) {
-        downloadRequired.value = DownloadManagerStatus.IN_PROGRESS
+    suspend fun isDownloadRequired(type: DownloadType): DownloadManagerStatus {
         val ts = getCurrentBlocklistTimestamp(type)
-        val response = checkBlocklistUpdate(ts, persistentState.appVersion, retryCount = 0, persistentState.routeRethinkInRethink)
-        // if received response for update is null
-        if (response == null) {
-            Logger.w(
-                LOG_TAG_DNS,
-                "blocklist update is check response is null for ${type.name}, ts: $ts, app version: ${persistentState.appVersion}"
-            )
-            downloadRequired.value = DownloadManagerStatus.FAILURE
-            return
-        }
-
-        // new case: timestamp value is greater than current & update is set to false
-        // in this case, we need to prompt user stating that the update for blocklist
-        // is available but not suitable for the current version of the app
-        if (!response.update && ts < response.timestamp) {
-            downloadRequired.value = DownloadManagerStatus.NOT_AVAILABLE
-            return
-        }
-
-        val updatableTs = getDownloadableTimestamp(response)
-        Logger.i(
-            LOG_TAG_DNS,
-            "Updatable ts: $updatableTs, current ts: $ts, blocklist type: ${type.name}"
+        val response = checkBlocklistUpdate(
+            ts,
+            persistentState.appVersion,
+            retryCount = 0,
+            persistentState.routeRethinkInRethink,
         )
-
-        if (updatableTs == INIT_TIME_MS) {
-            downloadRequired.value = DownloadManagerStatus.FAILURE
-        } else if (updatableTs > ts) {
-            setUpdatableTimestamp(updatableTs, type)
-            downloadRequired.value = DownloadManagerStatus.SUCCESS
-        } else {
-            downloadRequired.value = DownloadManagerStatus.NOT_REQUIRED
+        if (response == null) {
+            Logger.w(LOG_TAG_DNS, "blocklist update check response is null for ${type.name}, ts: $ts")
+            return DownloadManagerStatus.FAILURE
         }
+        response.offeredTimestamp(ts)?.let { setUpdatableTimestamp(it, type) }
+        return response.downloadStatus(ts)
     }
 
     fun cancelDownload(type: DownloadType) {
@@ -177,7 +148,7 @@ class AppDownloadManager(
 
     private fun cancelRemoteBlocklistDownload() {
         WorkManager.getInstance(context.applicationContext)
-            .cancelAllWorkByTag(RemoteBlocklistCoordinator.REMOTE_DOWNLOAD_WORKER)
+            .cancelUniqueWork(RemoteBlocklistCoordinator.REMOTE_DOWNLOAD_WORKER)
     }
 
     private fun setUpdatableTimestamp(timestamp: Long, type: DownloadType) {
@@ -209,28 +180,16 @@ class AppDownloadManager(
             return DownloadManagerStatus.FAILURE
         }
 
-        val response = checkBlocklistUpdate(currentTs, persistentState.appVersion, retryCount = 0, persistentState.routeRethinkInRethink)
-        // if received response for update is null
-        if (response == null) {
-            Logger.w(
-                LOG_TAG_DNS,
-                "local blocklist update check is null, ts: $currentTs, app version: ${persistentState.appVersion}"
-            )
-            return DownloadManagerStatus.FAILURE
-        }
-
-        val updatableTs = getDownloadableTimestamp(response)
-
-        // no need to proceed if the current and received timestamp is same
-        if (updatableTs <= currentTs && !isRedownload) {
-            Logger.i(
-                LOG_TAG_DNS,
-                "local blocklist update not required, current ts: $currentTs, updatable ts: $updatableTs"
-            )
-            return DownloadManagerStatus.NOT_REQUIRED
-        } else {
-            // no-op
-        }
+        val response = checkBlocklistUpdate(
+            currentTs,
+            persistentState.appVersion,
+            retryCount = 0,
+            persistentState.routeRethinkInRethink,
+        )
+        response.offeredTimestamp(currentTs)?.let { persistentState.newestLocalBlocklistTimestamp = it }
+        val status = response.downloadStatus(currentTs, isRedownload)
+        if (status != DownloadManagerStatus.SUCCESS) return status
+        val updatableTs = response?.timestamp ?: return DownloadManagerStatus.FAILURE
 
         if (persistentState.useCustomDownloadManager) {
             Logger.i(LOG_TAG_DNS, "initiating local blocklist download with custom download mgr")
@@ -293,66 +252,13 @@ class AppDownloadManager(
         return DownloadManagerStatus.STARTED
     }
 
-    suspend fun downloadRemoteBlocklist(currentTs: Long, isRedownload: Boolean): Boolean {
-
-        val response = checkBlocklistUpdate(currentTs, persistentState.appVersion, retryCount = 0, persistentState.routeRethinkInRethink)
-        // if received response for update is null
-        if (response == null) {
-            Logger.w(LOG_TAG_DNS, "remote blocklist update check is null")
-            downloadRequired.value = DownloadManagerStatus.FAILURE
-            return false
-        }
-
-        val updatableTs = getDownloadableTimestamp(response)
-
-        if (updatableTs <= currentTs && !isRedownload) {
-            Logger.i(
-                LOG_TAG_DNS,
-                "remote blocklist update not required, current ts: $currentTs, updatable ts: $updatableTs"
-            )
-            return false
-        } else {
-            // no-op
-        }
-
-        return initiateRemoteBlocklistDownload(updatableTs)
-    }
-
-    private fun initiateRemoteBlocklistDownload(timestamp: Long): Boolean {
-        if (
-            WorkScheduler.isWorkScheduled(
-                context,
-                RemoteBlocklistCoordinator.REMOTE_DOWNLOAD_WORKER
-            ) ||
-                WorkScheduler.isWorkRunning(
-                    context,
-                    RemoteBlocklistCoordinator.REMOTE_DOWNLOAD_WORKER
-                )
-        ) {
-            Logger.i(LOG_TAG_DNS, "remote blocklist download is already in progress, returning")
-            return false
-        }
-
-        startRemoteBlocklistCoordinator(timestamp)
-        return true
-    }
-
-    private fun startRemoteBlocklistCoordinator(timestamp: Long) {
-        val data = Data.Builder()
-        data.putLong("workerStartTime", System.currentTimeMillis())
-        data.putLong("blocklistTimestamp", timestamp)
-        val downloadWatcher =
-            OneTimeWorkRequestBuilder<RemoteBlocklistCoordinator>()
-                .setInputData(data.build())
-                .setBackoffCriteria(
-                    BackoffPolicy.LINEAR,
-                    WorkRequest.MIN_BACKOFF_MILLIS,
-                    TimeUnit.MILLISECONDS
-                )
-                .addTag(RemoteBlocklistCoordinator.REMOTE_DOWNLOAD_WORKER)
-                .build()
-
-        WorkManager.getInstance(context).beginWith(downloadWatcher).enqueue()
+    suspend fun downloadRemoteBlocklist(currentTs: Long, isRedownload: Boolean): DownloadManagerStatus {
+        return downloadRemoteBlocklistWithUniqueWork(
+            context = context.applicationContext,
+            persistentState = persistentState,
+            currentTs = currentTs,
+            isRedownload = isRedownload,
+        )
     }
 
     private fun startLocalBlocklistCoordinator(timestamp: Long) {

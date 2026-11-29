@@ -54,16 +54,15 @@ class FileHandleWorker(val context: Context, workerParameters: WorkerParameters)
     val persistentState by inject<PersistentState>()
 
     override suspend fun doWork(): Result {
+        val timestamp = inputData.getLong("blocklistDownloadInitiatedTime", Long.MIN_VALUE)
+        // invalid download initiated time
+        if (timestamp <= INIT_TIME_MS) {
+            Logger.w(LOG_TAG_DOWNLOAD, "timestamp version invalid $timestamp")
+            return Result.failure()
+        }
+        Logger.d(LOG_TAG_DOWNLOAD, "blocklistDownloadInitiatedTime - $timestamp")
+
         try {
-            val timestamp = inputData.getLong("blocklistDownloadInitiatedTime", Long.MIN_VALUE)
-            Logger.d(LOG_TAG_DOWNLOAD, "blocklistDownloadInitiatedTime - $timestamp")
-
-            // invalid download initiated time
-            if (timestamp <= INIT_TIME_MS) {
-                Logger.w(LOG_TAG_DOWNLOAD, "timestamp version invalid $timestamp")
-                return Result.failure()
-            }
-
             // A file move from external file path to app data dir is preferred because it is an
             // atomic operation: but Android doesn't support move/rename across mount points.
             val response = copyFiles(context, timestamp)
@@ -83,6 +82,8 @@ class FileHandleWorker(val context: Context, workerParameters: WorkerParameters)
                 "FileHandleWorker Error while moving files to canonical path ${e.message}",
                 e
             )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: IllegalStateException) {
             Logger.e(
                 LOG_TAG_DOWNLOAD,

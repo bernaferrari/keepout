@@ -1,20 +1,15 @@
 /* Copyright 2026 RethinkDNS and its authors */
 package com.bernaferrari.bravedns.ui.compose.dns
 
-import Logger
-import Logger.LOG_TAG_UI
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.work.WorkManager
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.res.stringResource
 import com.bernaferrari.bravedns.R
-import com.bernaferrari.bravedns.download.AppDownloadManager
-import com.bernaferrari.bravedns.download.AppDownloadManager.DownloadManagerStatus
 import com.bernaferrari.bravedns.service.PersistentState
 import com.bernaferrari.bravedns.ui.compose.theme.RethinkConfirmDialog
 import com.bernaferrari.bravedns.util.Constants
@@ -77,18 +72,9 @@ internal fun LocalBlocklistSheetHost(
     }
 }
 
-/** Feeds download progress into the sheet: the update check's status, and the download jobs. */
+/** Feeds download progress into the sheet from the download jobs. */
 @Composable
-internal fun LocalBlocklistDownloadEffects(
-    downloader: LocalBlocklistDownloader,
-    appDownloadManager: AppDownloadManager,
-) {
-    val status by appDownloadManager.downloadRequired
-        .collectAsStateWithLifecycle(initialValue = DownloadManagerStatus.NOT_STARTED)
-    LaunchedEffect(status) {
-        Logger.i(LOG_TAG_UI, "Check for blocklist update, status: $status")
-        if (status != DownloadManagerStatus.NOT_STARTED) downloader.onDownloadStatus(status)
-    }
+internal fun LocalBlocklistDownloadEffects(downloader: LocalBlocklistDownloader) {
     LocalBlocklistWork.entries.forEach { work ->
         key(work) { WorkStateEffect(work, downloader) }
     }
@@ -97,11 +83,12 @@ internal fun LocalBlocklistDownloadEffects(
 @Composable
 private fun WorkStateEffect(work: LocalBlocklistWork, downloader: LocalBlocklistDownloader) {
     val context = LocalContext.current
-    val workInfos by remember(context, work) { WorkManager.getInstance(context).workInfosByTagFlow(work.tag) }
-        .collectAsStateWithLifecycle(initialValue = emptyList())
-    LaunchedEffect(workInfos) {
-        val workInfo = workInfos.firstOrNull() ?: return@LaunchedEffect
-        downloader.onWorkState(work, workInfo.state)
+    val workManager = remember(context) { WorkManager.getInstance(context) }
+    val currentDownloader = rememberUpdatedState(downloader)
+    LaunchedEffect(workManager, work.tag) {
+        workManager.workInfosByTagFlow(work.tag)
+            .localBlocklistWorkStates()
+            .collect { state -> currentDownloader.value.onWorkState(work, state) }
     }
 }
 

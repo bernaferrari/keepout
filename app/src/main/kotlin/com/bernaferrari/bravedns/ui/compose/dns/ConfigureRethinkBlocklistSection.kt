@@ -102,12 +102,14 @@ internal fun RethinkBlocklistContent(
         onFilterLabelTextChanged = actions.onFilterLabelTextChanged,
         onModifiedStampChanged = actions.onModifiedStampChanged,
     )
-    RethinkBlocklistDownloadEffects(
-        context = context,
-        onDownloadStart = actions.onDownloadStart,
-        onDownloadFail = actions.onDownloadFail,
-        onDownloadSuccess = actions.onDownloadSuccess,
-    )
+    if (blocklistType.isLocal()) {
+        RethinkBlocklistDownloadEffects(
+            context = context,
+            onDownloadStart = actions.onDownloadStart,
+            onDownloadFail = actions.onDownloadFail,
+            onDownloadSuccess = actions.onDownloadSuccess,
+        )
+    }
 
     RethinkBlocklistEditorPane(
         modifier = modifier,
