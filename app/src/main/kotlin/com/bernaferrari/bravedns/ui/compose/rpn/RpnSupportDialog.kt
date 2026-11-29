@@ -5,41 +5,32 @@
 package com.bernaferrari.bravedns.ui.compose.rpn
 
 import Logger
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
+import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.bernaferrari.bravedns.R
+import com.bernaferrari.bravedns.database.SubscriptionStateHistory
 import com.bernaferrari.bravedns.database.SubscriptionStateHistoryDao
+import com.bernaferrari.bravedns.database.SubscriptionStatus
 import com.bernaferrari.bravedns.database.SubscriptionStatusDao
 import com.bernaferrari.bravedns.rpnproxy.RpnProxyManager
 import com.bernaferrari.bravedns.scheduler.BugReportZipper
 import com.bernaferrari.bravedns.scheduler.EnhancedBugReport
-import com.bernaferrari.bravedns.ui.compose.theme.RethinkFilterChip
+import com.bernaferrari.bravedns.ui.deleteDiagnosticShareAllocation
+import com.bernaferrari.bravedns.ui.newDiagnosticShareFile
+import com.celzero.firestack.backend.RpnEntitlement
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -53,14 +44,16 @@ import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
-/** Compose equivalent of the old support activity: user report plus selected diagnostics. */
 @Composable
+@Suppress("TooGenericExceptionCaught") // UI boundary converts arbitrary diagnostic/database failures into a draft-preserving error.
 internal fun RpnSupportDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val mailTo = stringResource(R.string.about_mail_to)
     val supportSubject = stringResource(R.string.rpn_support_subject)
     val emailChooser = stringResource(R.string.rpn_support_email_chooser)
+    val prepareError = stringResource(R.string.rpn_support_error_prepare)
+    val noEmailError = stringResource(R.string.rpn_support_error_no_email)
     var sending by remember { mutableStateOf(false) }
 
     RethinkRpnSupportSheet(
@@ -84,37 +77,59 @@ internal fun RpnSupportDialog(onDismiss: () -> Unit) {
         ),
         sending = sending,
         onSubmit = { report, selectedCategory, includeSubscription, includeHistory, includeDiagnostics ->
+            if (sending) return@RethinkRpnSupportSheet
             sending = true
             scope.launch {
-                val attachment = withContext(Dispatchers.IO) {
-                    RpnSupportDiagnostics.create(
-                        context = context,
-                        description = report,
-                        category = selectedCategory,
-                        includeStatus = includeSubscription,
-                        includeHistory = includeHistory,
-                        includeStats = includeDiagnostics,
+                try {
+                    val attachment = withContext(Dispatchers.IO) {
+                        RpnSupportDiagnostics.create(
+                            context = context,
+                            description = report,
+                            category = selectedCategory,
+                            includeStatus = includeSubscription,
+                            includeHistory = includeHistory,
+                            includeStats = includeDiagnostics,
+                        )
+                    }
+                    val opened = RpnSupportDiagnostics.launchEmail(
+                        context,
+                        report,
+                        selectedCategory,
+                        attachment,
+                        mailTo,
+                        supportSubject,
+                        emailChooser,
                     )
+                    if (opened) {
+                        onDismiss()
+                    } else {
+                        Toast.makeText(context, noEmailError, Toast.LENGTH_LONG).show()
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Logger.e(Logger.LOG_TAG_UI, "rpn support draft failed")
+                    Toast.makeText(context, prepareError, Toast.LENGTH_LONG).show()
+                } finally {
+                    sending = false
                 }
-                sending = false
-                RpnSupportDiagnostics.launchEmail(
-                    context,
-                    report,
-                    selectedCategory,
-                    attachment,
-                    mailTo,
-                    supportSubject,
-                    emailChooser,
-                )
-                onDismiss()
             }
         },
         onDismiss = onDismiss,
     )
-
 }
 
-private object RpnSupportDiagnostics : KoinComponent {
+internal data class RpnEntitlementSummary(
+    val status: String,
+    val expiry: String,
+    val provider: String,
+    val test: Boolean,
+    val allowRestore: Boolean,
+    val hasCid: Boolean,
+    val hasDid: Boolean,
+)
+
+internal object RpnSupportDiagnostics : KoinComponent {
     private val statusDao by inject<SubscriptionStatusDao>()
     private val historyDao by inject<SubscriptionStateHistoryDao>()
 
@@ -125,51 +140,113 @@ private object RpnSupportDiagnostics : KoinComponent {
         includeStatus: Boolean,
         includeHistory: Boolean,
         includeStats: Boolean,
-    ): File? = runCatching {
+    ): File? {
+        if (!includeStatus && !includeHistory && !includeStats) return null
+
         val statuses = if (includeStatus) statusDao.getAllSubscriptions() else emptyList()
         val history = if (includeHistory) historyDao.getRecentHistory(50) else emptyList()
-        val entitlement = if (includeStats) RpnProxyManager.getEntitlementDetails() else null
-        val report = buildString {
-            appendLine("RETHINK PLUS SUPPORT DIAGNOSTIC REPORT")
-            appendLine("Generated: ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss z", Locale.getDefault()).format(Date())}")
-            appendLine("App version: ${appVersion(context)}")
+        val entitlement = if (includeStats) entitlementSummary(RpnProxyManager.getEntitlementDetails()) else null
+        val report = buildReport(
+            appVersion = appVersion(context),
+            description = description,
+            category = category,
+            statuses = statuses,
+            history = history,
+            entitlement = entitlement,
+            includeStatus = includeStatus,
+            includeHistory = includeHistory,
+            includeStats = includeStats,
+        )
+
+        val archive = newDiagnosticShareFile(context.cacheDir, "rpn_support_diagnostics.zip")
+        var completed = false
+        try {
+            writeSupportArchive(archive, report, context, includeStats)
+            if (!archive.isFile || archive.length() == 0L) throw java.io.IOException("support archive is empty")
+            completed = true
+            return archive
+        } finally {
+            if (!completed) deleteDiagnosticShareAllocation(archive)
+        }
+    }
+
+    private fun writeSupportArchive(archive: File, report: String, context: Context, includeStats: Boolean) {
+        ZipOutputStream(archive.outputStream().buffered()).use { zip ->
+            zip.putNextEntry(ZipEntry("diagnostic_report.txt"))
+            zip.write(report.toByteArray(Charsets.UTF_8))
+            zip.closeEntry()
+            if (includeStats) writeDiagnosticsEntries(zip, context)
+        }
+    }
+
+    private fun writeDiagnosticsEntries(zip: ZipOutputStream, context: Context) {
+        readWirelogTail(context)?.let { bytes ->
+            zip.putNextEntry(ZipEntry("wirelogs.txt"))
+            zip.write(bytes)
+            zip.closeEntry()
+        }
+        EnhancedBugReport.getTombstoneZipFile(context)?.let { addFile(zip, it, "bugreport.zip") }
+    }
+
+    internal fun buildReport(
+        appVersion: String,
+        description: String,
+        category: String?,
+        statuses: List<SubscriptionStatus>,
+        history: List<SubscriptionStateHistory>,
+        entitlement: RpnEntitlementSummary?,
+        includeStatus: Boolean,
+        includeHistory: Boolean,
+        includeStats: Boolean,
+    ): String = buildString {
+        appendLine("RETHINK PLUS SUPPORT DIAGNOSTIC REPORT")
+        appendLine("Generated: ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss z", Locale.US).format(Date())}")
+        appendLine("App version: $appVersion")
+        appendLine()
+        appendLine("USER REPORT")
+        category?.let { appendLine("Category: $it") }
+        appendLine(description.ifBlank { "(no description provided)" })
+        if (includeStatus) {
+            appendLine("\nSUBSCRIPTION STATUS (${statuses.size})")
+            statuses.forEach { status ->
+                appendLine("state=${status.state}, status=${status.status}, product=${status.productId}, plan=${status.planId}")
+                appendLine(
+                    "hasAccountId=${status.accountId.isNotBlank()}, hasPurchaseToken=${status.purchaseToken.isNotBlank()}, " +
+                        "hasSessionToken=${status.sessionToken.isNotBlank()}"
+                )
+                appendLine("purchase=${status.purchaseTime}, billingExpiry=${status.billingExpiry}, updated=${status.lastUpdatedTs}")
+            }
+        }
+        if (includeHistory) {
+            appendLine("\nSTATE HISTORY (${history.size})")
+            history.forEach { entry -> appendLine("${entry.timestamp}: ${entry.fromStateName} -> ${entry.toStateName}") }
+        }
+        if (includeStats) {
+            appendLine("\nDEVICE")
             appendLine("Device: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")
             appendLine("Android: ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT})")
-            appendLine()
-            appendLine("USER REPORT")
-            category?.let { appendLine("Category: $it") }
-            appendLine(description.ifBlank { "(no description provided)" })
-            if (includeStatus) {
-                appendLine("\nSUBSCRIPTION STATUS (${statuses.size})")
-                statuses.forEach { status ->
-                    appendLine("state=${status.state}, product=${status.productId}, account=${redact(status.accountId)}, token=${redact(status.purchaseToken)}")
-                    appendLine("purchase=${status.purchaseTime}, billingExpiry=${status.billingExpiry}, updated=${status.lastUpdatedTs}")
-                }
-            }
-            if (includeHistory) {
-                appendLine("\nSTATE HISTORY (${history.size})")
-                history.forEach { entry -> appendLine("${entry.timestamp}: ${entry.fromStateName} -> ${entry.toStateName}${entry.reason?.let { ": $it" }.orEmpty()}") }
-            }
-            if (includeStats) {
-                appendLine("\nENTITLEMENT")
-                if (entitlement == null) appendLine("unavailable") else {
-                    appendLine("status=${entitlement.status()}, cid=${redact(entitlement.cid())}, did=${redact(entitlement.did(), 4)}")
-                    appendLine("expiry=${entitlement.expiry()}, provider=${entitlement.providerID()}, test=${entitlement.test()}, allowRestore=${entitlement.allowRestore()}")
-                }
+            appendLine("\nENTITLEMENT")
+            if (entitlement == null) {
+                appendLine("unavailable")
+            } else {
+                appendLine("status=${entitlement.status}, expiry=${entitlement.expiry}, provider=${entitlement.provider}")
+                appendLine("test=${entitlement.test}, allowRestore=${entitlement.allowRestore}, hasCid=${entitlement.hasCid}, hasDid=${entitlement.hasDid}")
             }
         }
-        val supportDir = File(context.filesDir, "support").apply { mkdirs() }
-        val reportFile = File(supportDir, "rpn_support_diagnostic.txt").apply { writeText(report) }
-        val archive = File(supportDir, "rpn_support_diagnostics.zip")
-        ZipOutputStream(archive.outputStream().buffered()).use { zip ->
-            addFile(zip, reportFile, "diagnostic_report.txt")
-            readWirelogTail(context)?.let { bytes ->
-                zip.putNextEntry(ZipEntry("wirelogs.txt")); zip.write(bytes); zip.closeEntry()
-            }
-            EnhancedBugReport.getTombstoneZipFile(context)?.let { addFile(zip, it, "bugreport.zip") }
-        }
-        archive.takeIf { it.exists() && it.length() > 0L }
-    }.getOrNull()
+    }
+
+    internal fun entitlementSummary(entitlement: RpnEntitlement?): RpnEntitlementSummary? {
+        if (entitlement == null) return null
+        return RpnEntitlementSummary(
+            status = entitlement.status().toString(),
+            expiry = entitlement.expiry().toString(),
+            provider = entitlement.providerID().toString(),
+            test = entitlement.test(),
+            allowRestore = entitlement.allowRestore(),
+            hasCid = !entitlement.cid().isNullOrBlank(),
+            hasDid = !entitlement.did().isNullOrBlank(),
+        )
+    }
 
     fun launchEmail(
         context: Context,
@@ -179,16 +256,26 @@ private object RpnSupportDiagnostics : KoinComponent {
         recipient: String,
         subject: String,
         chooserTitle: String,
-    ) {
+        hasHandler: (Intent) -> Boolean = {
+            context.packageManager.queryIntentActivities(it, 0).isNotEmpty()
+        },
+        startChooser: (Intent) -> Unit = {
+            context.startActivity(Intent.createChooser(it, chooserTitle))
+        },
+    ): Boolean {
         val body = buildString {
             appendLine("Hello Rethink Support,")
             appendLine()
             category?.let { appendLine("Issue category: $it\n") }
-            appendLine(description.ifBlank { "Please see the attached diagnostic report." })
-            appendLine("\nThe selected subscription status, state history, and device diagnostics are attached.")
+            appendLine(description.ifBlank { "Please see my report." })
+            if (attachment != null) {
+                appendLine("\nSelected diagnostics are attached.")
+            } else {
+                appendLine("\nNo diagnostics are attached.")
+            }
         }
         val attachmentUri = attachment?.let {
-            runCatching { FileProvider.getUriForFile(context, BugReportZipper.FILE_PROVIDER_NAME, it) }.getOrNull()
+            FileProvider.getUriForFile(context, BugReportZipper.FILE_PROVIDER_NAME, it)
         }
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "message/rfc822"
@@ -197,36 +284,48 @@ private object RpnSupportDiagnostics : KoinComponent {
             putExtra(Intent.EXTRA_TEXT, body)
             attachmentUri?.let { uri ->
                 putExtra(Intent.EXTRA_STREAM, uri)
-                clipData = ClipData.newUri(context.contentResolver, "Support diagnostics", uri)
+                clipData = ClipData.newRawUri("Support diagnostics", uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
         }
-        runCatching { context.startActivity(Intent.createChooser(intent, chooserTitle)) }
+        return try {
+            if (!hasHandler(intent)) return false
+            startChooser(intent)
+            true
+        } catch (e: ActivityNotFoundException) {
+            Logger.e(Logger.LOG_TAG_UI, "no email handler for rpn support", e)
+            false
+        } catch (e: SecurityException) {
+            Logger.e(Logger.LOG_TAG_UI, "email handler denied rpn support uri", e)
+            false
+        }
     }
 
     private fun addFile(zip: ZipOutputStream, file: File, name: String) {
-        if (!file.exists() || file.length() == 0L) return
+        if (!file.isFile || file.length() == 0L) return
         zip.putNextEntry(ZipEntry(name))
         file.inputStream().use { it.copyTo(zip) }
         zip.closeEntry()
     }
 
-    private fun readWirelogTail(context: Context): ByteArray? {
+    internal fun readWirelogTail(context: Context): ByteArray? {
         val file = File(context.filesDir, "${Logger.WIRELOG_FOLDER_NAME}/${Logger.WIRELOG_FILE_NAME}")
-        if (!file.exists() || file.length() == 0L) return null
-        val length = minOf(file.length(), 1L * 1024L * 1024L).toInt()
-        return RandomAccessFile(file, "r").use { input ->
-            input.seek(file.length() - length)
-            ByteArray(length).also(input::readFully)
+        if (!file.isFile) return null
+        return try {
+            RandomAccessFile(file, "r").use { input ->
+                val available = input.length()
+                val length = minOf(available, 1L * 1024L * 1024L).toInt()
+                if (length <= 0) return null
+                input.seek((available - length).coerceAtLeast(0L))
+                val bytes = ByteArray(length)
+                val read = input.read(bytes)
+                if (read <= 0) null else if (read == length) bytes else bytes.copyOf(read)
+            }
+        } catch (_: java.io.EOFException) {
+            null
         }
     }
 
-    private fun redact(value: String?, visible: Int = 12): String = when {
-        value.isNullOrBlank() -> "N/A"
-        value.length <= visible -> value
-        else -> "${value.take(visible)}***"
-    }
-
     private fun appVersion(context: Context): String =
-        runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "?"
+        runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "?" }.getOrDefault("?")
 }

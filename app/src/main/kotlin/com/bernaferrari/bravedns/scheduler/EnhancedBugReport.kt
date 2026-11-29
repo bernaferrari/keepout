@@ -34,6 +34,7 @@ import java.util.zip.ZipException
 import java.util.zip.ZipOutputStream
 
 
+@Suppress("TooManyFunctions")
 object EnhancedBugReport {
 
     const val TOMBSTONE_DIR_NAME = "tombstone"
@@ -73,6 +74,8 @@ object EnhancedBugReport {
     fun markFileAsClosed(fileName: String) {
         activeSessionFileNames.remove(fileName)
     }
+
+    fun isFileActive(name: String): Boolean = name in activeSessionFileNames
 
     /** Returns a new File for a Go crash dump (gocrash_<ts>.txt). */
     fun newGoCrashFile(context: Context): File? =
@@ -228,7 +231,7 @@ private fun writeEntriesToZip(tempZipFile: File, files: Array<out File>): Int {
     var entriesWritten = 0
     try {
         ZipOutputStream(FileOutputStream(tempZipFile)).use { zos ->
-            files.forEach { file ->
+            files.filterNot { EnhancedBugReport.isFileActive(it.name) }.forEach { file ->
                 entriesWritten += addFileToZip(zos, file)
             }
         }

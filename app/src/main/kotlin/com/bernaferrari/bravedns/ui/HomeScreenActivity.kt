@@ -76,7 +76,6 @@ import com.bernaferrari.bravedns.service.EventLogger
 import com.bernaferrari.bravedns.service.PersistentState
 import com.bernaferrari.bravedns.service.VpnController
 import com.bernaferrari.bravedns.service.WireguardManager
-
 import com.bernaferrari.bravedns.ui.compose.dns.ConfigureRethinkScreenType
 import com.bernaferrari.bravedns.ui.compose.navigation.HomeAboutActions
 import com.bernaferrari.bravedns.ui.compose.navigation.HomeScreenDependencies
@@ -706,37 +705,7 @@ class HomeScreenActivity : FragmentActivity() {
     }
 
     private fun shareConsoleLogs() {
-        lifecycleScope.launch {
-            val logs = withContext(Dispatchers.IO) {
-                consoleLogDao.getLogsCursor(
-                    androidx.room3.RoomRawQuery("SELECT * FROM ConsoleLog order by id"),
-                )
-            }
-            if (logs.isEmpty()) {
-                showToastUiCentered(
-                    this@HomeScreenActivity,
-                    getString(R.string.about_bug_no_log_dialog_title),
-                    Toast.LENGTH_SHORT,
-                )
-                return@launch
-            }
-            val text = buildString {
-                for (log in logs) {
-                    append(log.timestamp)
-                    append('\t')
-                    append(log.message)
-                    append('\n')
-                }
-            }
-            val intent = Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(Intent.EXTRA_SUBJECT, getString(R.string.console_log_title))
-                putExtra(Intent.EXTRA_TEXT, text)
-            }
-            startActivity(
-                Intent.createChooser(intent, getString(R.string.about_bug_report_desc)),
-            )
-        }
+        lifecycleScope.launch { shareConsoleLogs(this@HomeScreenActivity, consoleLogDao) }
     }
 
     private fun prepareAndStartVpn() {

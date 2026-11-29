@@ -20,8 +20,6 @@ import androidx.room3.Dao
 import androidx.room3.Insert
 import androidx.room3.OnConflictStrategy
 import androidx.room3.Query
-import androidx.room3.RawQuery
-import androidx.room3.RoomRawQuery
 
 @Dao
 interface ConsoleLogDAO {
@@ -31,8 +29,11 @@ interface ConsoleLogDAO {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertBatch(log: List<ConsoleLog>)
 
-    @RawQuery
-    suspend fun getLogsCursor(query: RoomRawQuery): List<ConsoleLog>
+    @Query("SELECT MAX(id) FROM ConsoleLog")
+    suspend fun exportHighWater(): Int?
+
+    @Query("SELECT * FROM ConsoleLog WHERE id > :after AND id <= :through ORDER BY id LIMIT :limit")
+    suspend fun exportPage(after: Int, through: Int, limit: Int): List<ConsoleLog>
 
     @Query("SELECT * FROM ConsoleLog WHERE message GLOB :input AND level >= :minLevel ORDER BY id DESC")
     fun getLogs(input: String, minLevel: Long): PagingSource<Int, ConsoleLog>

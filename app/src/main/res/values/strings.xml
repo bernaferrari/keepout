@@ -1641,6 +1641,8 @@
     <string name="rpn_support_preparing">Preparing…</string>
     <string name="rpn_support_create_email">Create email</string>
     <string name="rpn_support_email_chooser">Email Rethink support</string>
+    <string name="rpn_support_error_prepare">Couldn’t prepare the support email. Check the selected diagnostics and try again.</string>
+    <string name="rpn_support_error_no_email">No email app is available to send the support draft.</string>
     <!-- Events, bubble, console logs, log rows and About screen polish -->
     <string name="events_filter_severity">Severity</string>
     <string name="events_user_action_badge">User</string>

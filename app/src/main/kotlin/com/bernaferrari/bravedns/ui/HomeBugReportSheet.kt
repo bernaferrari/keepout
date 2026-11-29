@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.fragment.app.FragmentActivity
 import com.bernaferrari.bravedns.R
+import com.bernaferrari.bravedns.scheduler.EnhancedBugReport
 import com.bernaferrari.bravedns.ui.compose.theme.CardPosition
 import com.bernaferrari.bravedns.ui.compose.theme.RethinkConfirmDialog
 import com.bernaferrari.bravedns.ui.compose.theme.RethinkFormActionRow
@@ -339,33 +340,12 @@ internal suspend fun sendBugReport(
     onSending(true, activity.getString(R.string.bug_report_creating_zip))
 
     try {
-        val attachmentUri = withContext(Dispatchers.IO) {
-            if (selectedFiles.size == 1) {
-                getFileUri(
-                    activity,
-                    copyRootDiagnosticToShareCache(activity.filesDir, activity.cacheDir, selectedFiles[0]),
-                )
-            } else {
-                createCombinedZip(activity.cacheDir, selectedFiles)?.let { getFileUri(activity, it) }
-            }
-        }
+        val attachmentUri = createBugReportAttachmentUri(activity, selectedFiles)
 
         if (attachmentUri != null) {
-            val emailIntent = Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(Intent.EXTRA_EMAIL, arrayOf(activity.getString(R.string.about_mail_to)))
-                putExtra(
-                    Intent.EXTRA_SUBJECT,
-                    activity.getString(R.string.about_mail_bugreport_subject)
-                )
-                putExtra(Intent.EXTRA_STREAM, attachmentUri)
-                flags = Intent.FLAG_GRANT_READ_URI_PERMISSION
-            }
+            val emailIntent = bugReportEmailIntent(activity, attachmentUri, selectedFiles.size == 1, selectedFiles.first())
             activity.startActivity(
-                Intent.createChooser(
-                    emailIntent,
-                    activity.getString(R.string.about_mail_bugreport_share_title)
-                )
+                Intent.createChooser(emailIntent, activity.getString(R.string.about_mail_bugreport_share_title))
             )
             onDone()
         } else {
@@ -381,6 +361,9 @@ internal suspend fun sendBugReport(
     } catch (e: ActivityNotFoundException) {
         Logger.e(LOG_TAG_UI, "err sending bug report: ${e.message}", e)
         showToastUiCentered(activity, activity.getString(R.string.error_loading_log_file), Toast.LENGTH_SHORT)
+    } catch (e: SecurityException) {
+        Logger.e(LOG_TAG_UI, "bug report share permission denied", e)
+        showToastUiCentered(activity, activity.getString(R.string.error_loading_log_file), Toast.LENGTH_SHORT)
     } finally {
         onSending(false, "")
     }
@@ -392,6 +375,14 @@ internal suspend fun deleteBugReportFile(
     bugReportFiles: MutableList<BugReportFile>,
     onDismiss: () -> Unit
 ) {
+    if (EnhancedBugReport.isFileActive(fileItem.name)) {
+        showToastUiCentered(
+            activity,
+            activity.getString(R.string.bug_report_delete_failed, fileItem.name),
+            Toast.LENGTH_SHORT
+        )
+        return
+    }
     try {
         val deleted = withContext(Dispatchers.IO) { fileItem.file.delete() }
 
@@ -430,21 +421,27 @@ internal suspend fun deleteBugReportFile(
 }
 
 internal suspend fun openBugReportFile(activity: FragmentActivity, file: File) {
+    var shareable: File? = null
     try {
-        val shareable = withContext(Dispatchers.IO) {
-            copyRootDiagnosticToShareCache(activity.filesDir, activity.cacheDir, file)
+        val snapshot = withContext(Dispatchers.IO) {
+            copyDiagnosticToShareCache(activity.cacheDir, file)
+        } ?: run {
+            showToastUiCentered(activity, activity.getString(R.string.bug_report_error_opening_file), Toast.LENGTH_SHORT)
+            return
         }
-        val uri = getFileUri(activity, shareable) ?: return
+        shareable = snapshot
+        val uri = getFileUri(activity, snapshot) ?: run {
+            deleteDiagnosticShareAllocation(snapshot)
+            showToastUiCentered(activity, activity.getString(R.string.bug_report_error_opening_file), Toast.LENGTH_SHORT)
+            return
+        }
 
-        val mimeType = when (file.extension.lowercase()) {
-            "zip" -> "application/zip"
-            "txt", "log" -> "text/plain"
-            else -> "text/plain"
-        }
+        val mimeType = mimeTypeFor(file)
 
         val intent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, mimeType)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            clipData = android.content.ClipData.newRawUri(file.name, uri)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
 
@@ -454,6 +451,11 @@ internal suspend fun openBugReportFile(activity: FragmentActivity, file: File) {
         showToastUiCentered(activity, activity.getString(R.string.bug_report_error_opening_file), Toast.LENGTH_SHORT)
     } catch (e: ActivityNotFoundException) {
         Logger.e(LOG_TAG_UI, "err opening file: ${e.message}", e)
+        shareable?.let(::deleteDiagnosticShareAllocation)
+        showToastUiCentered(activity, activity.getString(R.string.bug_report_error_opening_file), Toast.LENGTH_SHORT)
+    } catch (e: SecurityException) {
+        Logger.e(LOG_TAG_UI, "bug report viewer permission denied", e)
+        shareable?.let(::deleteDiagnosticShareAllocation)
         showToastUiCentered(activity, activity.getString(R.string.bug_report_error_opening_file), Toast.LENGTH_SHORT)
     }
 }

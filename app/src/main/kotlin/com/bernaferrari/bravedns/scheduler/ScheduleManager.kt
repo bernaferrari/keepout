@@ -20,10 +20,8 @@ import Logger.LOG_TAG_SCHEDULER
 import android.content.Context
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequest
-import androidx.work.WorkInfo
 import androidx.work.WorkManager
 
-import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
 
 class ScheduleManager(val context: Context) {
@@ -32,40 +30,10 @@ class ScheduleManager(val context: Context) {
         const val REFRESH_APPS_JOB_TAG = "ScheduledRefreshAppsJob"
 
         const val REFRESH_TIME_INTERVAL_HOURS: Long = 3
-
-        // Check if the job is already scheduled.
-        // It will be in either running or enqueued state.
-        fun isWorkScheduled(context: Context, tag: String): Boolean {
-            val instance = WorkManager.getInstance(context)
-            val statuses = instance.getWorkInfosByTag(tag)
-            Logger.i(LOG_TAG_SCHEDULER, "Job $tag already scheduled check")
-            return try {
-                var running = false
-                val workInfos = statuses.get()
-
-                if (workInfos.isNullOrEmpty()) return false
-
-                for (workStatus in workInfos) {
-                    running =
-                        workStatus.state == WorkInfo.State.RUNNING ||
-                            workStatus.state == WorkInfo.State.ENQUEUED
-                }
-                Logger.i(LOG_TAG_SCHEDULER, "Job $tag already scheduled? $running")
-                running
-            } catch (e: ExecutionException) {
-                Logger.e(LOG_TAG_SCHEDULER, "error on status check ${e.message}", e)
-                false
-            } catch (e: InterruptedException) {
-                Logger.e(LOG_TAG_SCHEDULER, "error on status check ${e.message}", e)
-                false
-            }
-        }
     }
 
     // schedule refresh-apps every REFRESH_TIME_INTERVAL_HOURS
     fun scheduleDatabaseRefreshJob() {
-        if (isWorkScheduled(context, REFRESH_APPS_JOB_TAG)) return
-
         Logger.i(LOG_TAG_SCHEDULER, "Refresh database job scheduled")
         val refreshAppsJob =
             PeriodicWorkRequest.Builder(
@@ -78,7 +46,7 @@ class ScheduleManager(val context: Context) {
         WorkManager.getInstance(context)
             .enqueueUniquePeriodicWork(
                 REFRESH_APPS_JOB_TAG,
-                ExistingPeriodicWorkPolicy.REPLACE,
+                ExistingPeriodicWorkPolicy.UPDATE,
                 refreshAppsJob
             )
     }

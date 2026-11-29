@@ -5,9 +5,13 @@ import android.app.Application
 import android.content.Context
 import androidx.core.content.FileProvider
 import androidx.test.core.app.ApplicationProvider
+import android.content.Intent
 import com.bernaferrari.bravedns.scheduler.BugReportZipper
+import com.bernaferrari.bravedns.ui.attachmentShareIntent
 import java.io.File
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -35,10 +39,17 @@ class FileProviderPathsTest {
             File(context.filesDir, "tombstone/crash.txt"),
             File(context.filesDir, "pcap/capture.pcap"),
             File(context.filesDir, "support/diagnostics.zip"),
-            File(context.cacheDir, "bugreport_share/combined.zip"),
+            File(context.cacheDir, "bugreport_share/550e8400-e29b-41d4-a716-446655440000/console-logs.txt"),
         ).map(::create)
 
         files.forEach { file -> assertNotNull(file.path, uriFor(file)) }
+
+        val cacheUri = uriFor(files.last())
+        val intent = attachmentShareIntent(cacheUri, "console", "text/plain")
+        assertTrue(intent.hasExtra(Intent.EXTRA_STREAM))
+        assertNull(intent.getStringExtra(Intent.EXTRA_TEXT))
+        org.junit.Assert.assertEquals(Intent.FLAG_GRANT_READ_URI_PERMISSION, intent.flags)
+        assertNotNull(intent.clipData)
     }
 
     @Test

@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,11 +61,11 @@ fun RethinkRpnSupportSheet(
     ) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var description by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf<String?>(null) }
-    var includeSubscription by remember { mutableStateOf(true) }
-    var includeHistory by remember { mutableStateOf(true) }
-    var includeDiagnostics by remember { mutableStateOf(true) }
+    var description by rememberSaveable { mutableStateOf("") }
+    var category by rememberSaveable { mutableStateOf<String?>(null) }
+    var includeSubscription by rememberSaveable { mutableStateOf(true) }
+    var includeHistory by rememberSaveable { mutableStateOf(true) }
+    var includeDiagnostics by rememberSaveable { mutableStateOf(true) }
 
     RethinkModalBottomSheet(
         onDismissRequest = { if (!sending) onDismiss() },

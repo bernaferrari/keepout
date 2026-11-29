@@ -13,8 +13,8 @@ import io.mockk.unmockkAll
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -50,10 +50,11 @@ class LogExportWorkerTest {
     }
 
     @Test fun `successful export writes valid csv zip`() = runTest {
-        coEvery { dao.getLogsCursor(any()) } returns listOf(
+        coEvery { dao.exportHighWater() } returns 1
+        coEvery { dao.exportPage(0, 1, 256) } returns listOf(
             ConsoleLog(id = 1, message = "hello,world", level = 2L, timestamp = 42L)
         )
-        val output = File(context.cacheDir, "export-success.zip")
+        val output = File(context.cacheDir, "a.zip")
         output.delete()
         val worker = workerWith(output.absolutePath)
 
@@ -68,8 +69,8 @@ class LogExportWorkerTest {
         output.delete()
     }
 
-    @Test fun `failed export returns failure and removes partial file`() = runTest {
-        coEvery { dao.getLogsCursor(any()) } throws IllegalStateException("db unavailable")
+    @Test fun `failed export returns failure and retains previous zip`() = runTest {
+        coEvery { dao.exportHighWater() } throws IllegalStateException("db unavailable")
         val output = File(context.cacheDir, "export-failure.zip")
         output.writeBytes(byteArrayOf(1, 2, 3))
         val worker = workerWith(output.absolutePath)
@@ -77,7 +78,43 @@ class LogExportWorkerTest {
         val result = worker.doWork()
 
         assertEquals(androidx.work.ListenableWorker.Result.failure(), result)
-        assertFalse(output.exists())
+        assertTrue(output.exists())
+        assertEquals(3, output.length())
+        output.delete()
+    }
+
+    @Test fun `late io failure retains existing bytes and removes staged export`() = runTest {
+        val output = File(context.cacheDir, "late-failure.zip")
+        val existing = byteArrayOf(9, 8, 7)
+        output.writeBytes(existing)
+        val firstPage = (1..256).map { ConsoleLog(id = it, message = "row$it", level = 1L, timestamp = it.toLong()) }
+        coEvery { dao.exportHighWater() } returns 300
+        coEvery { dao.exportPage(0, 300, 256) } returns firstPage
+        coEvery { dao.exportPage(256, 300, 256) } throws java.io.IOException("late database failure")
+        val worker = workerWith(output.absolutePath)
+
+        val result = worker.doWork()
+
+        assertEquals(androidx.work.ListenableWorker.Result.failure(), result)
+        assertTrue(output.readBytes().contentEquals(existing))
+        assertTrue(context.cacheDir.listFiles().orEmpty().none { it.name.startsWith("console-export-") })
+        output.delete()
+    }
+
+    @Test fun `late cancellation propagates and removes staged export`() = runTest {
+        val output = File(context.cacheDir, "cancelled-export.zip")
+        val firstPage = (1..256).map { ConsoleLog(id = it, message = "row$it", level = 1L, timestamp = it.toLong()) }
+        coEvery { dao.exportHighWater() } returns 300
+        coEvery { dao.exportPage(0, 300, 256) } returns firstPage
+        coEvery { dao.exportPage(256, 300, 256) } throws kotlinx.coroutines.CancellationException("cancelled")
+        val worker = workerWith(output.absolutePath)
+
+        try {
+            worker.doWork()
+            fail("cancellation must propagate")
+        } catch (_: kotlinx.coroutines.CancellationException) {
+        }
+        assertTrue(context.cacheDir.listFiles().orEmpty().none { it.name.startsWith("console-export-") })
     }
 
     private fun workerWith(path: String): LogExportWorker {

@@ -54,9 +54,7 @@ class WorkScheduler(val context: Context, private val persistentState: com.berna
         }
 
         internal fun hasScheduledWork(workInfos: List<WorkInfo>?): Boolean {
-            return workInfos?.any {
-                it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.ENQUEUED
-            } == true
+            return workInfos.orEmpty().any { !it.state.isFinished }
         }
 
         fun isWorkRunning(context: Context, tag: String): Boolean {
@@ -113,7 +111,7 @@ class WorkScheduler(val context: Context, private val persistentState: com.berna
         WorkManager.getInstance(context.applicationContext)
             .enqueueUniquePeriodicWork(
                 APP_EXIT_INFO_JOB_TAG,
-                ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE,
+                ExistingPeriodicWorkPolicy.UPDATE,
                 bugReportCollector
             )
     }
@@ -132,7 +130,7 @@ class WorkScheduler(val context: Context, private val persistentState: com.berna
         WorkManager.getInstance(context.applicationContext)
             .enqueueUniquePeriodicWork(
                 PURGE_CONNECTION_LOGS_JOB_TAG,
-                ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE,
+                ExistingPeriodicWorkPolicy.UPDATE,
                 purgeLogs
             )
     }
@@ -151,7 +149,7 @@ class WorkScheduler(val context: Context, private val persistentState: com.berna
         WorkManager.getInstance(context.applicationContext)
             .enqueueUniquePeriodicWork(
                 PURGE_CONSOLE_LOGS_JOB_TAG,
-                ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE,
+                ExistingPeriodicWorkPolicy.UPDATE,
                 purgeLogs
             )
     }
@@ -170,7 +168,7 @@ class WorkScheduler(val context: Context, private val persistentState: com.berna
         WorkManager.getInstance(context.applicationContext)
             .beginUniqueWork(
                 APP_EXIT_INFO_ONE_TIME_JOB_TAG,
-                ExistingWorkPolicy.REPLACE,
+                ExistingWorkPolicy.KEEP,
                 bugReportCollector
             )
             .enqueue()
@@ -192,7 +190,7 @@ class WorkScheduler(val context: Context, private val persistentState: com.berna
         WorkManager.getInstance(context.applicationContext)
             .enqueueUniquePeriodicWork(
                 BLOCKLIST_UPDATE_CHECK_JOB_TAG,
-                ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE,
+                ExistingPeriodicWorkPolicy.UPDATE,
                 blocklistUpdateCheck
             )
     }
@@ -217,7 +215,7 @@ class WorkScheduler(val context: Context, private val persistentState: com.berna
         WorkManager.getInstance(context.applicationContext)
             .enqueueUniquePeriodicWork(
                 DATA_USAGE_JOB_TAG,
-                ExistingPeriodicWorkPolicy.REPLACE,
+                ExistingPeriodicWorkPolicy.UPDATE,
                 workRequest
             )
     }

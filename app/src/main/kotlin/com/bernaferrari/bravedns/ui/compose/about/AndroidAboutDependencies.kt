@@ -1,7 +1,6 @@
 package com.bernaferrari.bravedns.ui.compose.about
 
 import android.content.Context
-import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.bernaferrari.bravedns.RethinkDnsApplication.Companion.DEBUG
 import com.bernaferrari.bravedns.scheduler.WorkScheduler
@@ -52,12 +51,11 @@ class AndroidBugReportController(
         WorkManager.getInstance(appContext)
             .workInfosByTagFlow(WorkScheduler.APP_EXIT_INFO_ONE_TIME_JOB_TAG)
             .map { workInfos ->
-                workInfos.any { it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.ENQUEUED }
+                workInfos.any { !it.state.isFinished }
             }
             .distinctUntilChanged()
 
     override fun trigger(): Boolean {
-        if (WorkScheduler.isWorkRunning(appContext, WorkScheduler.APP_EXIT_INFO_JOB_TAG)) return false
         workScheduler.scheduleOneTimeWorkForAppExitInfo()
         return true
     }
