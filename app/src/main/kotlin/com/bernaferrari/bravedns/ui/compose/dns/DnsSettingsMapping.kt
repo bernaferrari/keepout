@@ -8,7 +8,6 @@ import com.bernaferrari.bravedns.service.BlockFreeDnsMode
 
 /** The Android view-model state, in the shared screen's vocabulary. */
 internal fun DnsSettingsUiState.toRethinkDnsSettingsState(presetLabel: String) = RethinkDnsSettingsState(
-    recentLatencies = recentLatencies,
     connectedDnsName = connectedDnsName,
     dnsLatency = dnsLatency,
     dnsType = dnsType.toRethinkDnsType(),
@@ -35,7 +34,7 @@ internal fun DnsSettingsUiState.toRethinkDnsSettingsState(presetLabel: String) =
     showBypassDnsBlock = isShowBypassDnsBlock,
     isRefreshing = isRefreshing,
     rethinkPresetLabel = presetLabel,
-    isDnsFailing = isDnsFailing,
+    resolverStatus = resolverStatus,
     isRethinkMax = isRethinkMax,
     fallbackDnsName = fallbackDnsName,
     localBlocklistsDownloaded = localBlocklistsDownloaded,

@@ -672,7 +672,6 @@
     <string name="exclude_no_package_err_toast" translatable="true">Для исключения приложений требуется имя пакета.</string>
     <string name="hop_error_toast_msg_2" translatable="true">WireGuard не доступен для relay; пожалуйста добавьте больше.</string>
     <string name="blocklist_not_available_toast" translatable="true">Чтобы обновить черные списки, скачайте последнюю версию приложения.</string>
-    <string name="lbl_ultra_secure" translatable="true">Ультра безопасный</string>
     <string name="hop_failure_toast" translatable="true">ошибка relay: %1$s -&gt; %2$s</string>
     <string name="wg_setting_use_on_mobile" translatable="true">только мобильный</string>
     <string name="wg_setting_use_on_mobile_desc" translatable="true">Использовать этот VPN WireGuard только при передаче по мобильной связи.</string>

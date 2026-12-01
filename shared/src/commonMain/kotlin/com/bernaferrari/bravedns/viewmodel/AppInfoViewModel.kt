@@ -128,23 +128,21 @@ class AppInfoViewModel(
         val status = app.firewallStatus
         val connection = app.connectionStatus
         val inTunnel = status != AppFirewallStatus.Exclude.id
-        val regularMatch =
-            when (filter) {
-                RethinkFirewallFilter.All -> true
-                RethinkFirewallFilter.Allowed ->
-                    status == AppFirewallStatus.None.id && connection == AppConnectionStatus.Allow.id
-                RethinkFirewallFilter.Blocked ->
-                    inTunnel && connection in BLOCKED_CONNECTION_IDS
-                RethinkFirewallFilter.BlockedWifi ->
-                    inTunnel && connection in setOf(AppConnectionStatus.Unmetered.id, AppConnectionStatus.Both.id)
-                RethinkFirewallFilter.BlockedMobile ->
-                    inTunnel && connection in setOf(AppConnectionStatus.Metered.id, AppConnectionStatus.Both.id)
-                RethinkFirewallFilter.Bypass -> status == AppFirewallStatus.BypassUniversal.id
-                RethinkFirewallFilter.SkipAllFiltering -> status == AppFirewallStatus.BypassDnsFirewall.id
-                RethinkFirewallFilter.Excluded -> status == AppFirewallStatus.Exclude.id
-                RethinkFirewallFilter.Lockdown -> status == AppFirewallStatus.Isolate.id
-            }
-        return regularMatch || (filter == RethinkFirewallFilter.Bypass && app.isProxyExcluded)
+        return when (filter) {
+            RethinkFirewallFilter.All -> true
+            RethinkFirewallFilter.Allowed ->
+                status == AppFirewallStatus.None.id && connection == AppConnectionStatus.Allow.id
+            RethinkFirewallFilter.Blocked ->
+                inTunnel && connection in BLOCKED_CONNECTION_IDS
+            RethinkFirewallFilter.BlockedWifi ->
+                inTunnel && connection in setOf(AppConnectionStatus.Unmetered.id, AppConnectionStatus.Both.id)
+            RethinkFirewallFilter.BlockedMobile ->
+                inTunnel && connection in setOf(AppConnectionStatus.Metered.id, AppConnectionStatus.Both.id)
+            RethinkFirewallFilter.Bypass -> status == AppFirewallStatus.BypassUniversal.id
+            RethinkFirewallFilter.SkipAllFiltering -> status == AppFirewallStatus.BypassDnsFirewall.id
+            RethinkFirewallFilter.Excluded -> status == AppFirewallStatus.Exclude.id
+            RethinkFirewallFilter.Lockdown -> status == AppFirewallStatus.Isolate.id
+        }
     }
 
     private fun matchesSearch(app: AppInfo, query: String): Boolean =

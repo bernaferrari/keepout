@@ -669,7 +669,6 @@
     <string name="exclude_no_package_err_toast" translatable="true">Das Ausschließen von Apps erfordert einen Paketnamen.</string>
     <string name="hop_error_toast_msg_2" translatable="true">WireGuard nicht für Relais verfügbar; bitte mehr hinzufügen.</string>
     <string name="blocklist_not_available_toast" translatable="true">Um die Blocklisten zu aktualisieren, lade die neueste App-Version herunter.</string>
-    <string name="lbl_ultra_secure" translatable="true">ultrasicher</string>
     <string name="wg_setting_use_on_mobile" translatable="true">Nur mobil</string>
     <string name="wg_setting_use_on_mobile_desc" translatable="true">Dieses WireGuard VPN über mobile Daten nutzen.</string>
     <string name="hop_add_remove_title" translatable="true">Relay hinzufügen / entfernen</string>

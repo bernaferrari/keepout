@@ -692,7 +692,6 @@
     <string name="vpn_policy_relaxed" translatable="true">Santai</string>
     <string name="hop_error_toast_msg_2" translatable="true">Tidak ada WireGuard yang tersedia untuk relay; silakan tambahkan lebih banyak.</string>
     <string name="hop_error_toast_msg_3" translatable="true">Nonaktifkan mode Mobile saja atau SSID untuk menggunakan Relays</string>
-    <string name="lbl_ultra_secure" translatable="true">sangat aman</string>
     <string name="wg_setting_use_on_mobile" translatable="true">Hanya seluler</string>
     <string name="wg_setting_use_on_mobile_desc" translatable="true">Gunakan VPN WireGuard ini melalui data seluler.</string>
     <string name="hop_add_remove_title" translatable="true">Tambahkan / Hapus Relay</string>

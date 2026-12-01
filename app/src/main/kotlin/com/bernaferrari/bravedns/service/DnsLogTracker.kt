@@ -28,7 +28,6 @@ import com.bernaferrari.bravedns.util.AndroidUidConfig
 import com.bernaferrari.bravedns.util.Constants.Companion.EMPTY_PACKAGE_NAME
 import com.bernaferrari.bravedns.util.Constants.Companion.INVALID_UID
 import com.bernaferrari.bravedns.util.ResourceRecordTypes
-import com.bernaferrari.bravedns.util.UIUtils.fetchFavIcon
 import com.bernaferrari.bravedns.util.Utilities
 import com.bernaferrari.bravedns.util.Utilities.getCountryCode
 import com.bernaferrari.bravedns.util.Utilities.getFlag
@@ -36,16 +35,12 @@ import com.bernaferrari.bravedns.util.Utilities.makeAddressPair
 import com.bernaferrari.bravedns.util.Utilities.normalizeIp
 import com.celzero.firestack.backend.Backend
 import com.celzero.firestack.backend.DNSSummary
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import java.util.Calendar
 import java.util.concurrent.TimeUnit
 
 class DnsLogTracker
 internal constructor(
     private val dnsLogRepository: DnsLogRepository,
-    private val persistentState: PersistentState,
     private val context: Context
 ) {
 
@@ -53,7 +48,6 @@ internal constructor(
         alreadyBlocked || destination.isAnyLocalAddress
 
     companion object {
-        const val DNS_LEAK_TEST = "dnsleaktest"
 
         // Some apps like firefox, instagram do not respect ttls
         // add a reasonable grace period to account for that
@@ -214,10 +208,6 @@ internal constructor(
             dnsLog.flag = context.getString(R.string.unicode_warning_sign) // Warning sign
         }
 
-        if (persistentState.fetchFavIcon) {
-            io { fetchFavIcon(context, dnsLog) }
-        }
-
         // fetch appName and packageName from uid
         if (transaction.uid != INVALID_UID) {
             val appNames = FirewallManager.getAppNamesByUid(transaction.uid)
@@ -286,9 +276,5 @@ internal constructor(
         if (transaction == null) return false
 
         return transaction.serverName.isEmpty()
-    }
-
-    private fun io(f: suspend () -> Unit) {
-        CoroutineScope(Dispatchers.IO).launch { f() }
     }
 }

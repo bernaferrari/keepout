@@ -685,7 +685,6 @@
     <string name="hop_error_toast_msg_2" translatable="true">Aucun WireGuard disponible pour le relais ; veuillez en ajouter.</string>
     <string name="hop_error_toast_msg_3" translatable="true">Désactiver le mode mobile uniquement ou le SSID pour utiliser les relais</string>
     <string name="blocklist_not_available_toast" translatable="true">Pour mettre à jour les listes de blocage, téléchargez la dernière version de l\'application.</string>
-    <string name="lbl_ultra_secure" translatable="true">ultra sécurisé</string>
     <string name="hop_failure_toast" translatable="true">Erreur de relai : %1$s -&gt; %2$s</string>
     <string name="wg_setting_use_on_mobile" translatable="true">Mobile uniquement</string>
     <string name="wg_setting_use_on_mobile_desc" translatable="true">Utiliser ce VPN WireGuard via les données mobiles.</string>

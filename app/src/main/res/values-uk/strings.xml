@@ -653,7 +653,6 @@
     <string name="exclude_no_package_err_toast" translatable="true">Для виключення програм потрібна назва пакета.</string>
     <string name="hop_error_toast_msg_2" translatable="true">Для реле WireGuard недоступний; будь ласка, додайте більше.</string>
     <string name="blocklist_not_available_toast" translatable="true">Щоб оновити списки блокування, завантажте останню версію.</string>
-    <string name="lbl_ultra_secure" translatable="true">надбезпечний</string>
     <string name="hop_failure_toast" translatable="true">Помилка реле: %1$s -&gt; %2$s</string>
     <string name="wg_setting_use_on_mobile" translatable="true">Тільки для мобільних пристроїв</string>
     <string name="wg_setting_use_on_mobile_desc" translatable="true">Використовуйте цей VPN WireGuard через мобільні дані.</string>

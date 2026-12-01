@@ -25,6 +25,22 @@ class AppDatabaseCatalogTest {
     @Before fun resetDatabase() { context.deleteDatabase(AppDatabase.DATABASE_NAME) }
     @After fun removeDatabase() { context.deleteDatabase(AppDatabase.DATABASE_NAME) }
 
+    @Test fun `the next temporary allowance includes overdue entries until cleaned up`() = runTest {
+        val db = buildConfiguredAppDatabase(context, AndroidSQLiteDriver())
+        try {
+            val dao = db.appInfoDAO()
+            dao.insert(AppInfo(packageName = "overdue", uid = 10001, tempAllowEnabled = true, tempAllowExpiryTime = 100L))
+            dao.insert(AppInfo(packageName = "later", uid = 10002, tempAllowEnabled = true, tempAllowExpiryTime = Long.MAX_VALUE))
+            assertEquals(100L, dao.getNearestTempAllowExpiry())
+            assertEquals(100L, dao.observeNearestTempAllowExpiry().first())
+
+            dao.clearTempAllowByUid(10001, modifiedTs = 200L)
+            assertEquals(Long.MAX_VALUE, dao.getNearestTempAllowExpiry())
+        } finally {
+            db.close()
+        }
+    }
+
     @Test fun `production factory provides connected and fallback DNS on a fresh install`() = runTest {
         val db = buildConfiguredAppDatabase(context, AndroidSQLiteDriver())
         try {

@@ -643,7 +643,6 @@
     <string name="hop_error_toast_msg_2" translatable="true">WireGuard indisponibil pentru retransmitere; te rog adaugă.</string>
     <string name="hop_error_toast_msg_3" translatable="true">Pentru utilizarea releelor, dezactivează \"Numai date mobile\" sau SSID</string>
     <string name="blocklist_not_available_toast" translatable="true">Pentru actualizarea listelor, descarcă ultima versiune a aplicației.</string>
-    <string name="lbl_ultra_secure" translatable="true">ultra securizat</string>
     <string name="hop_failure_toast" translatable="true">Eroare retransmitere: %1$s -&gt; %2$s</string>
     <string name="wg_setting_use_on_mobile" translatable="true">Numai pe date mobile</string>
     <string name="wg_setting_use_on_mobile_desc" translatable="true">Utilizează acest VPN WireGuard cu date mobile.</string>

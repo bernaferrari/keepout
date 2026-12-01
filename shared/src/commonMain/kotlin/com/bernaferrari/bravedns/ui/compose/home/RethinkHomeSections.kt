@@ -123,6 +123,15 @@ internal fun HomeCard(card: RethinkHomeCard) {
 @Composable
 internal fun TodaySection(uiState: RethinkHomeUiState, strings: RethinkHomeStrings, onActivityClick: (() -> Unit)?) {
     Column {
+        if (!uiState.logsEnabled) {
+            SectionHeader(strings.last24Hours)
+            RethinkListItem(
+                headline = strings.loggingOff,
+                leadingIcon = MaterialSymbols.Filled.Info,
+                position = CardPosition.Single,
+            )
+            return@Column
+        }
         // The app's one section header, so Home reads like every other screen.
         SectionHeader(strings.last24Hours, actionLabel = strings.seeStatistics, onAction = onActivityClick)
         Surface(shape = RoundedCornerShape(SharedDimensions.groupCornerRadius), color = MaterialTheme.colorScheme.surfaceContainerLow) {
@@ -208,7 +217,7 @@ internal fun StoppedMostSection(apps: List<RethinkHomeBlockedApp>, strings: Reth
         SectionHeader(strings.stoppedMost)
         RethinkListGroup {
             if (apps.isEmpty()) {
-                RethinkListItem(headline = strings.nothingStopped, leadingIcon = MaterialSymbols.Filled.CheckCircle, position = CardPosition.Single)
+                RethinkListItem(headline = strings.nothingStopped, leadingIcon = MaterialSymbols.Filled.Info, position = CardPosition.Single)
             }
             apps.forEachIndexed { index, app ->
                 RethinkListItem(

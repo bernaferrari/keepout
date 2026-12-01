@@ -613,7 +613,6 @@
     <string name="exclude_no_package_err_toast" translatable="true">Амҳәақәқәра ажьырныруа амҩақәҵәа апакет азымхымҭа аҭахуп.</string>
     <string name="hop_error_toast_msg_2" translatable="true">WireGuard аламҧшра азы аах чар; еиҳарак ацым \"}</string>
     <string name="blocklist_not_available_toast" translatable="true">Блок-аа рацәахаларц, ашәахәала амцәажьыр аахыҵхәа</string>
-    <string name="lbl_ultra_secure" translatable="true">иугъащэу ина prinsip</string>
     <string name="hop_failure_toast" translatable="true">AррэчващIэ гъэкъэIуапIэ: %1$s -&gt; %2$s</string>
     <string name="wg_setting_use_on_mobile" translatable="true">А onBackPressed, Abkhazian</string>
     <string name="wg_setting_use_on_mobile_desc" translatable="true">Ако́ќа́р Ҟ́ап́а́ра аб́а́с́ы́ А́а́рќас́ам́ ако́у́п́ит́.</string>

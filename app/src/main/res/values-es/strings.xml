@@ -643,7 +643,6 @@
     <string name="ac_retry_options_title" translatable="true">estrategia</string>
     <string name="lbl_always" translatable="true">Siempre</string>
     <string name="ac_retry_options_after_split_desc" translatable="true">Siempre aplicar técnicas anti-censura.</string>
-    <string name="lbl_ultra_secure" translatable="true">ultra seguro</string>
     <string name="blocklist_not_available_toast" translatable="true">Para actualizar las listas de bloqueo, descarga la última versión de la app.</string>
     <string name="about_terms_of_service" translatable="true">Términos de Servicio</string>
     <string name="most_contacted_asn" translatable="true">Proveedores más contactados</string>

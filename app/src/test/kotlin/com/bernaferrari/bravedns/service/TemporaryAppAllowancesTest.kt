@@ -4,11 +4,18 @@ import com.bernaferrari.bravedns.database.AppInfo
 import com.bernaferrari.bravedns.database.AppInfoRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class TemporaryAppAllowancesTest {
     private val repository = mockk<AppInfoRepository>(relaxed = true)
     private val closed = mutableListOf<Int>()
@@ -52,5 +59,31 @@ class TemporaryAppAllowancesTest {
         }
         allowances.invalidate()
         assertTrue(allowances.isAllowed(42))
+    }
+
+    @Test fun `live timer closes an open connection at the stored deadline`() = runTest {
+        val uid = 42
+        val deadline = 1000L
+        val deadlines = MutableStateFlow<Long?>(deadline)
+        val scheduler = TemporaryAppAllowances(repository, { testScheduler.currentTime }, closed::add)
+        every { repository.observeNearestTempAllowExpiry() } returns deadlines
+        coEvery { repository.getTempAllowedApps() } returns listOf(AppInfo().apply {
+            this.uid = uid
+            tempAllowEnabled = true
+            tempAllowExpiryTime = deadline
+        })
+        coEvery { repository.clearTempAllowByUidIfExpiry(uid, deadline) } coAnswers {
+            deadlines.value = null
+            1
+        }
+
+        backgroundScope.launch { scheduler.observeDeadlines() }
+        advanceTimeBy(deadline - 1)
+        runCurrent()
+        assertTrue(closed.isEmpty())
+
+        advanceTimeBy(1)
+        runCurrent()
+        assertEquals(listOf(uid), closed)
     }
 }

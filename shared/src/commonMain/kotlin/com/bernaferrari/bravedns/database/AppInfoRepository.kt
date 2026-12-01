@@ -180,9 +180,9 @@ class AppInfoRepository(private val appInfoDAO: AppInfoDAO) {
         return appInfoDAO.clearTempAllowByUidIfExpiry(uid, expectedExpiry, currentTimeMillis())
     }
 
-    suspend fun getNearestTempAllowExpiryBlocking(now: Long): Long? {
-        return appInfoDAO.getNearestTempAllowExpiry(now)
-    }
+    suspend fun getNearestTempAllowExpiry(): Long? = appInfoDAO.getNearestTempAllowExpiry()
+
+    fun observeNearestTempAllowExpiry() = appInfoDAO.observeNearestTempAllowExpiry()
 
     /** Clears all expired temp-allow entries in a single statement; returns rows updated. */
     suspend fun clearAllExpiredTempAllowsBlocking(now: Long): Int {

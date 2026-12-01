@@ -319,13 +319,12 @@ object FirewallManager : KoinComponent {
     /** Called from Application / Service once to enable WorkManager scheduling. */
     fun initTempAllowScheduler(context: Context) {
         appContext = context.applicationContext
-        // best-effort: ensure any pending expiry work is scheduled based on DB state
-        io { TempAllowExpiryWorker.scheduleNext(context.applicationContext) }
+        scheduleTempAllowExpiryIfPossible()
     }
 
     private fun scheduleTempAllowExpiryIfPossible() {
         val ctx = appContext ?: return
-        io { TempAllowExpiryWorker.scheduleNext(ctx) }
+        io { TempAllowExpiryWorker.scheduleFromService(ctx) }
     }
 
     suspend fun isUidFirewalled(uid: Int): Boolean {
@@ -748,6 +747,8 @@ object FirewallManager : KoinComponent {
     suspend fun tempAllowExpiry(uid: Int): Long = temporaryAllowances.expiry(uid)
 
     suspend fun expireTemporaryAllows(now: Long): Int = temporaryAllowances.expire(now)
+
+    internal suspend fun observeTemporaryAllowDeadlines() = temporaryAllowances.observeDeadlines()
 
     suspend fun updateTempAllow(uid: Int, enabled: Boolean) {
         if (enabled) {

@@ -14,6 +14,8 @@ import com.bernaferrari.bravedns.ui.compose.firewall.RethinkFirewallFilter
 /** Every label on the Apps list, resolved from Android resources. */
 @Composable
 internal fun androidFirewallAppListStrings() = RethinkFirewallAppListStrings(
+    wifiColumn = stringResource(R.string.ada_app_unmetered),
+    mobileColumn = stringResource(R.string.lbl_mobile_data),
     sortTitle = stringResource(R.string.port_sort_title),
     uidLabel = { stringResource(R.string.port_uid_number, it) },
     sortLabels = listOf(stringResource(R.string.port_sort_name), stringResource(R.string.port_sort_package), stringResource(R.string.port_sort_uid)),
@@ -38,6 +40,7 @@ internal fun androidFirewallAppListStrings() = RethinkFirewallAppListStrings(
     cancel = stringResource(R.string.lbl_cancel),
     close = stringResource(R.string.lbl_done),
     proxy = stringResource(R.string.lbl_proxy),
+    temporaryAccessLabel = { minutes -> pluralStringResource(R.plurals.app_status_temp_allowed, minutes, minutes) },
     // State first ("Wi‑Fi: blocked"), the double-tap action separately ("Allow on Wi‑Fi").
     wifiStateLabel = { isBlocked -> stringResource(if (isBlocked) R.string.app_state_wifi_blocked else R.string.app_state_wifi_allowed) },
     mobileStateLabel = { isBlocked -> stringResource(if (isBlocked) R.string.app_state_mobile_blocked else R.string.app_state_mobile_allowed) },

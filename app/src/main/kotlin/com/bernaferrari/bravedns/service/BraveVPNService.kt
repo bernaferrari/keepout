@@ -608,8 +608,8 @@ class BraveVPNService : VpnService(), ConnectionMonitor.NetworkListener, Bridge 
         connTracer = ConnectionTracer(this)
         VpnController.onVpnCreated(this)
 
-        // Temp-allow expiry scheduling is only relevant when VPN is active.
         FirewallManager.initTempAllowScheduler(this)
+        io("temporaryAllowDeadlines") { FirewallManager.observeTemporaryAllowDeadlines() }
 
         io("nlt") {
             Log.d(LOG_BATCH_LOGGER, "vpn: restart $vpnScope")

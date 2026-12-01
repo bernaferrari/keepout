@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="welcome_headline">Unerwünschten Datenverkehr blockieren</string>
+    <string name="welcome_turn_on_protection">Schutz einschalten</string>
+    <string name="welcome_not_now">Jetzt nicht</string>
+    <string name="welcome_privacy_note">Keepout filtert den Datenverkehr auf diesem Gerät. Ihr DNS-Anbieter erhält Ihre DNS-Anfragen.</string>
+    <string name="welcome_feature_blocking">Werbung und Tracker blockieren</string>
+    <string name="welcome_also">Keepout bietet auch WireGuard, Proxys und Tor für ausgewählte Apps.</string>
+    <string name="welcome_feature_firewall">App-Firewall</string>
+    <string name="welcome_feature_firewall_desc">Legen Sie für jedes Netzwerk fest, welche Apps auf das Internet zugreifen dürfen.</string>
+    <string name="welcome_feature_dns_desc">Verschlüsseln Sie DNS-Anfragen und blockieren Sie Werbung, Tracker und Schadsoftware.</string>
+    <string name="keepout_welcome_description">Blockieren Sie Werbung und Tracker in allen Apps und entscheiden Sie, welche Apps auf das Internet zugreifen dürfen.</string>
+    <string name="home_stop_protection">Schutz ausschalten</string>
+    <string name="home_protection_options">Schutzoptionen</string>
+    <string name="home_no_app_connections_blocked">Für keine App wurden Verbindungen blockiert.</string>
+    <string name="dns_hero_configured">Konfiguriert</string>
+    <string name="dns_hero_using_fallback">Ausweich-DNS wird verwendet</string>
+    <string name="dns_hero_resolver_unavailable">DNS-Server nicht erreichbar</string>
+    <string name="dns_hero_unreachable">Der konfigurierte DNS-Server hat nicht geantwortet. Probieren Sie einen anderen Anbieter, wenn das Problem bestehen bleibt.</string>
+    <string name="dns_remote_website_icons_desc">Standardmäßig aus. Um ein Symbol für eine erlaubte DNS-Anfrage anzuzeigen, sendet Keepout den vollständigen Hostnamen an NextDNS oder DuckDuckGo.</string>
+    <string name="activity_deleted_all">Netzwerk- und DNS-Protokolle gelöscht.</string>
+    <string name="activity_deleted_connections">Netzwerkprotokolle gelöscht.</string>
+    <string name="activity_deleted_lookups">DNS-Protokolle gelöscht.</string>
+    <string name="activity_delete_failed">Das Löschen der Protokolle konnte nicht abgeschlossen werden. Versuchen Sie es erneut.</string>
+    <string name="home_pause">Pausieren</string>
+    <string name="home_pause_15_minutes">15 Minuten</string>
+    <string name="home_pause_1_hour">1 Stunde</string>
+    <string name="home_pause_until_resumed">Bis ich fortfahre</string>
+    <string name="home_resume">Fortsetzen</string>
+    <string name="home_paused">Pausiert</string>
+    <string name="home_paused_left">Noch %1$s · Gesperrte Apps bleiben gesperrt</string>
+    <string name="home_paused_until_resumed">Bis Sie fortfahren · Gesperrte Apps bleiben gesperrt</string>
+    <string name="logs_disabled_title">Protokollierung ist aus</string>
+    <string name="dns_hero_failing">Der konfigurierte DNS-Server antwortet nicht. Anfragen gehen vorübergehend an den Ausweich-DNS.</string>
+    <string name="home_health_dns_failing_body">Anfragen gehen vorübergehend an den Ausweich-DNS. Werbung und Tracker können durchkommen.</string>
+    <string name="home_health_dns_failing_action">Anderen Server ausprobieren</string>
+</resources>

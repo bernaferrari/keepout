@@ -69,6 +69,7 @@ data class RethinkHomeBlockedApp(
 
 data class RethinkHomeUiState(
     val isVpnActive: Boolean = false,
+    val logsEnabled: Boolean = true,
     val networkLogsCount: Long = 0,
     val dnsLogsCount: Long = 0,
     val protectionStatus: String = "",
@@ -148,7 +149,8 @@ data class RethinkHomeStrings(
     val blocked: String = "Blocked",
     val stoppedAtDns: (Long) -> String = { if (it == 1L) "$it lookup stopped at the DNS" else "${formatGrouped(it)} lookups stopped at the DNS" },
     val stoppedMost: String = "Stopped most",
-    val nothingStopped: String = "Nothing has been blocked in the last 24 hours.",
+    val nothingStopped: String = "No apps had connections blocked.",
+    val loggingOff: String = "Logging is off",
     val seeStatistics: String = "Statistics",
     val blockedCount: (Long) -> String = { "$it blocked" },
     val paused: String = "Paused",
@@ -166,6 +168,7 @@ data class RethinkHomeStrings(
     val pauseResumeInOneHourDescription: String = "Resume in 1 hour",
     val resume: String = "Resume",
     val openDns: String = "Open DNS settings",
+    val protectionOptions: String = "Protection options",
 )
 
 
@@ -182,7 +185,7 @@ fun RethinkHomeScreen(
     /** Opens DNS from the hero's DNS line; null leaves the line as plain text. */
     onDnsClick: (() -> Unit)? = null,
     onBlockedAppClick: ((String) -> Unit)? = null,
-    /** Pauses protection; null leaves Stop alone in the hero. */
+    /** Pauses protection through the active hero menu. */
     onPause: ((RethinkPauseChoice) -> Unit)? = null,
     onResume: (() -> Unit)? = null,
     /** Changes the time left on a pause; null hides the paused hero's adjustments. */
@@ -222,7 +225,9 @@ fun RethinkHomeScreen(
             }
             val activity: @Composable ColumnScope.() -> Unit = {
                 TodaySection(uiState, strings, onActivityClick)
-                StoppedMostSection(uiState.topBlocked, strings, onBlockedAppClick)
+                if (uiState.logsEnabled) {
+                    StoppedMostSection(uiState.topBlocked, strings, onBlockedAppClick)
+                }
             }
             if (widthClass.isExpanded) {
                 Row(

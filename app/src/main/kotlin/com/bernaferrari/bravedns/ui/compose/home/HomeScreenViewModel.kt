@@ -29,7 +29,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.bernaferrari.bravedns.service.BraveVPNService
 import com.bernaferrari.bravedns.service.PauseTimer
-import com.celzero.firestack.backend.Backend
+import com.bernaferrari.bravedns.ui.compose.dns.DnsResolverStatus
+import com.bernaferrari.bravedns.ui.compose.dns.readDnsResolverStatus
 import org.koin.core.annotation.KoinViewModel
 
 @KoinViewModel
@@ -40,7 +41,7 @@ class HomeScreenViewModel(
     private val dnsLogRepository: DnsLogRepository,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(HomeScreenUiState())
+    private val _uiState = MutableStateFlow(HomeScreenUiState(logsEnabled = persistentState.logsEnabled))
     val uiState: StateFlow<HomeScreenUiState> = _uiState.asStateFlow()
 
     /** Device facts the Activity reads on start and resume (always-on, Private DNS, notifications). */
@@ -49,8 +50,7 @@ class HomeScreenViewModel(
     /** Set by Welcome's "Turn on protection"; the success card shows once protection is on. */
     private val protectedCardArmed = MutableStateFlow(false)
 
-    /** The preferred resolver has failed [DNS_FAILURES_BEFORE_BANNER] checks in a row. */
-    private val dnsFailing = MutableStateFlow(false)
+    private val dnsStatus = MutableStateFlow(DnsResolverStatus.Configured)
 
     init {
         observeVpnState()
@@ -73,12 +73,12 @@ class HomeScreenViewModel(
     }
 
     private fun observeHealth() {
-        combine(environment, protectedCardArmed, dnsFailing, _uiState) { env, armed, failing, state ->
-            val protectedOn = canCelebrateProtection(state.protectionStatus, env, failing)
-            homeHealthIssue(env, state.isVpnActive, state.isPaused, failing) to
-                homeCard(env, protectedOn, armed)
-        }.distinctUntilChanged().onEach { (health, card) ->
-            _uiState.update { it.copy(health = health, card = card) }
+        combine(environment, protectedCardArmed, dnsStatus, _uiState) { env, armed, resolver, state ->
+            val protectedOn = canCelebrateProtection(state.protectionStatus, env, resolver.hasIssue)
+            Triple(homeHealthIssue(env, state.isVpnActive, state.isPaused, resolver.hasIssue),
+                homeCard(env, protectedOn, armed), resolver)
+        }.distinctUntilChanged().onEach { (health, card, resolver) ->
+            _uiState.update { it.copy(health = health, card = card, dnsStatus = resolver) }
         }.launchIn(viewModelScope)
     }
 
@@ -95,23 +95,15 @@ class HomeScreenViewModel(
             .launchIn(viewModelScope)
     }
 
-    /**
-     * Asks the tunnel whether the preferred resolver answers, as the DNS screen does, while
-     * protection is on. System DNS has no preferred resolver to fail, and a pinned state (the
-     * store-capture build) has no tunnel to ask.
-     */
+    /** Ignore one transient resolver error while the transport is starting. */
     suspend fun pollDnsHealth() = kotlinx.coroutines.coroutineScope {
-        var failures = 0
+        var previous = DnsResolverStatus.Configured
         while (isActive) {
-            val state = _uiState.value
-            val check = state.isVpnActive && !state.isPaused && VpnController.pinnedState == null
-            val failed = check && withContext(Dispatchers.IO) {
-                if (appConfig.getDnsType().isSystemDns()) return@withContext false
-                val id = if (appConfig.isSmartDnsEnabled()) Backend.Plus else Backend.Preferred
-                runCatching { isDnsFailing(VpnController.getDnsStatus(id)) }.getOrDefault(false)
+            val status = withContext(Dispatchers.IO) {
+                readDnsResolverStatus(appConfig.getDnsType(), appConfig.getBraveMode().isDnsActive())
             }
-            failures = if (failed) failures + 1 else 0
-            dnsFailing.value = failures >= DNS_FAILURES_BEFORE_BANNER
+            if (!status.hasIssue || status == previous) dnsStatus.value = status
+            previous = status
             delay(DNS_POLL_MILLIS)
         }
     }
@@ -148,8 +140,6 @@ class HomeScreenViewModel(
         const val WINDOW_STEP_MILLIS = 5 * 60 * 1000L
         const val DNS_POLL_MILLIS = 5_000L
         val DNS_KEYS = setOf("connected_dns_name", "dns_type")
-        // Two misses in a row: a resolver still starting up doesn't flash a banner.
-        const val DNS_FAILURES_BEFORE_BANNER = 2
     }
 
     private fun observeVpnState() {
@@ -158,9 +148,15 @@ class HomeScreenViewModel(
 
         // Paused is a state of its own now ([HomeProtectionStatus.Paused]), so it syncs too.
         VpnController.connectionStatus.onEach { syncDnsStatus() }.launchIn(viewModelScope)
-        // The hero's DNS line follows a resolver change made anywhere.
+        // Home follows resolver and logging changes made anywhere.
         persistentState.preferenceKeyChanges()
-            .onEach { key -> if (key in DNS_KEYS) syncDnsStatus() }
+            .onEach { key ->
+                when (key) {
+                    PersistentState.LOCAL_LOGS -> _uiState.update { it.copy(logsEnabled = persistentState.logsEnabled) }
+                    in DNS_KEYS -> syncDnsStatus()
+                    else -> Unit
+                }
+            }
             .launchIn(viewModelScope)
     }
 

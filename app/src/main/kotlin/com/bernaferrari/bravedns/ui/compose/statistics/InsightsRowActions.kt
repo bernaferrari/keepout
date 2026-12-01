@@ -37,7 +37,6 @@ data class InsightsRowActions(
     val onOpenApp: (uid: Int) -> Unit,
     val onOpenAsn: (asn: String, blocked: Boolean, timeCategory: TimeCategory) -> Unit,
     val sheetNavigation: ConnectionSheetNavigation,
-    val loadFavIcon: Boolean = false,
 )
 
 /** Row clicks for one Insights list, plus the sheet they open ([Sheet]). */
@@ -88,7 +87,6 @@ internal class InsightsRowHandler(
             target = current,
             eventLogger = actions.eventLogger,
             navigation = actions.sheetNavigation,
-            loadFavIcon = actions.loadFavIcon,
             onDismiss = { target = null },
         )
     }

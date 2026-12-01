@@ -23,11 +23,9 @@ internal fun homeVpnPresentation(
         noNetwork -> HomeProtectionStatus.NoNetwork
         !state.on -> HomeProtectionStatus.Waiting
         state.connectionState == BraveVPNService.State.WORKING ||
-            state.connectionState == BraveVPNService.State.NEW ->
-            if (state.isEch) HomeProtectionStatus.UltraSecure else HomeProtectionStatus.Protected
+            state.connectionState == BraveVPNService.State.NEW -> HomeProtectionStatus.Protected
         else -> HomeProtectionStatus.Failing
     }
     return HomeVpnPresentation(active, status,
-        status != HomeProtectionStatus.Protected && status != HomeProtectionStatus.UltraSecure &&
-            status != HomeProtectionStatus.Paused)
+        status != HomeProtectionStatus.Protected && status != HomeProtectionStatus.Paused)
 }

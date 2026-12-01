@@ -41,7 +41,7 @@ Keepout is a fork of [Rethink DNS + Firewall + VPN](https://github.com/celzero/r
 
 - **It all happens on your phone.** Keepout filters through Android's `VpnService`; connections go straight to where they were headed, unless you route them through a WireGuard peer or proxy of your own.
 - **DNS goes where you choose.** Rethink DNS by default, or any resolver you pick.
-- **Your logs stay yours.** They never leave the phone, you can turn them off, and there are no ads.
+- **Your logs stay yours.** Traffic logs are stored on your device. You can turn logging off or export your own copy. Optional website icons are off by default. There are no ads.
 
 Android allows one VPN at a time, so Keepout takes the place of any other VPN app.
 

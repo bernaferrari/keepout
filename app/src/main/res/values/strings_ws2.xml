@@ -99,4 +99,7 @@
         <item quantity="other">%d IPs</item>
     </plurals>
     <string name="log_kind_connection">Connection</string>
+    <string name="log_kind_dns_lookup">DNS lookup</string>
+    <string name="log_detail_ech">Encrypted Client Hello (ECH)</string>
+    <string name="log_detail_ech_reported">Reported for this lookup</string>
 </resources>

@@ -59,7 +59,7 @@ internal constructor(
     private val lifecycle = Mutex()
     @Volatile private var writers: PendingLogWrites? = null
 
-    private val dnsdb: DnsLogTracker = DnsLogTracker(dnsLogRepository, persistentState, context)
+    private val dnsdb: DnsLogTracker = DnsLogTracker(dnsLogRepository, context)
     private val ipdb: IPTracker =
         IPTracker(connectionTrackerRepository, rethinkLogRepository, context)
     private val consoleLogDb: ConsoleLogManager = ConsoleLogManager(consoleLogRepository)

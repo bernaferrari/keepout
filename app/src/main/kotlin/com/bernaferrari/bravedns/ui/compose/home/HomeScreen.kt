@@ -10,11 +10,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.bernaferrari.bravedns.R
 import com.bernaferrari.bravedns.database.AppBlockCount
+import com.bernaferrari.bravedns.ui.compose.dns.DnsResolverStatus
 import com.bernaferrari.bravedns.ui.icons.MaterialSymbols
 
 enum class HomeProtectionStatus {
     Protected,
-    UltraSecure,
     Failing,
     Waiting,
     Exposed,
@@ -40,6 +40,8 @@ data class HomeScreenUiState(
     val pauseRemainingMillis: Long = 0,
     val health: HomeHealthIssue? = null,
     val card: HomeCard? = null,
+    val logsEnabled: Boolean = true,
+    val dnsStatus: DnsResolverStatus = DnsResolverStatus.Configured,
 )
 
 /**
@@ -127,9 +129,16 @@ private fun healthBanner(
     HomeHealthIssue.DnsFailing -> RethinkHomeBanner(
         title = stringResource(
             R.string.home_health_dns_failing_title,
-            if (uiState.dnsIsKeepout || uiState.dnsName.isBlank()) stringResource(R.string.home_health_dns_keepout) else uiState.dnsName,
+            if (uiState.dnsIsKeepout || uiState.dnsName.isBlank()) {
+                stringResource(R.string.home_health_dns_keepout)
+            } else {
+                uiState.dnsName
+            },
         ),
-        body = stringResource(R.string.home_health_dns_failing_body),
+        body = stringResource(
+            if (uiState.dnsStatus == DnsResolverStatus.UsingFallback) R.string.home_health_dns_failing_body
+            else R.string.dns_hero_unreachable,
+        ),
         actionLabel = stringResource(R.string.home_health_dns_failing_action),
         onAction = { onDnsClick?.invoke() ?: actions.onHealthAction(issue) },
     )

@@ -98,8 +98,8 @@ data class RethinkDnsSettingsState(
     val recentLatencies: List<Long> = emptyList(),
     /** Display name of the Rethink DNS blocklist in use ("Default", "Family"), when Rethink answers. */
     val rethinkPresetLabel: String = "",
-    /** The resolver in use isn't answering, so lookups go to the fallback DNS. */
-    val isDnsFailing: Boolean = false,
+    /** Runtime status of the configured resolver. */
+    val resolverStatus: DnsResolverStatus = DnsResolverStatus.Configured,
     /** Rethink DNS runs on its own resolver ("Max") instead of Cloudflare's edge ("Sky"). */
     val isRethinkMax: Boolean = false,
     /** Name of the fallback DNS (Android's own, Google, Cloudflare…). */
@@ -162,6 +162,10 @@ data class RethinkDnsSettingsStrings(
     /** Accessibility label for a row's info button, e.g. "About System DNS". */
     val aboutItem: @Composable (String) -> String,
     val inUse: String = "In use",
+    val configured: String = "Configured",
+    val usingFallback: String = "Using fallback DNS",
+    val unreachable: String = "Resolver unavailable",
+    val heroUnreachable: String = "The configured resolver didn’t answer. Try another provider if the problem continues.",
     val medianLookup: String = "Median lookup time",
     val recentLookups: String = "Last lookups",
     val noLookupsYet: String = "No lookups yet",

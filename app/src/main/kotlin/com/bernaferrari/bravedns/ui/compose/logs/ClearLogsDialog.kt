@@ -29,8 +29,12 @@ internal fun ClearLogsDialog(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val refreshCompleteText = stringResource(R.string.refresh_complete)
-    val failureText = stringResource(R.string.blocklist_update_check_failure)
+    val deletedText = stringResource(when (type) {
+        RethinkLogType.All -> R.string.activity_deleted_all
+        RethinkLogType.Connections -> R.string.activity_deleted_connections
+        RethinkLogType.Lookups -> R.string.activity_deleted_lookups
+    })
+    val failureText = stringResource(R.string.activity_delete_failed)
     if (!show) return
     ConfirmClearLogsDialog(
         title = stringResource(clearTitle(type)),
@@ -41,7 +45,7 @@ internal fun ClearLogsDialog(
                 try {
                     withContext(Dispatchers.IO) { onDelete() }
                     onRefresh()
-                    Utilities.showToastUiCentered(context, refreshCompleteText, Toast.LENGTH_SHORT)
+                    Utilities.showToastUiCentered(context, deletedText, Toast.LENGTH_SHORT)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: android.database.SQLException) {

@@ -3,7 +3,7 @@ package com.bernaferrari.bravedns.service
 import Logger
 import Logger.LOG_TAG_FIREWALL
 import android.content.Context
-import android.database.SQLException
+import androidx.sqlite.SQLiteException
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
@@ -12,6 +12,8 @@ import androidx.work.WorkerParameters
 import com.bernaferrari.bravedns.database.AppInfoRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
@@ -38,9 +40,9 @@ class TempAllowExpiryWorker(
             // schedule the next nearest expiry
             scheduleNext(applicationContext)
             Result.success()
-        } catch (e: kotlinx.coroutines.CancellationException) {
+        } catch (e: CancellationException) {
             throw e
-        } catch (e: android.database.SQLException) {
+        } catch (e: SQLiteException) {
             Logger.e(LOG_TAG_FIREWALL, "TempAllowExpiryWorker failed: ${e.message}", e)
             Result.retry()
         } catch (e: IllegalStateException) {
@@ -53,37 +55,25 @@ class TempAllowExpiryWorker(
         private const val UNIQUE_WORK_NAME = "fw_temp_allow_expiry"
 
         private val db by inject<AppInfoRepository>()
+        private val scheduling = Mutex()
 
-        suspend fun scheduleNext(context: Context) = withContext(Dispatchers.IO) {
-            val now = System.currentTimeMillis()
-            val next = try {
-                db.getNearestTempAllowExpiryBlocking(now)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (e: SQLException) {
-                Logger.w(LOG_TAG_FIREWALL, "TempAllowExpiryWorker unable to query next expiry: ${e.message}", e)
-                null
-            } catch (e: IllegalStateException) {
-                Logger.w(LOG_TAG_FIREWALL, "TempAllowExpiryWorker unable to query next expiry: ${e.message}", e)
-                null
+        private suspend fun scheduleNext(context: Context) {
+            scheduling.withLock {
+                val next = db.getNearestTempAllowExpiry() ?: return
+                enqueueAt(context, next)
             }
-
-            // If nothing is scheduled anymore, cancel the existing work.
-            if (next == null) {
-                cancel(context)
-                return@withContext
-            }
-
-            if (next <= now) {
-                // if already expired, run almost immediately
-                enqueueAt(context, now + 1_000L)
-                return@withContext
-            }
-            enqueueAt(context, next)
         }
 
-        fun cancel(context: Context) {
-            WorkManager.getInstance(context).cancelUniqueWork(UNIQUE_WORK_NAME)
+        suspend fun scheduleFromService(context: Context) {
+            try {
+                scheduleNext(context)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: SQLiteException) {
+                Logger.w(LOG_TAG_FIREWALL, "Unable to schedule temporary allowance expiry", e)
+            } catch (e: IllegalStateException) {
+                Logger.w(LOG_TAG_FIREWALL, "Unable to schedule temporary allowance expiry", e)
+            }
         }
 
         fun enqueueAt(context: Context, runAtMs: Long) {

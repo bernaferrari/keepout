@@ -10,16 +10,14 @@ import org.robolectric.annotation.Config
 @Config(sdk = [28])
 class FavIconDownloaderTest {
     @Test
-    fun `duckduckgo domain url is empty for ip literals and single label hosts`() {
-        assertEquals("", FavIconDownloader.getDomainUrlFromFdqnDuckduckgo("192.168.1.1"))
-        assertEquals("", FavIconDownloader.getDomainUrlFromFdqnDuckduckgo("localhost"))
-    }
-
-    @Test
-    fun `duckduckgo domain url uses registrable domain`() {
+    fun `icon URLs are limited to DNS hostnames for the two disclosed providers`() {
+        listOf("192.168.1.1", "localhost", "printer.local", "host.internal", "host.example", "name/path.com",
+            "a.dnsleaktest.com", "123e4567-e89b-12d3-a456-426614174000.example.com").forEach { host ->
+            assertEquals(host, emptyList<String>(), FavIconDownloader.iconUrls(host))
+        }
         assertEquals(
-            "https://icons.duckduckgo.com/ip2/example.com.ico",
-            FavIconDownloader.getDomainUrlFromFdqnDuckduckgo("sub.example.com")
+            listOf("https://favicons.nextdns.io/sub.example.com@2x.png", "https://icons.duckduckgo.com/ip2/sub.example.com.ico"),
+            FavIconDownloader.iconUrls("Sub.Example.Com."),
         )
     }
 }

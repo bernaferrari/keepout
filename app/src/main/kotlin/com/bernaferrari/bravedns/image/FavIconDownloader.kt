@@ -15,104 +15,35 @@ limitations under the License.
 */
 package com.bernaferrari.bravedns.image
 
-import Logger
-import Logger.LOG_TAG_DNS
 import android.content.Context
-import android.os.Process
+import android.graphics.drawable.Drawable
+import androidx.core.graphics.drawable.toDrawable
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
-import com.bernaferrari.bravedns.util.Utilities
-import com.bernaferrari.bravedns.util.ExpiringCache
+import coil3.toBitmap
 import com.bernaferrari.bravedns.wireguard.InetAddresses
-import kotlinx.coroutines.runBlocking
+import java.util.Locale
 
-/**
- * FavIconDownloader - Downloads the favicon of the DNS requests and stores it in the Coil cache.
- * The fav icon will later be retrieved by the DNS query list / by the bottom sheet in the DNS log
- * screen.
- *
- * The runnable will be executed only if the show fav icon setting is turned on. In Settings -> DNS
- * -> Show fav icon (_TRUE_).
- */
-class FavIconDownloader(val context: Context, private val url: String) : Runnable {
+internal object FavIconDownloader {
+    private val publicHostname = Regex("""(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}""")
+    private val generatedLabel = Regex("""[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}""")
+    private val privateSuffixes = setOf("local", "localhost", "internal", "test", "invalid", "example", "onion", "lan", "home", "corp", "arpa")
 
-    companion object {
-        private const val FAV_ICON_DUCK_URL = "https://icons.duckduckgo.com/ip2/"
-        private const val FAV_ICON_NEXTDNS_BASE_URL = "https://favicons.nextdns.io/"
-        private const val FAV_ICON_SIZE = "@2x.png"
-        private const val CACHE_BUILDER_MAX_SIZE = 10000L
-
-        private val failedFavIconUrls: ExpiringCache<String, Boolean> =
-            ExpiringCache(maxSize = CACHE_BUILDER_MAX_SIZE, expireAfterWriteMs = Long.MAX_VALUE / 2)
-
-        fun getDomainUrlFromFdqnDuckduckgo(url: String): String {
-            val host = url.trim().trimEnd('.')
-            if (InetAddresses.isNumericAddress(host)) return ""
-            val domainUrl = Utilities.getETldPlus1(url)?.takeIf { it.isNotBlank() } ?: return ""
-            if (!domainUrl.contains('.') || InetAddresses.isNumericAddress(domainUrl)) return ""
-            return constructFavUrlDuckDuckGo(domainUrl)
+    fun iconUrls(query: String): List<String> {
+        val host = query.trim().trimEnd('.').lowercase(Locale.ROOT)
+        if (!publicHostname.matches(host) || InetAddresses.isNumericAddress(host)) return emptyList()
+        if (host.substringAfterLast('.') in privateSuffixes || "dnsleaktest" in host || generatedLabel.containsMatchIn(host)) {
+            return emptyList()
         }
-
-        fun constructFavUrlDuckDuckGo(url: String): String = "${FAV_ICON_DUCK_URL}${url}.ico"
-
-        fun constructFavIcoUrlNextDns(url: String): String = "$FAV_ICON_NEXTDNS_BASE_URL$url$FAV_ICON_SIZE"
-
-        fun isUrlAvailableInFailedCache(url: String): Boolean? = failedFavIconUrls.getIfPresent(url)
+        return listOf("https://favicons.nextdns.io/$host@2x.png", "https://icons.duckduckgo.com/ip2/$host.ico")
     }
 
-    override fun run() {
-        Process.setThreadPriority(Process.THREAD_PRIORITY_LOWEST)
-        runBlocking { fetch() }
-    }
-
-    suspend fun fetch() {
-        val fdqnUrl = url.dropLastWhile { it == '.' }
-
-        if (failedFavIconUrls.getIfPresent(fdqnUrl) == null) {
-            fetchFromNextDns(fdqnUrl)
-        }
-    }
-
-    private suspend fun fetchFromNextDns(url: String) {
-        val subUrl = constructFavIcoUrlNextDns(url)
-        val success = downloadToCache(subUrl)
-        if (!success) {
-            Logger.i(LOG_TAG_DNS, "Coil, load failure from nextdns $subUrl")
-            updateImage(
-                url,
-                constructFavUrlDuckDuckGo(url),
-                getDomainUrlFromFdqnDuckduckgo(url),
-                true,
-            )
-        } else {
-            Logger.d(LOG_TAG_DNS, "Coil, load success from nextdns for url: $url")
-        }
-    }
-
-    private suspend fun updateImage(fdqnUrl: String, subUrl: String, url: String, retry: Boolean) {
-        val success = downloadToCache(subUrl)
-        if (success) {
-            Logger.d(LOG_TAG_DNS, "Coil, downloaded from duckduckgo $subUrl, $url")
-            return
-        }
-
-        if (retry && url.isNotEmpty() && url != subUrl) {
-            Logger.d(LOG_TAG_DNS, "Coil, download failed from duckduckgo $subUrl")
-            updateImage(fdqnUrl, url, "", false)
-        } else {
-            failedFavIconUrls.put(fdqnUrl, true)
-            Logger.i(LOG_TAG_DNS, "Coil, no fav icon available for the url: $subUrl")
-        }
-    }
-
-    private suspend fun downloadToCache(imageUrl: String): Boolean {
+    suspend fun load(context: Context, query: String): Drawable? {
+        val urls = iconUrls(query)
         val loader = FavIconImageLoader.get(context)
-        val result =
-            loader.execute(
-                ImageRequest.Builder(context.applicationContext)
-                    .data(imageUrl)
-                    .build(),
-            )
-        return result is SuccessResult
+        return urls.firstNotNullOfOrNull { url ->
+            val request = ImageRequest.Builder(context.applicationContext).data(url).build()
+            (loader.execute(request) as? SuccessResult)?.image?.toBitmap()?.toDrawable(context.resources)
+        }
     }
 }

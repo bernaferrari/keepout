@@ -679,7 +679,6 @@
     <string name="hop_error_toast_msg_2" translatable="true">Aktarım için WireGuard mevcut değil; lütfen daha fazla ekleyin.</string>
     <string name="hop_error_toast_msg_3" translatable="true">Aktarım kullanmak için Yalnızca Mobil veya SSID\'yi devre dışı bırakın</string>
     <string name="blocklist_not_available_toast" translatable="true">Engelleme listelerini güncellemek için uygulamanın en son sürümünü indirin.</string>
-    <string name="lbl_ultra_secure" translatable="true">ultra güvenli</string>
     <string name="hop_failure_toast" translatable="true">Aktarım hatası: %1$s -&gt; %2$s</string>
     <string name="wg_setting_use_on_mobile" translatable="true">Yalnızca mobil</string>
     <string name="wg_setting_use_on_mobile_desc" translatable="true">Bu WireGuard VPN\'ini mobil veri üzerinden kullan.</string>

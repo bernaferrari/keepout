@@ -32,7 +32,7 @@ fun WelcomeScreen(onTurnOn: () -> Unit, onNotNow: () -> Unit) {
     RethinkWelcomeScreen(
         content = RethinkWelcomeContent(
             title = stringResource(R.string.welcome_headline),
-            description = stringResource(R.string.slide_2_desc),
+            description = stringResource(R.string.keepout_welcome_description),
             heroIcon = MaterialSymbols.Filled.GppGood,
             features = listOf(
                 RethinkWelcomeFeature(stringResource(R.string.welcome_feature_firewall), KeepoutIcons.Firewall, stringResource(R.string.welcome_feature_firewall_desc)),

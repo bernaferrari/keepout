@@ -71,39 +71,57 @@ internal fun DnsInUseHero(
     onDetails: (() -> Unit)?,
     onTryAnother: () -> Unit,
 ) {
+    val status = state.resolverStatus
+    val failing = status.hasIssue
+    val fallback = status == DnsResolverStatus.UsingFallback
     val endpoint = connectedDnsEndpoint(state.connectedDnsName)
-    val storedName = connectedDnsDisplayName(state.connectedDnsName).ifBlank { "--" }
-    val choice = state.dnsChoice()
-    // Rethink DNS is named as such; its blocklist ("Default", "Family") is the pill beside it.
-    val displayName = if (choice == RethinkDnsChoice.Rethink) strings.rethinkDns else storedName
-    val protocol = state.dnsType.protocol(endpoint)
+    val displayName = when {
+        fallback -> state.fallbackDnsName
+        state.dnsChoice() == RethinkDnsChoice.Rethink -> strings.rethinkDns
+        else -> connectedDnsDisplayName(state.connectedDnsName)
+    }
+    val details = onDetails?.takeUnless { failing }
     val shape = RoundedCornerShape(SharedDimensions.groupCornerRadius)
-    val failing = state.isDnsFailing
+    val title = status.title(strings)
     val (heroContainer, onHero) = dnsHeroColors(failing)
     Surface(
         shape = shape,
         color = heroContainer,
         contentColor = onHero,
         modifier = Modifier.fillMaxWidth().clip(shape).then(
-            if (onDetails != null) Modifier.clickable(onClickLabel = strings.aboutItem(displayName), onClick = onDetails) else Modifier,
+            if (details != null) Modifier.clickable(onClickLabel = strings.aboutItem(displayName), onClick = details) else Modifier,
         ),
     ) {
         Column(Modifier.padding(SharedDimensions.spacingXl), verticalArrangement = Arrangement.spacedBy(SharedDimensions.spacingMd)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(strings.inUse, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                if (onDetails != null) Icon(MaterialSymbols.AutoMirrored.Filled.KeyboardArrowRight, null)
+                Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                if (details != null) Icon(MaterialSymbols.AutoMirrored.Filled.KeyboardArrowRight, null)
             }
-            Text(
-                displayName,
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.ExtraBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            DnsHeroFacts(protocol, endpoint, displayName, onHero)
-            if (failing) DnsHeroFailing(strings, onTryAnother) else DnsHeroLatency(state, strings, onHero)
+            if (displayName.isNotBlank()) {
+                Text(
+                    displayName,
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (!fallback) DnsHeroFacts(state.dnsType.protocol(endpoint), endpoint, displayName, onHero)
+            when (status) {
+                DnsResolverStatus.Configured -> Unit
+                DnsResolverStatus.InUse -> DnsHeroLatency(state, strings, onHero)
+                DnsResolverStatus.UsingFallback -> DnsHeroFailing(strings.heroFailing, strings.tryAnotherServer, onTryAnother)
+                DnsResolverStatus.Unreachable -> DnsHeroFailing(strings.heroUnreachable, strings.tryAnotherServer, onTryAnother)
+            }
         }
     }
+}
+
+private fun DnsResolverStatus.title(strings: RethinkDnsSettingsStrings): String = when (this) {
+    DnsResolverStatus.Configured -> strings.configured
+    DnsResolverStatus.InUse -> strings.inUse
+    DnsResolverStatus.UsingFallback -> strings.usingFallback
+    DnsResolverStatus.Unreachable -> strings.unreachable
 }
 
 /**
@@ -139,12 +157,12 @@ private fun DnsHeroFacts(protocol: String, endpoint: String, displayName: String
 }
 
 @Composable
-private fun DnsHeroFailing(strings: RethinkDnsSettingsStrings, onTryAnother: () -> Unit) {
+private fun DnsHeroFailing(message: String, actionLabel: String, onTryAnother: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(SharedDimensions.spacingSm)) {
         Icon(MaterialSymbols.Filled.Warning, null, modifier = Modifier.size(SharedDimensions.iconSizeSm))
-        Text(strings.heroFailing, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        Text(message, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
     }
-    FilledTonalButton(onClick = onTryAnother) { Text(strings.tryAnotherServer) }
+    FilledTonalButton(onClick = onTryAnother) { Text(actionLabel) }
 }
 
 @Composable
@@ -154,7 +172,7 @@ private fun DnsHeroLatency(state: RethinkDnsSettingsState, strings: RethinkDnsSe
     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(SharedDimensions.spacingLg)) {
         Column(Modifier.semantics(mergeDescendants = true) {}) {
             Text(latency.label ?: "—", style = MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.Bold)
-            Text(if (latencies.isEmpty()) strings.noLookupsYet else strings.medianLookup, style = MaterialTheme.typography.bodySmall)
+            Text(if (latency.label == null) strings.noLookupsYet else strings.medianLookup, style = MaterialTheme.typography.bodySmall)
         }
         if (latencies.isNotEmpty()) LatencyBars(latencies.reversed(), onHero, Modifier.weight(1f).height(LatencyChartHeight))
     }

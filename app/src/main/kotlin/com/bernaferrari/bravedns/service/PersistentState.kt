@@ -46,6 +46,7 @@ class PersistentState(context: Context) {
     fun preferenceKeyChanges(): SharedFlow<String> = store.preferenceKeyChanges
 
     companion object {
+        const val LOCAL_LOGS = "local_logs"
         const val BRAVE_MODE = "brave_mode"
         const val BACKGROUND_MODE = "background_mode"
         const val ALLOW_BYPASS = "allow_bypass"
@@ -111,7 +112,7 @@ class PersistentState(context: Context) {
     var braveMode by store.int("brave_mode", AppConfig.BraveMode.DNS_FIREWALL.mode)
 
     // enable / disable logging dns and tcp/udp connections to db
-    var logsEnabled by store.boolean("local_logs", true)
+    var logsEnabled by store.boolean(LOCAL_LOGS, true)
 
     private var storedLogRetentionHours by store.int("log_retention_hours", 168)
     var logRetentionHours: Int
@@ -197,8 +198,8 @@ class PersistentState(context: Context) {
     // the last collected app exit info's timestamp
     var lastAppExitInfoTimestamp by store.long("prev_trace_timestamp", INIT_TIME_MS)
 
-    // fetch fav icons for domains in dns request
-    var fetchFavIcon by store.boolean("fav_icon_enabled", !Utilities.isFdroidFlavour())
+    // The previous setting was on by default in some builds. Require a new opt-in.
+    var fetchFavIcon by store.boolean("remote_website_icons_opt_in", false)
 
     // whether to show "what's new" chip on the homescreen, usually
     // shown after a update and until the user dismisses it

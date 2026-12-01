@@ -1,6 +1,8 @@
 package com.bernaferrari.bravedns.ui.compose.home
 
 import com.bernaferrari.bravedns.net.doh.Transaction
+import com.bernaferrari.bravedns.ui.compose.dns.DnsResolverStatus
+import com.bernaferrari.bravedns.ui.compose.dns.classifyResolverStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -44,7 +46,7 @@ class HomeHealthTest {
     @Test fun celebrationRequiresHealthyProtection() {
         HomeProtectionStatus.entries.forEach { status ->
             assertEquals(status.name,
-                status == HomeProtectionStatus.Protected || status == HomeProtectionStatus.UltraSecure,
+                status == HomeProtectionStatus.Protected,
                 canCelebrateProtection(status, clear, false))
         }
         assertFalse(canCelebrateProtection(null, clear, false))
@@ -54,14 +56,14 @@ class HomeHealthTest {
     }
 
     @Test fun missingPreferredTransportAndServerErrorsCountAsFailing() {
-        assertTrue(isDnsFailing(null))
+        assertEquals(DnsResolverStatus.UsingFallback, classifyResolverStatus(null))
         listOf(
             Transaction.Status.TRANSPORT_ERROR,
             Transaction.Status.NO_RESPONSE,
             Transaction.Status.BAD_RESPONSE,
             Transaction.Status.CLIENT_ERROR,
             Transaction.Status.INTERNAL_ERROR,
-        ).forEach { assertTrue(it.name, isDnsFailing(it.id)) }
+        ).forEach { assertEquals(it.name, DnsResolverStatus.Unreachable, classifyResolverStatus(it.id)) }
     }
 
     @Test fun workingNoInternetAndBadQueriesAreNotAResolverFailure() {
@@ -70,7 +72,7 @@ class HomeHealthTest {
             Transaction.Status.COMPLETE,
             Transaction.Status.SEND_FAIL,
             Transaction.Status.BAD_QUERY,
-        ).forEach { assertFalse(it.name, isDnsFailing(it.id)) }
+        ).forEach { assertEquals(it.name, DnsResolverStatus.InUse, classifyResolverStatus(it.id)) }
     }
 
     @Test fun keepoutDnsLineRenamesPresetsAndLeavesOtherProvidersAlone() {

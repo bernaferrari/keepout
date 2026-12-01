@@ -643,7 +643,6 @@
     <string name="hop_error_toast_msg_2" translatable="true">Nincs elérhető WireGuard az átirányításhoz; kérlek, adj hozzá többet.</string>
     <string name="hop_error_toast_msg_3" translatable="true">A mobilos használat letíltása, hogy átirányításokat vehessen igénybe</string>
     <string name="blocklist_not_available_toast" translatable="true">A tiltólisták frissítéséhez töltse le az alkalmazás legújabb verzióját.</string>
-    <string name="lbl_ultra_secure" translatable="true">Rendkívül biztonságos</string>
     <string name="hop_failure_toast" translatable="true">Átirányítási hiba: %1$s → %2$s</string>
     <string name="wg_setting_use_on_mobile" translatable="true">Csak mobilos használat</string>
     <string name="wg_setting_use_on_mobile_desc" translatable="true">Használja ezt a WireGuard VPN‑t mobiladaton.</string>

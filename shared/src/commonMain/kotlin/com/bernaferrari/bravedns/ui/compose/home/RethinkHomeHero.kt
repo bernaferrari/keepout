@@ -33,12 +33,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -95,8 +95,6 @@ private const val MARK_TURN_MILLIS = 24_000
 private val MarkSizeCompact = 72.dp
 private val MarkSizeExpanded = 232.dp
 private val HeroCorner = 40.dp
-/** Inner corners of the hero's connected button pair (M3 Expressive connected group). */
-private val ConnectedInnerCorner = 8.dp
 
 private data class HeroColors(val container: Color, val content: Color, val mark: Color, val onMark: Color, val halo: Color)
 
@@ -255,11 +253,6 @@ private fun HeroDnsLine(text: String, contentColor: Color, openLabel: String, on
     }
 }
 
-/**
- * Off: one large Start. On: a connected pair, Pause ▾ (15 minutes, 1 hour, until I resume) and
- * Stop. Paused: Resume and Stop. The pair uses a quieter tone of the hero itself, so protection
- * is never one careless tap from off; Start and Resume are the calls to action.
- */
 @Composable
 private fun HeroControls(
     uiState: RethinkHomeUiState,
@@ -270,96 +263,71 @@ private fun HeroControls(
     onPause: ((RethinkPauseChoice) -> Unit)?,
     onResume: (() -> Unit)?,
 ) {
-    if (!uiState.isVpnActive) {
-        HeroButton(
-            label = strings.start,
-            icon = MaterialSymbols.Filled.PlayArrow,
-            emphasized = true,
-            heroColor = colors.container,
-            contentColor = colors.content,
-            shape = null,
-            onClick = onStartStopClick,
-            modifier = Modifier.fillMaxWidth().semantics { stateDescription = status },
+    val primary = Modifier.fillMaxWidth().semantics { stateDescription = status }
+    when {
+        !uiState.isVpnActive -> HeroButton(
+            strings.start, MaterialSymbols.Filled.PlayArrow, true, colors, onStartStopClick, primary,
         )
-        return
-    }
-    val leading: (@Composable (Modifier) -> Unit)? = when {
-        uiState.isPaused && onResume != null -> { m ->
-            HeroButton(strings.resume, MaterialSymbols.Filled.PlayArrow, emphasized = true, colors.container, colors.content, LeadingShape, onResume, m)
+        uiState.isPaused && onResume != null -> Row(
+            horizontalArrangement = Arrangement.spacedBy(SharedDimensions.spacingSm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            HeroButton(strings.resume, MaterialSymbols.Filled.PlayArrow, true, colors, onResume, Modifier.weight(1f))
+            ProtectionMenu(strings, colors, onPause = null, onStop = onStartStopClick)
         }
-        !uiState.isPaused && onPause != null -> { m -> PauseMenuButton(strings, colors, onPause, m) }
-        else -> null
-    }
-    Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-    ) {
-        leading?.invoke(Modifier.weight(1f))
-        HeroButton(
-            label = strings.stop,
-            icon = MaterialSymbols.Filled.Stop,
-            emphasized = false,
-            heroColor = colors.container,
-            contentColor = colors.content,
-            shape = if (leading != null) TrailingShape else null,
-            onClick = onStartStopClick,
-            modifier = Modifier.weight(1f).semantics { stateDescription = status },
+        else -> ProtectionMenu(
+            strings, colors, onPause = onPause.takeUnless { uiState.isPaused }, onStop = onStartStopClick,
         )
     }
 }
 
-private val LeadingShape = RoundedCornerShape(
-    topStart = CornerSize(50),
-    topEnd = CornerSize(ConnectedInnerCorner),
-    bottomEnd = CornerSize(ConnectedInnerCorner),
-    bottomStart = CornerSize(50),
-)
-
-private val TrailingShape = RoundedCornerShape(
-    topStart = CornerSize(ConnectedInnerCorner),
-    topEnd = CornerSize(50),
-    bottomEnd = CornerSize(50),
-    bottomStart = CornerSize(ConnectedInnerCorner),
-)
-
 @Composable
-private fun PauseMenuButton(
+private fun ProtectionMenu(
     strings: RethinkHomeStrings,
     colors: HeroColors,
-    onPause: (RethinkPauseChoice) -> Unit,
-    modifier: Modifier = Modifier,
+    onPause: ((RethinkPauseChoice) -> Unit)?,
+    onStop: () -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
-    // Trigger and menu share one Box so the menu anchors to the button on every target.
-    Box(modifier) {
-        HeroButton(
-            label = strings.pause,
-            icon = MaterialSymbols.Filled.Pause,
-            emphasized = false,
-            heroColor = colors.container,
-            contentColor = colors.content,
-            shape = LeadingShape,
-            onClick = { open = true },
-            modifier = Modifier.fillMaxWidth(),
-            trailingIcon = MaterialSymbols.Filled.KeyboardArrowDown,
-        )
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            listOf(
-                RethinkPauseChoice.FifteenMinutes to strings.pauseFifteenMinutes,
-                RethinkPauseChoice.OneHour to strings.pauseOneHour,
-                RethinkPauseChoice.UntilResumed to strings.pauseUntilResumed,
-            ).forEach { (choice, label) ->
-                DropdownMenuItem(
-                    text = { Text(label) },
-                    leadingIcon = {
-                        Icon(if (choice == RethinkPauseChoice.UntilResumed) MaterialSymbols.Filled.Pause else MaterialSymbols.Filled.Timer, null)
-                    },
-                    onClick = {
-                        open = false
-                        onPause(choice)
-                    },
-                )
+    Box {
+        if (onPause == null) {
+            IconButton(onClick = { open = true }, modifier = Modifier.size(SharedDimensions.touchTargetMin)) {
+                Icon(MaterialSymbols.Filled.MoreVert, contentDescription = strings.protectionOptions)
             }
+        } else {
+            HeroButton(
+                strings.pause, MaterialSymbols.Filled.Pause, false, colors, { open = true },
+                Modifier.fillMaxWidth(), trailingIcon = MaterialSymbols.Filled.KeyboardArrowDown,
+            )
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            if (onPause != null) {
+                listOf(
+                    RethinkPauseChoice.FifteenMinutes to strings.pauseFifteenMinutes,
+                    RethinkPauseChoice.OneHour to strings.pauseOneHour,
+                    RethinkPauseChoice.UntilResumed to strings.pauseUntilResumed,
+                ).forEach { (choice, label) ->
+                    DropdownMenuItem(
+                        text = { Text(label) },
+                        leadingIcon = {
+                            Icon(if (choice == RethinkPauseChoice.UntilResumed) MaterialSymbols.Filled.Pause else MaterialSymbols.Filled.Timer, null)
+                        },
+                        onClick = {
+                            open = false
+                            onPause(choice)
+                        },
+                    )
+                }
+                HorizontalDivider()
+            }
+            DropdownMenuItem(
+                text = { Text(strings.stop, color = MaterialTheme.colorScheme.error) },
+                leadingIcon = { Icon(MaterialSymbols.Filled.Stop, null, tint = MaterialTheme.colorScheme.error) },
+                onClick = {
+                    open = false
+                    onStop()
+                },
+            )
         }
     }
 }
@@ -369,9 +337,7 @@ private fun HeroButton(
     label: String,
     icon: ImageVector,
     emphasized: Boolean,
-    heroColor: Color,
-    contentColor: Color,
-    shape: Shape?,
+    hero: HeroColors,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     trailingIcon: ImageVector? = null,
@@ -379,8 +345,8 @@ private fun HeroButton(
     val scheme = MaterialTheme.colorScheme
     val height = ButtonDefaults.MediumContainerHeight
     val colors = ButtonDefaults.buttonColors(
-        containerColor = if (emphasized) scheme.primary else quietTone(heroColor),
-        contentColor = if (emphasized) scheme.onPrimary else contentColor,
+        containerColor = if (emphasized) scheme.primary else quietTone(hero.container),
+        contentColor = if (emphasized) scheme.onPrimary else hero.content,
     )
     val content: @Composable RowScope.() -> Unit = {
         Icon(icon, contentDescription = null, modifier = Modifier.size(ButtonDefaults.iconSizeFor(height)))
@@ -394,11 +360,7 @@ private fun HeroButton(
     val sized = modifier.heightIn(min = height)
     // Narrower sides than the medium default, so "Resume" fits half the hero on a 360dp phone.
     val padding = PaddingValues(horizontal = SharedDimensions.spacingMd, vertical = ButtonDefaults.contentPaddingFor(height).calculateTopPadding())
-    if (shape == null) {
-        Button(onClick = onClick, shapes = ButtonDefaults.shapesFor(height), modifier = sized, contentPadding = padding, colors = colors, content = content)
-    } else {
-        Button(onClick = onClick, shape = shape, modifier = sized, contentPadding = padding, colors = colors, content = content)
-    }
+    Button(onClick = onClick, shapes = ButtonDefaults.shapesFor(height), modifier = sized, contentPadding = padding, colors = colors, content = content)
 }
 
 /**

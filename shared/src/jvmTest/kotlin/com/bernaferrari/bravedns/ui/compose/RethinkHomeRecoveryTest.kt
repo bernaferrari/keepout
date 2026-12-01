@@ -22,13 +22,30 @@ class RethinkHomeRecoveryTest {
     @Test
     fun reconnectingKeepsControlsInPlaceWithLargeText() = assertStableRecovery(width = 412f, fontScale = 1.4f)
 
+    @Test
+    fun disabledLoggingExplainsWhyActivityIsUnavailable() = runSkikoComposeUiTest(size = Size(360f, 915f)) {
+        setContent {
+            RethinkSharedTheme(darkTheme = false, reducedMotion = true) {
+                RethinkHomeScreen(
+                    uiState = RethinkHomeUiState(logsEnabled = false, dnsBlockedToday = 5),
+                    strings = demoHomeStrings,
+                    onStartStopClick = {},
+                )
+            }
+        }
+
+        onNodeWithText(demoHomeStrings.loggingOff).assertIsDisplayed()
+        onNodeWithText(demoHomeStrings.nothingStopped).assertDoesNotExist()
+        onNodeWithText(demoHomeStrings.connections).assertDoesNotExist()
+    }
+
     private fun assertStableRecovery(width: Float, fontScale: Float) = runSkikoComposeUiTest(
         size = Size(width, 915f),
         density = Density(1f, fontScale),
     ) {
         val recovering = mutableStateOf(false)
         val dns = "DNS: Keepout · Default"
-        val labels = listOf(dns, demoHomeStrings.stop, demoHomeStrings.last24Hours)
+        val labels = listOf(dns, demoHomeStrings.pause, demoHomeStrings.last24Hours)
         setContent {
             RethinkSharedTheme(darkTheme = false, reducedMotion = true) {
                 RethinkHomeScreen(

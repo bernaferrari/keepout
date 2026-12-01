@@ -5,7 +5,7 @@
     <string name="welcome_headline">Keep unwanted traffic out</string>
     <string name="welcome_turn_on_protection">Turn on protection</string>
     <string name="welcome_not_now">Not now</string>
-    <string name="welcome_privacy_note">Keepout filters traffic on this device. Nothing is sent to us.</string>
+    <string name="welcome_privacy_note">Keepout filters traffic on this device. Your DNS provider receives your lookups.</string>
     <string name="welcome_feature_blocking">Ad and tracker blocking</string>
     <string name="welcome_also">Also in Keepout: WireGuard, proxies and Tor for the apps you choose.</string>
 
@@ -47,4 +47,17 @@
     <string name="wg_discard_changes">Discard unsaved changes?</string>
     <string name="wg_discard_changes_body">Your WireGuard changes have not been saved.</string>
     <string name="wg_discard">Discard</string>
+    <string name="keepout_welcome_description">Block ads and trackers for every app, and decide which apps can use the internet.</string>
+    <string name="home_stop_protection">Stop protection</string>
+    <string name="home_protection_options">Protection options</string>
+    <string name="home_no_app_connections_blocked">No apps had connections blocked.</string>
+    <string name="dns_hero_configured">Configured</string>
+    <string name="dns_hero_using_fallback">Using fallback DNS</string>
+    <string name="dns_hero_resolver_unavailable">Resolver unavailable</string>
+    <string name="dns_hero_unreachable">The configured resolver didn’t answer. Try another provider if the problem continues.</string>
+    <string name="dns_remote_website_icons_desc">Off by default. When an icon is shown for an allowed DNS log entry, Keepout sends the full hostname to NextDNS or DuckDuckGo to fetch it.</string>
+    <string name="activity_deleted_all">Network and DNS logs deleted.</string>
+    <string name="activity_deleted_connections">Network logs deleted.</string>
+    <string name="activity_deleted_lookups">DNS logs deleted.</string>
+    <string name="activity_delete_failed">Couldn’t finish deleting logs. Try again.</string>
 </resources>

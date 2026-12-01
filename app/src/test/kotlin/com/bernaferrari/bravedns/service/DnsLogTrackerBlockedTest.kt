@@ -16,7 +16,6 @@ import org.robolectric.annotation.Config
 class DnsLogTrackerBlockedTest {
     private val tracker = DnsLogTracker(
         mockk<DnsLogRepository>(relaxed = true),
-        mockk<PersistentState>(relaxed = true),
         ApplicationProvider.getApplicationContext()
     )
 

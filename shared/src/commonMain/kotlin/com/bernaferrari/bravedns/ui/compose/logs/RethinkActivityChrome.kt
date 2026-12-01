@@ -6,10 +6,10 @@ package com.bernaferrari.bravedns.ui.compose.logs
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -59,9 +60,7 @@ fun RethinkActivityViewSwitch(
 data class RethinkTitleSwitchOption<T>(val value: T, val label: String, val count: Int? = null)
 
 /**
- * Two or three views of one screen as its title (Log · Insights, Domains · IPs): the chosen one in
- * full ink, the others muted, all bold so switching only shifts ink and nothing changes width.
- * Each word is a tab to TalkBack.
+ * Compact tabs for a top bar. The selected tab has a tonal fill and all labels stay readable.
  */
 @Composable
 fun <T> RethinkTitleSwitch(
@@ -71,6 +70,7 @@ fun <T> RethinkTitleSwitch(
     modifier: Modifier = Modifier,
 ) {
     val motion = LocalRethinkMotion.current
+    val scheme = MaterialTheme.colorScheme
     Row(
         modifier = modifier.selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(SharedDimensions.spacingXs),
@@ -79,23 +79,29 @@ fun <T> RethinkTitleSwitch(
         options.forEach { option ->
             val isSelected = option.value == selected
             val color by animateColorAsState(
-                // Muted = the same ink at reduced alpha, so the gap holds in light and dark.
-                targetValue = MaterialTheme.colorScheme.onSurface.copy(alpha = if (isSelected) 1f else MUTED_VIEW_ALPHA),
+                targetValue = if (isSelected) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
                 animationSpec = if (motion.reducedMotion) snap() else tween(motion.durationMedium),
                 label = "title_switch_color",
+            )
+            val container by animateColorAsState(
+                targetValue = if (isSelected) scheme.secondaryContainer else scheme.surfaceContainerLow,
+                animationSpec = if (motion.reducedMotion) snap() else tween(motion.durationMedium),
+                label = "title_switch_container",
             )
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(SharedDimensions.cornerRadiusMd))
+                    .background(container)
                     .selectable(selected = isSelected, role = Role.Tab, onClick = { onSelect(option.value) })
                     .heightIn(min = SharedDimensions.touchTargetMin)
-                    .padding(horizontal = SharedDimensions.spacingXs),
-                contentAlignment = Alignment.CenterStart,
+                    .widthIn(min = SharedDimensions.touchTargetMin)
+                    .padding(horizontal = SharedDimensions.spacingMd),
+                contentAlignment = Alignment.Center,
             ) {
                 // The count sits on the word's baseline, like a footnote figure, not mid-height.
                 Row(horizontalArrangement = Arrangement.spacedBy(SharedDimensions.spacingXs)) {
                     Text(
-                        option.label, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = color, maxLines = 1,
+                        option.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = color, maxLines = 1,
                         modifier = Modifier.alignByBaseline(),
                     )
                     option.count?.let {
@@ -103,7 +109,7 @@ fun <T> RethinkTitleSwitch(
                             it.toString(),
                             style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
                             fontWeight = FontWeight.SemiBold,
-                            color = color.copy(alpha = color.alpha * COUNT_ALPHA),
+                            color = color,
                             maxLines = 1,
                             modifier = Modifier.alignByBaseline(),
                         )
@@ -113,9 +119,6 @@ fun <T> RethinkTitleSwitch(
         }
     }
 }
-
-private const val COUNT_ALPHA = 0.6f
-private const val MUTED_VIEW_ALPHA = 0.42f
 
 /**
  * The header of an Activity view: one row with the [viewSwitch] as its title and the view's
@@ -128,8 +131,7 @@ fun RethinkActivityTopBar(
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     TopAppBar(
-        // Pull the first label's padding back so its ink lines up with the content gutter.
-        title = { Box(Modifier.offset(x = -SharedDimensions.spacingXs)) { viewSwitch() } },
+        title = viewSwitch,
         actions = actions,
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = MaterialTheme.colorScheme.surface,

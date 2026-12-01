@@ -53,21 +53,25 @@ class HomeScreenTest {
     }
 
     @Test
-    fun homeScreen_displaysStopButton_whenVpnIsActive() {
-        val uiState = HomeScreenUiState(
-            isVpnActive = true,
-        )
-
+    fun homeScreen_stopProtectionRequiresOpeningThePauseMenu() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        var stopCount = 0
         composeTestRule.setContent {
             RethinkTheme {
                 HomeScreen(
-                    uiState = uiState,
-                    actions = HomeProtectionActions.None,
+                    uiState = HomeScreenUiState(isVpnActive = true),
+                    actions = HomeProtectionActions.None.copy(onStartStop = { stopCount++ }),
                 )
             }
         }
 
-        composeTestRule.onNodeWithText(InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.lbl_stop)).assertIsDisplayed()
+        val stop = composeTestRule.onNodeWithText(context.getString(R.string.home_stop_protection))
+        stop.assertDoesNotExist()
+        composeTestRule.onNodeWithText(context.getString(R.string.home_pause)).performClick()
+        stop.assertIsDisplayed()
+        composeTestRule.runOnIdle { assertEquals(0, stopCount) }
+        stop.performClick()
+        composeTestRule.runOnIdle { assertEquals(1, stopCount) }
     }
 
     @Test

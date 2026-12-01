@@ -1304,7 +1304,6 @@
 
     <string name="blocklist_not_available_toast" translatable="true">To update blocklists, download the latest app version.</string>
 
-    <string name="lbl_ultra_secure" translatable="true">Ultra secure</string>
 
 
     <string name="adv_set_experimental_title" translatable="false">Experimental</string>

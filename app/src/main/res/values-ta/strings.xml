@@ -642,7 +642,6 @@
     <string name="exclude_no_package_err_toast" translatable="true">பயன்பாடுகளைத் தவிர்த்து ஒரு தொகுப்பு பெயர் தேவை.</string>
     <string name="hop_error_toast_msg_2" translatable="true">ரிலேக்கு வயர் கார்ட் கிடைக்கவில்லை; மேலும் சேர்க்கவும்.</string>
     <string name="blocklist_not_available_toast" translatable="true">பிளாக்லிச்ட்களைப் புதுப்பிக்க, அண்மைக் கால பயன்பாட்டு பதிப்பைப் பதிவிறக்கவும்.</string>
-    <string name="lbl_ultra_secure" translatable="true">அல்ட்ரா பாதுகாப்பானது</string>
     <string name="hop_failure_toast" translatable="true">ரிலே பிழை: %1$s -&gt; %2$s</string>
     <string name="wg_setting_use_on_mobile" translatable="true">மொபைல் மட்டுமே</string>
     <string name="wg_setting_use_on_mobile_desc" translatable="true">மொபைல் தரவு வழியாக பிரத்தியேகமாக இந்த வயர் கார்டைப் பயன்படுத்தவும்.</string>

@@ -61,6 +61,7 @@ data class RethinkFirewallApp(
     val tombstoned: Boolean = false,
     val canToggleConnections: Boolean = true,
     val technicalIdentity: String? = null,
+    val temporaryAccessMinutes: (@Composable () -> Int?)? = null,
 )
 
 /** [Bypass] skips universal rules; [SkipAllFiltering] skips DNS blocking and the firewall too. */
@@ -144,7 +145,10 @@ data class RethinkFirewallAppListStrings(
     val more: String = "More",
     val sortLabels: List<String> = emptyList(),
     val sortTitle: String = "Sort apps",
+    val wifiColumn: String = "Wi-Fi",
+    val mobileColumn: String = "Mobile data",
     val uidLabel: @Composable (Int) -> String = { "UID $it" },
+    val temporaryAccessLabel: @Composable (Int) -> String = { "Temporarily allowed · $it min left" },
 )
 
 /**
@@ -273,6 +277,7 @@ fun RethinkFirewallAppListScreen(
                 onQueryChange = actions.onQueryChange,
                 onOpenFilters = { showFilters = true },
             )
+            RethinkNetworkColumnLabels(orderedApps.orEmpty(), selecting, strings, endGutter)
             RethinkFirewallAppList(
                 modifier = Modifier.weight(1f),
                 apps = orderedApps,

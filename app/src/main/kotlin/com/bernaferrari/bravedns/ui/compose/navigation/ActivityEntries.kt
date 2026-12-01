@@ -176,5 +176,4 @@ private fun insightsRowActions(
         )
     },
     sheetNavigation = sheetNavigation,
-    loadFavIcon = core.persistentState.fetchFavIcon,
 )

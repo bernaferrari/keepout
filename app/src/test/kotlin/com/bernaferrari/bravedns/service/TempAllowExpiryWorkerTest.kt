@@ -40,17 +40,6 @@ class TempAllowExpiryWorkerTest {
     }
 
     @Test
-    fun `cancel cancels unique work`() {
-        mockkObject(androidx.work.WorkManager)
-        val wm = mockk<androidx.work.WorkManager>(relaxed = true)
-        every { androidx.work.WorkManager.getInstance(any()) } returns wm
-
-        TempAllowExpiryWorker.cancel(context)
-
-        verify { wm.cancelUniqueWork("fw_temp_allow_expiry") }
-    }
-
-    @Test
     fun `enqueueAt enqueues unique work request`() {
         mockkObject(androidx.work.WorkManager)
         val wm = mockk<androidx.work.WorkManager>(relaxed = true)

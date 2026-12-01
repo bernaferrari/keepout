@@ -27,6 +27,9 @@ import androidx.room3.Upsert
 import com.bernaferrari.bravedns.data.DataUsage
 import kotlinx.coroutines.flow.Flow
 
+private const val NEXT_TEMP_ALLOW_EXPIRY =
+    "select MIN(tempAllowExpiryTime) from AppInfo where tempAllowEnabled = 1 and tempAllowExpiryTime > 0"
+
 @Dao
 interface AppInfoDAO {
 
@@ -227,8 +230,11 @@ interface AppInfoDAO {
     )
     suspend fun clearTempAllowByUidIfExpiry(uid: Int, expectedExpiry: Long, modifiedTs: Long): Int
 
-    @Query("select MIN(tempAllowExpiryTime) from AppInfo where tempAllowEnabled = 1 and tempAllowExpiryTime > :now")
-    suspend fun getNearestTempAllowExpiry(now: Long): Long?
+    @Query(NEXT_TEMP_ALLOW_EXPIRY)
+    suspend fun getNearestTempAllowExpiry(): Long?
+
+    @Query(NEXT_TEMP_ALLOW_EXPIRY)
+    fun observeNearestTempAllowExpiry(): Flow<Long?>
 
     @Query(
         "update AppInfo set tempAllowEnabled = 0, tempAllowExpiryTime = 0, modifiedTs = :modifiedTs " +

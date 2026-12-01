@@ -103,7 +103,6 @@ fun NetworkLogsScreen(
             target = target,
             eventLogger = eventLogger,
             navigation = sheetNavigation,
-            loadFavIcon = persistentState.fetchFavIcon,
             onDismiss = { sheetTarget = null },
         )
     }

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="welcome_headline">Bloquez le trafic indésirable</string>
+    <string name="welcome_turn_on_protection">Activer la protection</string>
+    <string name="welcome_not_now">Plus tard</string>
+    <string name="welcome_privacy_note">Keepout filtre le trafic sur cet appareil. Votre fournisseur DNS reçoit vos requêtes DNS.</string>
+    <string name="welcome_feature_blocking">Blocage des publicités et des traqueurs</string>
+    <string name="welcome_also">Keepout propose aussi WireGuard, des proxys et Tor pour les applications de votre choix.</string>
+    <string name="welcome_feature_firewall">Pare-feu par application</string>
+    <string name="welcome_feature_firewall_desc">Choisissez les applications qui peuvent accéder à Internet sur chaque réseau.</string>
+    <string name="welcome_feature_dns_desc">Chiffrez les requêtes et bloquez les publicités, les traqueurs et les logiciels malveillants.</string>
+    <string name="keepout_welcome_description">Bloquez les publicités et les traqueurs dans toutes vos applications, puis choisissez celles qui peuvent accéder à Internet.</string>
+    <string name="home_stop_protection">Désactiver la protection</string>
+    <string name="home_protection_options">Options de protection</string>
+    <string name="home_no_app_connections_blocked">Aucune connexion d’application bloquée.</string>
+    <string name="dns_hero_configured">Configuré</string>
+    <string name="dns_hero_using_fallback">DNS de secours utilisé</string>
+    <string name="dns_hero_resolver_unavailable">Serveur DNS indisponible</string>
+    <string name="dns_hero_unreachable">Le serveur DNS configuré n’a pas répondu. Essayez un autre fournisseur si le problème persiste.</string>
+    <string name="dns_remote_website_icons_desc">Désactivé par défaut. Pour afficher l’icône d’une requête DNS autorisée, Keepout envoie le nom d’hôte complet à NextDNS ou à DuckDuckGo.</string>
+    <string name="activity_deleted_all">Journaux réseau et DNS supprimés.</string>
+    <string name="activity_deleted_connections">Journaux réseau supprimés.</string>
+    <string name="activity_deleted_lookups">Journaux DNS supprimés.</string>
+    <string name="activity_delete_failed">Impossible de terminer la suppression des journaux. Réessayez.</string>
+    <string name="home_pause">Mettre en pause</string>
+    <string name="home_pause_15_minutes">15 minutes</string>
+    <string name="home_pause_1_hour">1 heure</string>
+    <string name="home_pause_until_resumed">Jusqu’à la reprise</string>
+    <string name="home_resume">Reprendre</string>
+    <string name="home_paused">En pause</string>
+    <string name="home_paused_left">Temps restant : %1$s · Les applications bloquées le restent</string>
+    <string name="home_paused_until_resumed">Jusqu’à la reprise · Les applications bloquées le restent</string>
+    <string name="logs_disabled_title">Journalisation désactivée</string>
+    <string name="dns_hero_failing">Le serveur DNS configuré ne répond pas. Le DNS de secours prend temporairement le relais.</string>
+    <string name="home_health_dns_failing_body">Le DNS de secours prend temporairement le relais. Des publicités et des traqueurs peuvent passer.</string>
+    <string name="home_health_dns_failing_action">Essayer un autre serveur</string>
+</resources>

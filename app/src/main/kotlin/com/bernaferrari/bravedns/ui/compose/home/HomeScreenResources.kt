@@ -11,6 +11,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import com.bernaferrari.bravedns.R
+import com.bernaferrari.bravedns.ui.compose.dns.DnsResolverStatus
 import com.bernaferrari.bravedns.ui.compose.common.AppIcon
 
 @Composable
@@ -20,6 +21,7 @@ internal fun HomeScreenUiState.toCommonUiState() = RethinkHomeUiState(
     dnsLogsCount = dnsLogsCount,
     protectionStatus = protectionStatusLabel(protectionStatus),
     isProtectionFailing = isProtectionFailing,
+    logsEnabled = logsEnabled,
     allowedToday = allowedToday,
     blockedToday = blockedToday,
     dnsBlockedToday = dnsBlockedToday,
@@ -31,7 +33,6 @@ internal fun HomeScreenUiState.toCommonUiState() = RethinkHomeUiState(
             icon = { AppIcon(app.packageName, appName = app.appName, size = Dp.Unspecified) },
         )
     },
-    dnsName = dnsName,
     dnsLine = dnsLine(),
     isPaused = isPaused,
     pausedDetail = if (pauseRemainingMillis > 0) {
@@ -45,6 +46,10 @@ internal fun HomeScreenUiState.toCommonUiState() = RethinkHomeUiState(
 
 @Composable
 private fun HomeScreenUiState.dnsLine(): String {
+    if (isPaused || health == HomeHealthIssue.PrivateDnsOverride) return ""
+    if (dnsStatus == DnsResolverStatus.UsingFallback && health == HomeHealthIssue.DnsFailing) {
+        return stringResource(R.string.dns_hero_using_fallback)
+    }
     if (dnsName.isBlank()) return ""
     val presets = mapOf(
         "adult" to stringResource(R.string.home_dns_preset_family),
@@ -61,7 +66,6 @@ private fun protectionStatusLabel(status: HomeProtectionStatus?): String {
     return stringResource(
         when (status) {
             HomeProtectionStatus.Protected -> R.string.home_protected
-            HomeProtectionStatus.UltraSecure -> R.string.lbl_ultra_secure
             HomeProtectionStatus.Failing -> R.string.home_reconnecting
             HomeProtectionStatus.Waiting -> R.string.status_waiting
             HomeProtectionStatus.Exposed -> R.string.status_exposed
@@ -77,7 +81,8 @@ internal fun androidHomeStrings() = RethinkHomeStrings(
     protected = stringResource(R.string.home_protected),
     notActive = stringResource(R.string.home_not_active),
     start = stringResource(R.string.lbl_start),
-    stop = stringResource(R.string.lbl_stop),
+    stop = stringResource(R.string.home_stop_protection),
+    protectionOptions = stringResource(R.string.home_protection_options),
     inactiveSubtitle = stringResource(R.string.home_inactive_subtitle),
     connections = stringResource(R.string.home_connections),
     dnsQueries = stringResource(R.string.home_dns_queries),
@@ -92,7 +97,8 @@ internal fun androidHomeStrings() = RethinkHomeStrings(
     blocked = stringResource(R.string.lbl_blocked),
     stoppedAtDns = stoppedAtDnsLabel(),
     stoppedMost = stringResource(R.string.home_stopped_most),
-    nothingStopped = stringResource(R.string.home_nothing_stopped),
+    nothingStopped = stringResource(R.string.home_no_app_connections_blocked),
+    loggingOff = stringResource(R.string.logs_disabled_title),
     seeStatistics = stringResource(R.string.home_see_statistics),
     blockedCount = blockedCountLabel(),
     paused = stringResource(R.string.home_paused),

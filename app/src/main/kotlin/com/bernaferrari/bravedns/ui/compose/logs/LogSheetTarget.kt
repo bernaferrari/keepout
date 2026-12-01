@@ -29,7 +29,6 @@ fun LogConnectionSheet(
     eventLogger: EventLogger,
     navigation: ConnectionSheetNavigation,
     onDismiss: () -> Unit,
-    loadFavIcon: Boolean = false,
 ) {
     val request = when (target) {
         is LogSheetTarget.Connection -> {
@@ -37,7 +36,7 @@ fun LogConnectionSheet(
             target.ct.toConnectionSheetRequest(model.timeLabel, model.typeLabel, model.details)
         }
         is LogSheetTarget.Lookup -> {
-            val model = dnsLogModel(target.log, loadFavIcon, isRethinkDns = false, onShowBlocklist = {})
+            val model = dnsLogModel(target.log, loadFavIcon = false, isRethinkDns = false, onShowBlocklist = {})
             target.log.toConnectionSheetRequest(model.timeLabel, model.typeLabel, model.details)
         }
         is LogSheetTarget.Aggregate -> target.request

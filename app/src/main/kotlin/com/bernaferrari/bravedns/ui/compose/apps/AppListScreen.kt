@@ -12,6 +12,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.bernaferrari.bravedns.ui.compose.firewall.RethinkAppSort
 import androidx.compose.runtime.rememberCoroutineScope
@@ -33,6 +35,7 @@ import com.bernaferrari.bravedns.service.FirewallManager.ConnectionStatus
 import com.bernaferrari.bravedns.service.FirewallManager.FirewallStatus
 import com.bernaferrari.bravedns.service.ProxyManager
 import com.bernaferrari.bravedns.ui.compose.app.mobileBlocked
+import com.bernaferrari.bravedns.ui.compose.app.minutesLeft
 import com.bernaferrari.bravedns.ui.compose.app.wifiBlocked
 import com.bernaferrari.bravedns.ui.compose.common.AppIcon
 import com.bernaferrari.bravedns.ui.compose.firewall.RethinkFirewallApp
@@ -42,6 +45,7 @@ import com.bernaferrari.bravedns.ui.compose.firewall.RethinkFirewallAppStatus
 import com.bernaferrari.bravedns.ui.compose.firewall.RethinkAppSelectionAction
 import com.bernaferrari.bravedns.ui.compose.firewall.showRuleUndoSnackbar
 import com.bernaferrari.bravedns.ui.compose.firewall.RethinkFirewallFilters
+import com.bernaferrari.bravedns.ui.compose.firewall.RethinkFirewallFilter
 import com.bernaferrari.bravedns.ui.compose.firewall.RethinkFirewallTopLevelFilter
 import com.bernaferrari.bravedns.ui.compose.firewall.rethinkUsageText
 import com.bernaferrari.bravedns.util.Utilities
@@ -49,11 +53,21 @@ import com.bernaferrari.bravedns.util.formatByteCount
 import com.bernaferrari.bravedns.viewmodel.AppInfoViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private fun defaultAppFilters() =
-    RethinkFirewallFilters(topLevel = RethinkFirewallTopLevelFilter.Installed)
+private val AppFiltersSaver = listSaver<RethinkFirewallFilters, String>(
+    save = { listOf(it.query, it.topLevel.name, it.status.name) + it.categories },
+    restore = {
+        RethinkFirewallFilters(
+            query = it[0],
+            topLevel = RethinkFirewallTopLevelFilter.valueOf(it[1]),
+            status = RethinkFirewallFilter.valueOf(it[2]),
+            categories = it.drop(3).toSet(),
+        )
+    },
+)
 
 /** Android data/service adapter for the portable firewall app-list renderer. */
 @Composable
@@ -71,16 +85,14 @@ fun AppListScreen(
         mutableStateOf(RethinkAppSort.entries.firstOrNull { it.name == preferences.appListSortName } ?: RethinkAppSort.Name)
     }
     val refreshCompleteText = stringResource(R.string.refresh_complete)
-    var queryText by remember { mutableStateOf("") }
     var isRefreshing by remember { mutableStateOf(false) }
-    var currentFilters by remember { mutableStateOf(defaultAppFilters()) }
+    var currentFilters by rememberSaveable(stateSaver = AppFiltersSaver) { mutableStateOf(RethinkFirewallFilters()) }
     val snackbar = remember { SnackbarHostState() }
     val undoLabel = stringResource(R.string.lbl_undo)
     val resources = LocalResources.current
 
     fun applyFilters(filters: RethinkFirewallFilters) {
         currentFilters = filters
-        queryText = filters.query
         viewModel.setFilter(filters)
     }
 
@@ -130,7 +142,7 @@ fun AppListScreen(
     }
 
     LaunchedEffect(Unit) {
-        applyFilters(defaultAppFilters())
+        viewModel.setFilter(currentFilters)
         if (withContext(Dispatchers.IO) { viewModel.getAppCount() } == 0) {
             refreshAppList(RefreshDatabase.ACTION_REFRESH_FORCE, showToast = false)
         }
@@ -144,7 +156,7 @@ fun AppListScreen(
     val requestConnectionToggle = rememberConnectionToggle(viewModel, eventLogger, snackbar)
 
     RethinkFirewallAppListScreen(
-        filterState = com.bernaferrari.bravedns.ui.compose.firewall.RethinkAppListFilterState(queryText, currentFilters.status, currentFilters),
+        filterState = com.bernaferrari.bravedns.ui.compose.firewall.RethinkAppListFilterState(currentFilters.query, currentFilters.status, currentFilters),
         sorting = com.bernaferrari.bravedns.ui.compose.firewall.RethinkAppSorting(sortOrder) { sortOrder = it; preferences.appListSortName = it.name },
         apps = portableApps,
         strings = androidFirewallAppListStrings(),
@@ -229,7 +241,24 @@ private fun AppInfo.toRethinkFirewallApp(context: Context): RethinkFirewallApp {
         hasInternetPermission = hasInternetPermission(context.packageManager),
         tombstoned = tombstoneTs > 0,
         canToggleConnections = packageName != context.packageName,
+        temporaryAccessMinutes = tempAllowExpiryTime.takeIf { tempAllowEnabled && !appStatus.isExclude() && it > 0L }
+            ?.let { expiry -> { temporaryAccessMinutes(expiry) } },
     )
+}
+
+/** Wake only when the number shown on this visible row needs to change. */
+@Composable
+private fun temporaryAccessMinutes(expiry: Long): Int? {
+    val remaining by produceState(minutesLeft(expiry, System.currentTimeMillis()), expiry) {
+        while (true) {
+            val now = System.currentTimeMillis()
+            val minutes = minutesLeft(expiry, now)
+            value = minutes
+            if (minutes == null) break
+            delay(expiry - now - (minutes - 1) * 60_000L)
+        }
+    }
+    return remaining
 }
 
 private fun firewallAppStatus(status: FirewallStatus, connection: ConnectionStatus): RethinkFirewallAppStatus = when (status) {

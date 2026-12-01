@@ -18,12 +18,9 @@ limitations under the License.
 
 package com.bernaferrari.bravedns.ui.compose.dns
 
-import Logger
-import Logger.LOG_TAG_UI
 
 import android.content.Context
 import android.graphics.drawable.Drawable
-import androidx.core.graphics.drawable.toDrawable
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,10 +33,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import coil3.request.CachePolicy
-import coil3.toBitmap
-import coil3.request.ImageRequest
-import coil3.request.SuccessResult
 import com.bernaferrari.bravedns.R
 import com.bernaferrari.bravedns.ui.compose.logs.RethinkLogDetail
 import com.bernaferrari.bravedns.ui.compose.logs.RethinkLogLatencyStrings
@@ -50,7 +43,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.foundation.layout.fillMaxSize
 import com.bernaferrari.bravedns.database.DnsLog
 import com.bernaferrari.bravedns.image.FavIconDownloader
-import com.bernaferrari.bravedns.image.FavIconImageLoader
 import com.bernaferrari.bravedns.net.doh.Transaction
 import com.bernaferrari.bravedns.service.ProxyManager
 import com.bernaferrari.bravedns.ui.compose.rememberDrawablePainter
@@ -72,7 +64,7 @@ fun DnsLogRow(
     onSelect: (() -> Unit)? = null,
 ) {
     RethinkLogRow(
-        model = dnsLogModel(log, loadFavIcon, isRethinkDns, onShowBlocklist),
+        model = dnsLogModel(log, loadFavIcon && !log.hasAppIcon(), isRethinkDns, onShowBlocklist),
         index = index,
         itemCount = itemCount,
         selected = selected,
@@ -94,24 +86,14 @@ fun dnsLogModel(
         stringResource(R.string.network_log_app_name_unknown)
     }
 
-    var favIcon by remember(log.queryStr) { mutableStateOf<Drawable?>(null) }
-    var showFav by remember(log.queryStr, loadFavIcon) { mutableStateOf(false) }
-    LaunchedEffect(log.queryStr, loadFavIcon, log.groundedQuery()) {
-        showFav = false
-        favIcon = null
-        if (!loadFavIcon || log.groundedQuery()) return@LaunchedEffect
-        displayFavIcon(
-            context = context,
-            log = log,
-            loadFavIcon = true,
-            onShowFlag = { showFav = false; favIcon = null },
-            onShowFav = { d -> showFav = true; favIcon = d },
-        )
+    val showWebsiteIcon = loadFavIcon && !log.groundedQuery() && !log.isLocallyAnswered()
+    var favicon by remember(log.queryStr, showWebsiteIcon) { mutableStateOf<Drawable?>(null) }
+    LaunchedEffect(log.queryStr, showWebsiteIcon) {
+        if (showWebsiteIcon) favicon = FavIconDownloader.load(context, log.queryStr)
     }
 
     val blocklists = log.blockLists.split(",").map { it.trim() }.filter { it.isNotBlank() }
     val details = dnsLogDetails(log, appLabel, dnsType)
-    val favicon = favIcon.takeIf { showFav }
     return RethinkLogRowModel(
         id = log.id.toString(),
         destination = log.queryStr,
@@ -137,7 +119,7 @@ fun dnsLogModel(
         },
         onBlocklistsClick = if (blocklists.isNotEmpty()) ({ onShowBlocklist(log) }) else null,
         kind = RethinkLogKind.Dns,
-        kindLabel = stringResource(R.string.lbl_dns),
+        kindLabel = stringResource(R.string.log_kind_dns_lookup),
         reason = blocklistSummary(blocklists),
         endpoint = firstAnswer(log.responseIps),
         // Blocked rows name their blocklists instead; the latency of a refusal says little.
@@ -145,7 +127,7 @@ fun dnsLogModel(
             log.latency.takeIf { it > 0 && !log.isBlocked }?.let { RethinkLogFact(stringResource(R.string.log_latency_ms, it.toInt())) },
         ),
         appIcon = log.packageName
-            .takeUnless { it.isEmpty() || it == Constants.EMPTY_PACKAGE_NAME }
+            .takeIf { log.hasAppIcon() }
             ?.let { pkg -> { AppIcon(pkg, size = Dp.Unspecified) } },
     )
 }
@@ -166,6 +148,10 @@ private fun dnsLogDetails(log: DnsLog, appLabel: String, dnsType: String): List<
         RethinkLogDetail(stringResource(R.string.log_detail_country), country),
         log.responseIps.takeIf { it.isNotBlank() }?.let { RethinkLogDetail(stringResource(R.string.log_detail_response), it, monospace = true) },
         log.serverIP.takeIf { it.isNotBlank() }?.let { RethinkLogDetail(stringResource(R.string.log_detail_resolver), it, monospace = true) },
+        if (log.isEch) RethinkLogDetail(
+            stringResource(R.string.log_detail_ech),
+            stringResource(R.string.log_detail_ech_reported),
+        ) else null,
         // Blocklists: the "N blocklists matched" action under the details names and opens them.
         // Relay or proxy in plain text, where the old emoji flags (🐇 🗝️) only hinted at it.
         (log.relayIP.takeIf(::containsRelayProxy) ?: log.proxyId.takeIf(::isConnectionProxied))
@@ -225,54 +211,4 @@ private fun isRethinkUsed(log: DnsLog, isRethinkDns: Boolean): Boolean {
         (log.resolverId.contains(Backend.Preferred) || log.resolverId.contains(Backend.BlockFree))
 }
 
-private suspend fun displayFavIcon(
-    context: Context,
-    log: DnsLog,
-    loadFavIcon: Boolean,
-    onShowFlag: () -> Unit,
-    onShowFav: (Drawable) -> Unit,
-) {
-    if (!loadFavIcon || log.groundedQuery()) {
-        onShowFlag()
-        return
-    }
-    val trim = log.queryStr.dropLastWhile { it == '.' }
-    if (FavIconDownloader.isUrlAvailableInFailedCache(trim) != null) {
-        onShowFlag()
-        return
-    }
-
-    val urls =
-        listOf(
-            FavIconDownloader.constructFavIcoUrlNextDns(trim),
-            FavIconDownloader.constructFavUrlDuckDuckGo(trim),
-            FavIconDownloader.getDomainUrlFromFdqnDuckduckgo(trim),
-        ).filter { it.isNotEmpty() }.distinct()
-
-    try {
-        val drawable = urls.firstNotNullOfOrNull { loadCachedFavIcon(context, it) }
-        if (drawable != null) {
-            onShowFav(drawable)
-        } else {
-            onShowFlag()
-        }
-    } catch (cancelled: kotlinx.coroutines.CancellationException) {
-        throw cancelled
-    } catch (_: Exception) {
-        Logger.d(LOG_TAG_UI, "err loading icon, load flag instead")
-        onShowFlag()
-    }
-}
-
-private suspend fun loadCachedFavIcon(context: Context, url: String): Drawable? {
-    val result =
-        FavIconImageLoader.get(context).execute(
-            ImageRequest.Builder(context.applicationContext)
-                .data(url)
-                .memoryCachePolicy(CachePolicy.READ_ONLY)
-                .diskCachePolicy(CachePolicy.READ_ONLY)
-                .networkCachePolicy(CachePolicy.DISABLED)
-                .build(),
-        )
-    return (result as? SuccessResult)?.image?.toBitmap()?.let { it.toDrawable(context.resources) }
-}
+private fun DnsLog.hasAppIcon(): Boolean = packageName.isNotEmpty() && packageName != Constants.EMPTY_PACKAGE_NAME

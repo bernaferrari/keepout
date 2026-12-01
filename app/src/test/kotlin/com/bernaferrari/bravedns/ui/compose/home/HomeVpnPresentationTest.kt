@@ -29,11 +29,11 @@ class HomeVpnPresentationTest {
         assertEquals(HomeProtectionStatus.Waiting, result.status)
     }
 
-    @Test fun liveTunnelKeepsItsProtectionAndEchStatus() {
+    @Test fun echDoesNotChangeTheProtectionHeadline() {
         val state = VpnState(true, true, BraveVPNService.State.WORKING, "resolver", true)
         val result = homeVpnPresentation(state, sessionActive = true, noNetwork = false)
         assertTrue(result.active)
-        assertEquals(HomeProtectionStatus.UltraSecure, result.status)
+        assertEquals(HomeProtectionStatus.Protected, result.status)
         assertFalse(result.failing)
     }
 

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="welcome_headline">Bloquea el tráfico no deseado</string>
+    <string name="welcome_turn_on_protection">Activar la protección</string>
+    <string name="welcome_not_now">Ahora no</string>
+    <string name="welcome_privacy_note">Keepout filtra el tráfico en este dispositivo. Tu proveedor de DNS recibe tus consultas.</string>
+    <string name="welcome_feature_blocking">Bloqueo de anuncios y rastreadores</string>
+    <string name="welcome_also">Keepout también ofrece WireGuard, proxies y Tor para las aplicaciones que elijas.</string>
+    <string name="welcome_feature_firewall">Cortafuegos de aplicaciones</string>
+    <string name="welcome_feature_firewall_desc">Elige qué aplicaciones pueden acceder a Internet en cada red.</string>
+    <string name="welcome_feature_dns_desc">Cifra las consultas y bloquea anuncios, rastreadores y software malicioso.</string>
+    <string name="keepout_welcome_description">Bloquea anuncios y rastreadores en todas tus aplicaciones y elige cuáles pueden acceder a Internet.</string>
+    <string name="home_stop_protection">Desactivar la protección</string>
+    <string name="home_protection_options">Opciones de protección</string>
+    <string name="home_no_app_connections_blocked">No se bloquearon conexiones de ninguna aplicación.</string>
+    <string name="dns_hero_configured">Configurado</string>
+    <string name="dns_hero_using_fallback">Usando el DNS alternativo</string>
+    <string name="dns_hero_resolver_unavailable">Servidor DNS no disponible</string>
+    <string name="dns_hero_unreachable">El servidor DNS configurado no respondió. Prueba con otro proveedor si el problema continúa.</string>
+    <string name="dns_remote_website_icons_desc">Desactivado de forma predeterminada. Para mostrar un icono de una consulta DNS permitida, Keepout envía el nombre completo del host a NextDNS o DuckDuckGo.</string>
+    <string name="activity_deleted_all">Registros de red y DNS eliminados.</string>
+    <string name="activity_deleted_connections">Registros de red eliminados.</string>
+    <string name="activity_deleted_lookups">Registros de DNS eliminados.</string>
+    <string name="activity_delete_failed">No se pudo completar la eliminación de los registros. Inténtalo de nuevo.</string>
+    <string name="home_pause">Pausar</string>
+    <string name="home_pause_15_minutes">15 minutos</string>
+    <string name="home_pause_1_hour">1 hora</string>
+    <string name="home_pause_until_resumed">Hasta que reanude</string>
+    <string name="home_resume">Reanudar</string>
+    <string name="home_paused">En pausa</string>
+    <string name="home_paused_left">Quedan %1$s · Las aplicaciones bloqueadas siguen bloqueadas</string>
+    <string name="home_paused_until_resumed">Hasta que reanudes · Las aplicaciones bloqueadas siguen bloqueadas</string>
+    <string name="logs_disabled_title">Registro desactivado</string>
+    <string name="dns_hero_failing">El servidor DNS configurado no responde. Las consultas pasan temporalmente al DNS alternativo.</string>
+    <string name="home_health_dns_failing_body">Las consultas pasan temporalmente al DNS alternativo. Es posible que se permitan anuncios y rastreadores.</string>
+    <string name="home_health_dns_failing_action">Probar otro servidor</string>
+</resources>

@@ -15,8 +15,6 @@
  */
 package com.bernaferrari.bravedns.ui.compose.home
 
-import com.bernaferrari.bravedns.net.doh.Transaction
-
 /**
  * What Home must say beside "Protected" when protection isn't doing what the hero claims. One at a
  * time, in this order: a conflict that stops Keepout from starting, then one that silently
@@ -65,26 +63,6 @@ internal fun homeCard(
     else -> null
 }
 
-/**
- * Whether the preferred resolver is down, so lookups fall back. Null is how the tunnel says the
- * preferred transport is missing ("using fallback DNS"). A send failure means no internet, which
- * the hero already reports; a bad query is one lookup's fault, not the server's.
- */
-internal fun isDnsFailing(status: Int?): Boolean {
-    if (status == null) return true
-    return when (Transaction.Status.fromId(status)) {
-        Transaction.Status.START,
-        Transaction.Status.COMPLETE,
-        Transaction.Status.SEND_FAIL,
-        Transaction.Status.BAD_QUERY -> false
-        Transaction.Status.TRANSPORT_ERROR,
-        Transaction.Status.NO_RESPONSE,
-        Transaction.Status.BAD_RESPONSE,
-        Transaction.Status.CLIENT_ERROR,
-        Transaction.Status.INTERNAL_ERROR -> true
-    }
-}
-
 private const val RETHINK_PRESET_PREFIX = "RDNS "
 
 /**
@@ -107,5 +85,5 @@ internal fun homeDnsLabel(
 
 /** A start request is not proof that protection is working. */
 internal fun canCelebrateProtection(status: HomeProtectionStatus?, environment: HomeEnvironment, dnsFailing: Boolean): Boolean =
-    (status == HomeProtectionStatus.Protected || status == HomeProtectionStatus.UltraSecure) &&
+    status == HomeProtectionStatus.Protected &&
         !environment.otherAlwaysOnVpn && !environment.privateDnsActive && !dnsFailing

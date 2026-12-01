@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -52,6 +54,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -130,6 +133,7 @@ internal fun RethinkFirewallAppRows(
                     mobileStateLabel = strings.mobileStateLabel(app.mobileBlocked),
                     wifiActionLabel = strings.wifiActionLabel(app.wifiBlocked),
                     mobileActionLabel = strings.mobileActionLabel(app.mobileBlocked),
+                    temporaryAccessLabel = app.temporaryAccessMinutes?.invoke()?.let { strings.temporaryAccessLabel(it) },
                 )
             }
         }
@@ -154,6 +158,7 @@ private fun RethinkFirewallAppRow(
     mobileStateLabel: String,
     wifiActionLabel: String,
     mobileActionLabel: String,
+    temporaryAccessLabel: String?,
 ) {
     val motion = LocalRethinkMotion.current
     val interaction = remember { MutableInteractionSource() }
@@ -184,10 +189,10 @@ private fun RethinkFirewallAppRow(
             horizontalArrangement = Arrangement.spacedBy(SharedDimensions.spacingSm),
         ) {
             Box(Modifier.size(SharedDimensions.iconContainerMd).clip(RoundedCornerShape(SharedDimensions.iconContainerRadius)), contentAlignment = Alignment.Center) { appIcon() }
-            RethinkFirewallAppRowLabels(app, query, statusLabel, proxyLabel, Modifier.weight(1f))
+            RethinkFirewallAppRowLabels(app, query, statusLabel, proxyLabel, temporaryAccessLabel, Modifier.weight(1f))
             when {
                 selected != null -> Checkbox(checked = checked, onCheckedChange = null, enabled = app.canToggleConnections)
-                app.canToggleConnections && app.status != RethinkFirewallAppStatus.Excluded -> RethinkNetworkSegmentPair(
+                app.hasNetworkControls -> RethinkNetworkSegmentPair(
                     wifiBlocked = app.wifiBlocked,
                     mobileBlocked = app.mobileBlocked,
                     wifiDescription = wifiStateLabel,
@@ -234,6 +239,7 @@ private fun RethinkFirewallAppRowLabels(
     query: String,
     statusLabel: String,
     proxyLabel: String,
+    temporaryAccessLabel: String?,
     modifier: Modifier,
 ) {
     val accent = statusColor(app.status, app.wifiBlocked || app.mobileBlocked)
@@ -256,6 +262,14 @@ private fun RethinkFirewallAppRowLabels(
         app.technicalIdentity?.let {
             Text(it, style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        temporaryAccessLabel?.let {
+            Text(
+                it,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = RethinkStatusColors.allowed,
+            )
         }
         // One non-wrapping supporting line: status/proxy badges first, then usage, which
         // is the only part allowed to ellipsize.
@@ -282,6 +296,38 @@ private fun RethinkFirewallAppRowLabels(
                     )
                 }
             }
+        }
+    }
+}
+
+private val RethinkFirewallApp.hasNetworkControls: Boolean
+    get() = canToggleConnections && status != RethinkFirewallAppStatus.Excluded
+
+@Composable
+internal fun RethinkNetworkColumnLabels(
+    apps: List<RethinkFirewallApp>,
+    selecting: Boolean,
+    strings: RethinkFirewallAppListStrings,
+    endGutter: Dp,
+) {
+    if (selecting || apps.none { it.hasNetworkControls }) return
+    Row(
+        Modifier.fillMaxWidth().padding(
+            start = SharedDimensions.screenPaddingHorizontal,
+            end = SharedDimensions.screenPaddingHorizontal + endGutter + SharedDimensions.spacingMd,
+            top = SharedDimensions.spacingSm,
+        ),
+        horizontalArrangement = Arrangement.spacedBy(NetworkSegmentGap, Alignment.End),
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        listOf(strings.wifiColumn, strings.mobileColumn).forEach { label ->
+            Text(
+                text = label,
+                modifier = Modifier.width(NetworkSegmentWidth),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
         }
     }
 }
@@ -340,27 +386,25 @@ private fun RethinkNetworkSegment(
     } else {
         RoundedCornerShape(topStart = inner, bottomStart = inner, topEnd = outer, bottomEnd = outer)
     }
-    Surface(
-        shape = shape,
-        color = container,
-        modifier = Modifier.size(width = NetworkSegmentWidth, height = NetworkSegmentHeight),
+    Box(
+        modifier = Modifier
+            .size(width = NetworkSegmentWidth, height = SharedDimensions.touchTargetMin)
+            .clickable(onClickLabel = actionLabel, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = stateDescription },
+        contentAlignment = Alignment.Center,
     ) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .clickable(onClickLabel = actionLabel, role = Role.Button, onClick = onClick)
-                .semantics { contentDescription = stateDescription },
-            contentAlignment = Alignment.Center,
-        ) {
-            DiagonalWipeIcon(
-                blocked = blocked,
-                allowedIcon = allowedIcon,
-                blockedIcon = blockedIcon,
-                allowedTint = scheme.onSurfaceVariant,
-                blockedTint = scheme.onErrorContainer,
-                contentDescription = null,
-                modifier = Modifier.size(SharedDimensions.iconSizeSm),
-            )
+        Surface(shape = shape, color = container, modifier = Modifier.fillMaxWidth().height(NetworkSegmentHeight)) {
+            Box(contentAlignment = Alignment.Center) {
+                DiagonalWipeIcon(
+                    blocked = blocked,
+                    allowedIcon = allowedIcon,
+                    blockedIcon = blockedIcon,
+                    allowedTint = scheme.onSurfaceVariant,
+                    blockedTint = scheme.onErrorContainer,
+                    contentDescription = null,
+                    modifier = Modifier.size(SharedDimensions.iconSizeSm),
+                )
+            }
         }
     }
 }

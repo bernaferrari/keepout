@@ -465,6 +465,7 @@ internal val demoBlocklistTags = listOf(
 internal val demoDnsSettingsState = RethinkDnsSettingsState(
     connectedDnsName = "RethinkDNS, https://sky.rethinkdns.com",
     dnsLatency = "(24 ms)",
+    resolverStatus = DnsResolverStatus.InUse,
     dnsType = RethinkDnsType.RethinkRemote,
     isRethinkDnsConnected = true,
     fetchFavIcon = true,

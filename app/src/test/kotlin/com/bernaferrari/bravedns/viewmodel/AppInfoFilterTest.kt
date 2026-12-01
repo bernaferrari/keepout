@@ -42,21 +42,23 @@ class AppInfoFilterTest {
         }
     }
 
+    private val apps = MutableStateFlow(
+        AppConnectionStatus.entries.map { connection ->
+            AppInfo().apply {
+                uid = connection.id
+                packageName = "package.${connection.name}"
+                appName = connection.name
+                firewallStatus = AppFirewallStatus.None.id
+                connectionStatus = connection.id
+            }
+        },
+    )
+
     @Before
     fun setUp() {
         Dispatchers.setMain(dispatcher)
         val dao = mockk<AppInfoDAO>()
-        every { dao.getAllAppDetailsFlow() } returns MutableStateFlow(
-            AppConnectionStatus.entries.map { connection ->
-                AppInfo().apply {
-                    uid = connection.id
-                    packageName = "package.${connection.name}"
-                    appName = connection.name
-                    firewallStatus = AppFirewallStatus.None.id
-                    connectionStatus = connection.id
-                }
-            },
-        )
+        every { dao.getAllAppDetailsFlow() } returns apps
         model = AppInfoViewModel(dao, rules)
     }
 
@@ -82,6 +84,20 @@ class AppInfoFilterTest {
     @Test
     fun appsAreNullUntilTheFirstLoadSoNothingFlashesEmpty() {
         assertNull(model.appInfo.value)
+    }
+
+    @Test
+    fun universalRuleFilterIgnoresProxyExclusion() = runTest(dispatcher) {
+        apps.value = listOf(
+            AppInfo(uid = 10, appName = "Proxy exempt", isProxyExcluded = true, firewallStatus = AppFirewallStatus.None.id),
+            AppInfo(uid = 20, appName = "Firewall exempt", firewallStatus = AppFirewallStatus.BypassUniversal.id),
+        )
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.appInfo.collect {} }
+        model.setFilter(RethinkFirewallFilters(status = RethinkFirewallFilter.Bypass))
+        advanceTimeBy(301)
+        runCurrent()
+
+        assertEquals(listOf(20), model.appInfo.value.orEmpty().map { it.uid })
     }
 
     @Test
