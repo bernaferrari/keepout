@@ -8,6 +8,10 @@ package com.bernaferrari.bravedns.ui.compose.statistics
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.paging.LoadState
@@ -47,10 +51,8 @@ fun DetailedStatisticsScreen(
         SummaryStatisticsType.MOST_CONTACTED_COUNTRIES -> viewModel.getAllContactedCountries
     }.collectAsLazyPagingItems()
 
-    LaunchedEffect(type, timeCategory) {
-        viewModel.setData(type)
-        viewModel.timeCategoryChanged(timeCategory)
-    }
+    LaunchedEffect(type) { viewModel.setData(type) }
+    RefreshStatisticsWindow(timeCategory, viewModel::followWindow)
 
     RethinkDetailedStatisticsScreen(
         title = stringResource(getTitleResId(type)),
@@ -105,4 +107,16 @@ private fun getTitleResId(type: SummaryStatisticsType): Int = when (type) {
     SummaryStatisticsType.MOST_CONTACTED_IPS -> R.string.ssv_most_contacted_ips_heading
     SummaryStatisticsType.MOST_BLOCKED_IPS -> R.string.ssv_most_blocked_ips_heading
     SummaryStatisticsType.MOST_CONTACTED_COUNTRIES -> R.string.ssv_most_contacted_countries_heading
+}
+
+/** Recompute from wall time on resume as well as while the window is visible. */
+@Composable
+internal fun RefreshStatisticsWindow(category: TimeCategory, refresh: suspend (TimeCategory) -> Unit) {
+    val owner = LocalLifecycleOwner.current
+    val currentRefresh = rememberUpdatedState(refresh)
+    LaunchedEffect(owner, category) {
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            currentRefresh.value(category)
+        }
+    }
 }

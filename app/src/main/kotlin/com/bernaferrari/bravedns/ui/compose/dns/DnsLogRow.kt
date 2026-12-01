@@ -137,6 +137,7 @@ fun dnsLogModel(
         },
         onBlocklistsClick = if (blocklists.isNotEmpty()) ({ onShowBlocklist(log) }) else null,
         kind = RethinkLogKind.Dns,
+        kindLabel = stringResource(R.string.lbl_dns),
         reason = blocklistSummary(blocklists),
         endpoint = firstAnswer(log.responseIps),
         // Blocked rows name their blocklists instead; the latency of a refusal says little.

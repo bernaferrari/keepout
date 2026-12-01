@@ -315,7 +315,7 @@ class UnderlyingNetworkTracker(
             val tracked = probe.repopulateTrackedNetworks(opPrefs, currentNetworks)
             trackedIpv4Networks = tracked.first
             trackedIpv6Networks = tracked.second
-            informListener(true, isActiveNetworkMetered, isActiveNetworkCellular, activeSsid, vpnRoutes)
+            informListener(true, isActiveNetworkMetered, isActiveNetworkCellular, activeSsid, vpnRoutes, newActiveNetworkCap)
         }
 
         private suspend fun processAllNetworks(opPrefs: OpPrefs) {
@@ -339,7 +339,7 @@ class UnderlyingNetworkTracker(
             val tracked = probe.repopulateTrackedNetworks(opPrefs, currentNetworks)
             trackedIpv4Networks = tracked.first
             trackedIpv6Networks = tracked.second
-            informListener(false, isActiveNetworkMetered, isActiveNetworkCellular, activeSsid, vpnRoutes)
+            informListener(false, isActiveNetworkMetered, isActiveNetworkCellular, activeSsid, vpnRoutes, cm.getNetworkCapabilities(newActiveNetwork))
         }
 
         private suspend fun informListener(
@@ -347,7 +347,8 @@ class UnderlyingNetworkTracker(
             isActiveNetworkMetered: Boolean,
             isActiveNetworkCellular: Boolean,
             activeSsid: String?,
-            vpnRoutes: Pair<Boolean, Boolean>?
+            vpnRoutes: Pair<Boolean, Boolean>?,
+            activeCapabilities: NetworkCapabilities?,
         ) {
             val sz = trackedIpv4Networks.size + trackedIpv6Networks.size
             Logger.i(
@@ -378,7 +379,8 @@ class UnderlyingNetworkTracker(
                         isActiveNetworkCellular,
                         activeSsid,
                         SystemClock.elapsedRealtime(),
-                        Collections.unmodifiableMap(dnsServers)
+                        Collections.unmodifiableMap(dnsServers),
+                        activeCapabilities = activeCapabilities,
                     )
                 listener.onNetworkChange(underlyingNetworks)
             } else {

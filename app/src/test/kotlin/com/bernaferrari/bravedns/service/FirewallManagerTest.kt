@@ -254,6 +254,15 @@ class FirewallManagerTest : KoinTest {
         }
     }
 
+    @Test
+    fun sharedUidDetailResolvesOnlyTheSelectedPackage() = runTest {
+        val sibling = AppInfo(packageName = "test.sibling", appName = "Sibling", uid = testUid1)
+        FirewallManager.GlobalVariable.appInfos.put(testUid1, sibling)
+        assertEquals(sibling.packageName, FirewallManager.getAppInfoByUid(testUid1, sibling.packageName)?.packageName)
+        assertEquals(testAppInfo1.packageName, FirewallManager.getAppInfoByUid(testUid1, testAppInfo1.packageName)?.packageName)
+        assertNull(FirewallManager.getAppInfoByUid(testUid1, "test.uninstalled"))
+    }
+
     // Test appId method
     @Test
     fun testAppId_mainUserOnly() {

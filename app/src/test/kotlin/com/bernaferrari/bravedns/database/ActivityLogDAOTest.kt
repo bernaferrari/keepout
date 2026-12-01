@@ -5,6 +5,7 @@ import androidx.paging.PagingSource
 import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -141,6 +142,24 @@ class ActivityLogDAOTest {
         assertNotNull(all.first().appName)
     }
 
+    @Test fun insightsCountsConnectionsIndependentlyOfDnsAndExpiresOldRows() = runBlocking {
+        lookup(time = 100, app = CLOCK, domain = "time.example")
+        connection(time = 150, app = CLOCK, ip = "192.0.2.1", domain = "time.example", bytes = 10_000)
+        connection(time = 200, app = MAPS, ip = "192.0.2.2")
+        lookup(time = 210, app = CLOCK, domain = "ads.example", blocked = true)
+        connection(time = 220, app = CLOCK, ip = "192.0.2.3", blocked = true)
+
+        val stats = db.appStatsDAO()
+        val allowed = stats.getMostAllowedApps(0).first()
+        assertEquals(mapOf(CLOCK.uid to 1, MAPS.uid to 1), allowed.associate { it.uid to it.count })
+        val page = stats.getAllAllowedApps(0).load(PagingSource.LoadParams.Refresh(null, 10, false))
+        assertEquals(allowed, (page as PagingSource.LoadResult.Page).data)
+        assertEquals(1, stats.getMostBlockedApps(0).first().single().count)
+        assertEquals(MAPS.uid, stats.getMostAllowedApps(150).first().single().uid)
+        connection(time = 230, app = MAPS, ip = "192.0.2.4")
+        assertEquals(listOf(MAPS.uid, CLOCK.uid), stats.getMostAllowedApps(0).first().map { it.uid })
+    }
+
     private data class App(val uid: Int, val name: String)
 
     private suspend fun load(query: ActivityLogQuery): List<ActivityLogEntry> {
@@ -157,6 +176,7 @@ class ActivityLogDAOTest {
         blocked: Boolean = false,
         rule: String = "",
         domain: String? = null,
+        bytes: Long = 0,
     ) = db.connectionTrackerDAO().insert(
         ConnectionTracker().apply {
             uid = app.uid
@@ -165,6 +185,7 @@ class ActivityLogDAOTest {
             isBlocked = blocked
             blockedByRule = rule
             dnsQuery = domain
+            downloadBytes = bytes
             timeStamp = time
         }
     )
@@ -181,6 +202,7 @@ class ActivityLogDAOTest {
             uid = app.uid
             appName = app.name
             queryStr = domain
+            status = "COMPLETE"
             isBlocked = blocked
             this.blockLists = blockLists
             this.responseIps = responseIps

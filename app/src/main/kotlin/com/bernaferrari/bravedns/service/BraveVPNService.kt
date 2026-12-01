@@ -509,6 +509,7 @@ class BraveVPNService : VpnService(), ConnectionMonitor.NetworkListener, Bridge 
                                 isAppPaused = isAppPaused()
                             ),
                         network = NetworkSnapshot(),
+                        canUseTransport = { underlyingNetworks.canUseTransport(connInfo.destIP.substringBefore(','), it) },
                         isMetered = { isConnectionMetered(connInfo.destIP.substringBefore(',')) },
                         isAlg = isAlg,
                         forDnsAnswer = forDnsAnswer,

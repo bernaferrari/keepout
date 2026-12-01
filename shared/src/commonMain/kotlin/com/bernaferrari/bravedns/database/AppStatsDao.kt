@@ -65,180 +65,32 @@ interface AppStatsDao {
     )
     fun getAllActiveConns(to: Long): PagingSource<Int, AppConnection>
 
-    @Query(
-        """
-            SELECT uid AS uid,
-              '' AS ipAddress,
-              0 AS port,
-              SUM(count) AS count,
-              '' AS flag,
-              0 AS blocked,
-              appOrDnsName,
-              Sum(downloadBytes) AS downloadBytes,
-              Sum(uploadBytes) AS uploadBytes,
-              Sum(uploadBytes + downloadBytes) AS totalBytes
-            FROM
-              (
-                -- From DnsLogs
-                SELECT uid AS uid,
-                  appName AS appOrDnsName,
-                  Count(uid) AS count,
-                  0 AS downloadBytes,
-                  0 AS uploadBytes
-                FROM DnsLogs
-                WHERE isBlocked = 0
-                  AND status = 'COMPLETE'
-                  AND queryStr != ''
-                  AND time > :to
-                GROUP BY uid
-
-                UNION ALL
-
-                -- From ConnectionTracker
-                SELECT uid AS uid,
-                  appName AS appOrDnsName,
-                  COUNT(uid) AS count,
-                  sum(downloadBytes) as downloadBytes,
-                  sum(uploadBytes) as uploadBytes
-                FROM ConnectionTracker
-                WHERE isBlocked = 0
-                  AND timeStamp > :to
-                  AND dnsQuery != ''
-                GROUP BY uid
-              ) AS combined
-            GROUP BY uid
-            ORDER BY totalBytes DESC
-            LIMIT 7
-        """
-    )
+    @Query(ALLOWED_APPS + " LIMIT 7")
     fun getMostAllowedApps(to: Long): Flow<List<AppConnection>>
 
-    @Query(
-        """
-            SELECT uid AS uid,
-              '' AS ipAddress,
-              0 AS port,
-              SUM(count) AS count,
-              '' as flag,
-              0 AS blocked,
-              appOrDnsName,
-              sum(downloadBytes) as downloadBytes,
-              sum(uploadBytes) as uploadBytes,
-              sum(uploadBytes + downloadBytes) as totalBytes
-            FROM
-              (
-                -- From DnsLogs
-                SELECT uid as uid,
-                  appName AS appOrDnsName,
-                  COUNT(uid) AS count,
-                  0 as downloadBytes,
-                  0 as uploadBytes
-                FROM DnsLogs
-                WHERE isBlocked = 0
-                  AND status = 'COMPLETE'
-                  AND queryStr != ''
-                  AND time > :to
-                GROUP BY uid
-
-                UNION ALL
-
-                  -- From ConnectionTracker
-                SELECT uid as uid,
-                  appName AS appOrDnsName,
-                  COUNT(uid) AS count,
-                  sum(downloadBytes) as downloadBytes,
-                  sum(uploadBytes) as uploadBytes
-                FROM ConnectionTracker
-                WHERE isBlocked = 0
-                  AND timeStamp > :to
-                  AND dnsQuery != ''
-                GROUP BY uid
-              ) AS combined
-            GROUP BY uid
-            ORDER BY totalBytes DESC
-        """
-    )
+    @Query(ALLOWED_APPS)
     fun getAllAllowedApps(to: Long): PagingSource<Int, AppConnection>
 
-    @Query(
-        """
-            SELECT uid AS uid,
-              '' AS ipAddress,
-              0 AS port,
-              SUM(count) AS count,
-              '' as flag,
-              1 AS blocked,
-              appOrDnsName,
-              0 as downloadBytes,
-              0 as uploadBytes,
-              0 as totalBytes
-            FROM
-              (
-                -- From DnsLogs
-                SELECT uid as uid,
-                  appName AS appOrDnsName,
-                  COUNT(id) AS count
-                FROM DnsLogs
-                WHERE isBlocked = 1
-                  AND time > :to
-                GROUP BY uid
-
-                UNION ALL
-
-                  -- From ConnectionTracker
-                SELECT uid as uid,
-                  appName AS appOrDnsName,
-                  COUNT(id) AS count
-                FROM ConnectionTracker
-                WHERE isBlocked = 1
-                  AND timeStamp > :to
-                GROUP BY uid
-              ) AS combined
-            GROUP BY uid
-            ORDER BY count DESC
-            LIMIT 7
-        """
-    )
+    @Query(BLOCKED_APPS + " LIMIT 7")
     fun getMostBlockedApps(to: Long): Flow<List<AppConnection>>
 
-    @Query(
-        """
-            SELECT
-              uid AS uid,
-              '' AS ipAddress,
-              0 AS port,
-              SUM(count) AS count,
-              '' as flag,
-              1 AS blocked,
-              appOrDnsName,
-              0 as downloadBytes,
-              0 as uploadBytes,
-              0 as totalBytes
-            FROM
-              (
-                -- From DnsLogs
-                SELECT uid as uid,
-                  appName AS appOrDnsName,
-                  COUNT(id) AS count
-                FROM DnsLogs
-                WHERE isBlocked = 1
-                  AND time > :to
-                GROUP BY uid
-
-                UNION ALL
-
-                  -- From ConnectionTracker
-                SELECT uid as uid,
-                  appName AS appOrDnsName,
-                  COUNT(id) AS count
-                FROM ConnectionTracker
-                WHERE isBlocked = 1
-                  AND timeStamp > :to
-                GROUP BY uid
-              ) AS combined
-            GROUP BY uid
-            ORDER BY count DESC
-        """
-    )
+    @Query(BLOCKED_APPS)
     fun getAllBlockedApps(to: Long): PagingSource<Int, AppConnection>
 }
+
+private const val ALLOWED_APPS = """
+    SELECT uid, '' AS ipAddress, 0 AS port, COUNT(*) AS count, '' AS flag, 0 AS blocked,
+           MIN(appName) AS appOrDnsName, SUM(downloadBytes) AS downloadBytes,
+           SUM(uploadBytes) AS uploadBytes, SUM(downloadBytes + uploadBytes) AS totalBytes
+    FROM ConnectionTracker
+    WHERE isBlocked = 0 AND timeStamp > :to
+    GROUP BY uid ORDER BY count DESC, totalBytes DESC, uid
+"""
+
+private const val BLOCKED_APPS = """
+    SELECT uid, '' AS ipAddress, 0 AS port, COUNT(*) AS count, '' AS flag, 1 AS blocked,
+           MIN(appName) AS appOrDnsName, 0 AS downloadBytes, 0 AS uploadBytes, 0 AS totalBytes
+    FROM ConnectionTracker
+    WHERE isBlocked = 1 AND timeStamp > :to
+    GROUP BY uid ORDER BY count DESC, uid
+"""

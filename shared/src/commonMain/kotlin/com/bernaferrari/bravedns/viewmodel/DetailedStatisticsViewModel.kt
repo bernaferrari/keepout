@@ -61,8 +61,8 @@ class DetailedStatisticsViewModel(
         }
     }
 
-    fun timeCategoryChanged(timeCategory: SummaryStatisticsViewModel.TimeCategory) {
-        startTime.value = nowMillis() - timeCategory.durationMillis
+    suspend fun followWindow(category: SummaryStatisticsViewModel.TimeCategory) {
+        category.rollingCutoffs(nowMillis).collect { startTime.value = it }
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -96,20 +96,7 @@ class DetailedStatisticsViewModel(
     ): Flow<PagingData<AppConnection>> =
         combine(trigger, startTime) { _, start -> start }
             .flatMapLatest { start ->
-                Pager(PagingConfig(Constants.PAGING_PAGE_SIZE)) { source(start) }
-                    .flow.cachedIn(viewModelScope)
-            }
+                Pager(PagingConfig(Constants.PAGING_PAGE_SIZE)) { source(start) }.flow
+            }.cachedIn(viewModelScope)
 
-    private val SummaryStatisticsViewModel.TimeCategory.durationMillis: Long
-        get() = when (this) {
-            SummaryStatisticsViewModel.TimeCategory.ONE_HOUR -> ONE_HOUR_MILLIS
-            SummaryStatisticsViewModel.TimeCategory.TWENTY_FOUR_HOUR -> ONE_DAY_MILLIS
-            SummaryStatisticsViewModel.TimeCategory.SEVEN_DAYS -> ONE_WEEK_MILLIS
-        }
-
-    private companion object {
-        const val ONE_HOUR_MILLIS = 60 * 60 * 1000L
-        const val ONE_DAY_MILLIS = 24 * ONE_HOUR_MILLIS
-        const val ONE_WEEK_MILLIS = 7 * ONE_DAY_MILLIS
-    }
 }

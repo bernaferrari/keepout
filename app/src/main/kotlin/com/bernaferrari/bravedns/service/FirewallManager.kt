@@ -535,9 +535,9 @@ object FirewallManager : KoinComponent {
         }
     }
 
-    suspend fun getAppInfoByUid(uid: Int): AppInfo? {
+    suspend fun getAppInfoByUid(uid: Int, packageName: String? = null): AppInfo? {
         mutex.withLock {
-            return appInfos.get(uid).firstOrNull()
+            return appInfos.get(uid).firstOrNull { packageName == null || packageName == it.packageName }
         }
     }
 

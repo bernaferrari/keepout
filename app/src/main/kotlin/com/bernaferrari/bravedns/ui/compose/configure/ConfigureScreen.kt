@@ -1,7 +1,6 @@
 /* Copyright 2024 RethinkDNS and its authors */
 package com.bernaferrari.bravedns.ui.compose.configure
 
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.activity.compose.BackHandler
 import androidx.compose.material3.Icon
@@ -19,7 +18,7 @@ import com.bernaferrari.bravedns.ui.icons.MaterialSymbols
 import com.bernaferrari.bravedns.ui.icons.keepout.KeepoutIcons
 
 /**
- * The Settings tab: Appearance inline at the top, Protection (DNS, Firewall, Proxy & VPN) and
+ * The Settings tab: Protection (DNS, Firewall, Proxy & VPN) and
  * Advanced (Network, Censorship, Logs & diagnostics) as colored tiles, then General (start on boot,
  * app lock, backup, notifications) and About as rows. Apps and the log are tabs.
  *
@@ -30,12 +29,12 @@ import com.bernaferrari.bravedns.ui.icons.keepout.KeepoutIcons
 fun ConfigureScreen(
     isDebug: Boolean,
     onOpen: (SettingsSearchDestination) -> Unit,
-    appearance: @Composable () -> Unit,
+    appearance: @Composable (revealRequest: Int) -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var showBackupSheet by rememberSaveable { mutableStateOf(false) }
-    var revealAppearance by remember { mutableIntStateOf(0) }
+    var revealAppearance by rememberSaveable { mutableIntStateOf(0) }
     BackHandler(enabled = searchOpen) { searchOpen = false; query = "" }
     fun open(destination: SettingsSearchDestination) {
         when (destination) {
@@ -80,7 +79,7 @@ fun ConfigureScreen(
             entry("anti-censorship", stringResource(R.string.settings_tile_censorship), MaterialSymbols.Filled.DominoMask, SettingsSearchDestination.AntiCensorship, ConfigureAccents.antiCensorship, listOf("anti censorship", "dpi")),
             entry("logging", stringResource(R.string.settings_logs_diagnostics_title), MaterialSymbols.Filled.History, SettingsSearchDestination.Logging(), ConfigureAccents.logs, listOf("logs", "logging", "diagnostics", "event logs", "ping")),
         ), RethinkConfigureLayout.GridFour),
-        // After the grids: two plain rows (Appearance sits inline above everything; see appearanceAfter).
+        // General and About follow the appearance row.
         RethinkConfigureSection("", listOf(
             entry("general", stringResource(R.string.settings_general_header).replaceFirstChar { it.titlecase() }, MaterialSymbols.Filled.Tune, SettingsSearchDestination.General(), ConfigureAccents.settings, listOf("general", "boot", "updates", "lock", "backup", "notifications"))
                 .copy(subtitle = stringResource(R.string.settings_general_summary)),
@@ -119,9 +118,8 @@ fun ConfigureScreen(
         ),
         searchOpen = searchOpen, query = query,
         onSearchOpenChange = { searchOpen = it; if (!it) query = "" }, onQueryChange = { query = it },
-        appearanceContent = appearance,
-        // Appearance leads: the one thing most people change here, and it shows at a glance.
-        appearanceAfter = 0,
+        appearanceContent = { appearance(revealAppearance) },
+        appearanceAfter = 2,
         revealAppearance = revealAppearance,
     )
     if (showBackupSheet) BackupRestoreSheet(onDismiss = { showBackupSheet = false })

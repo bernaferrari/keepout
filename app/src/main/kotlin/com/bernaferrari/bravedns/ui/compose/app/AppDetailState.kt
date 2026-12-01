@@ -76,9 +76,9 @@ internal data class AppInfoLoad(
 )
 
 /** The app behind [uid], or null when it isn't installed (or was uninstalled). */
-internal suspend fun loadAppInfo(uid: Int, wireguardAppsProxyMapDesc: String, appConfig: AppConfig): AppInfoLoad? {
+internal suspend fun loadAppInfo(uid: Int, packageName: String?, wireguardAppsProxyMapDesc: String, appConfig: AppConfig): AppInfoLoad? {
     FirewallManager.ensureLoaded()
-    val info = FirewallManager.getAppInfoByUid(uid)
+    val info = FirewallManager.getAppInfoByUid(uid, packageName)
     if (info == null || info.tombstoneTs > 0) return null
     val proxy = ProxyManager.getProxyIdForApp(uid).takeIf { it.isNotEmpty() && it != ID_NONE }
         ?.let { wireguardAppsProxyMapDesc.format(it) }

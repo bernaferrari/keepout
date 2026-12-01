@@ -160,8 +160,9 @@ private fun SettingsHub(
                 else -> destination.route()?.let { nav.push(it) }
             }
         },
-        appearance = {
+        appearance = { revealRequest ->
             AppearanceSettingsSection(
+                revealRequest = revealRequest,
                 persistentState = core.persistentState,
                 eventLogger = core.eventLogger,
                 onThemeModeChanged = settings.onThemeModeChanged,

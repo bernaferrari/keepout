@@ -35,6 +35,7 @@ import com.bernaferrari.bravedns.data.AppConfig
 import com.bernaferrari.bravedns.database.ConnectionTracker
 import com.bernaferrari.bravedns.service.EventLogger
 import com.bernaferrari.bravedns.service.FirewallManager
+import com.bernaferrari.bravedns.ui.compose.apps.rememberSharedUidConfirmation
 import com.bernaferrari.bravedns.ui.compose.apps.RethinkAppInfoActions
 import com.bernaferrari.bravedns.ui.compose.apps.RethinkAppInfoActivityItem
 import com.bernaferrari.bravedns.ui.compose.apps.RethinkAppInfoScreen
@@ -80,17 +81,18 @@ fun AppInfoScreen(
     /** Keepout's own App detail: its own connections, which the Activity log never holds. */
     onSeeKeepoutConnections: (() -> Unit)? = null,
     connectionSheetNavigation: ConnectionSheetNavigation = ConnectionSheetNavigation(),
+    packageName: String? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
-    val state = remember(uid) { AppDetailState() }
+    val state = remember(uid, packageName) { AppDetailState() }
     var reloadToken by remember(uid) { mutableIntStateOf(0) }
     var selectedConnection by remember(uid) { mutableStateOf<ConnectionTracker?>(null) }
     // Keepout's own traffic is logged apart from every other app's.
     val isKeepout = uid == context.applicationInfo.uid
 
-    AppDetailLoadEffect(uid, reloadToken, state, ipRulesViewModel, domainRulesViewModel)
+    AppDetailLoadEffect(uid, packageName, reloadToken, state, ipRulesViewModel, domainRulesViewModel)
     val minutesLeft = rememberTempAllowMinutesLeft(uid, state)
     val activityRows = rememberRecentActivity(uid, isKeepout, networkLogsViewModel)
     val domainRuleCount by remember(uid) { domainRulesViewModel.domainRulesCount(uid) }.collectAsState(initial = null)
@@ -101,16 +103,21 @@ fun AppInfoScreen(
     val strings = appInfoStrings()
     val editor = AppDetailEditor(uid, state, scope, snackbar, eventLogger, context, appDetailCopy(appName, strings))
 
+    val confirmChange = rememberSharedUidConfirmation()
+    fun editRule(change: () -> Unit) {
+        info?.let { confirmChange(uid, it.packageName, it.appName, change) }
+    }
+
     RethinkAppInfoScreen(
         state = rethinkAppInfoState(state, minutesLeft, activityItems(activityRows), domainRuleCount, ipRuleCount),
         strings = strings,
         actions = RethinkAppInfoActions(
             onBackClick = onBackClick,
-            onWifiClick = { editor.toggleNetwork(wifi = true) },
-            onMobileClick = { editor.toggleNetwork(wifi = false) },
-            onModeChange = editor::changeMode,
-            onTempAllowChange = editor::setTempAllow,
-            onProxyExcludedChange = editor::setProxyExcluded,
+            onWifiClick = { editRule { editor.toggleNetwork(wifi = true) } },
+            onMobileClick = { editRule { editor.toggleNetwork(wifi = false) } },
+            onModeChange = { value -> editRule { editor.changeMode(value) } },
+            onTempAllowChange = { value -> editRule { editor.setTempAllow(value) } },
+            onProxyExcludedChange = { value -> editRule { editor.setProxyExcluded(value) } },
             onSystemAppInfo = { info?.let { openAndroidAppInfo(context, it.packageName) } },
             onIpRules = { onCustomIpRulesClick(uid) },
             onDomainRules = { onCustomDomainRulesClick(uid) },
@@ -150,6 +157,7 @@ fun AppInfoScreen(
 @Composable
 private fun AppDetailLoadEffect(
     uid: Int,
+    packageName: String?,
     reloadToken: Int,
     state: AppDetailState,
     ipRulesViewModel: CustomIpViewModel,
@@ -157,14 +165,14 @@ private fun AppDetailLoadEffect(
 ) {
     val wireguardAppsProxyMapDesc = stringResource(R.string.wireguard_apps_proxy_map_desc)
     val appConfig = koinInject<AppConfig>()
-    LaunchedEffect(uid, reloadToken) {
+    LaunchedEffect(uid, packageName, reloadToken) {
         if (uid == INVALID_UID) {
             state.onLoaded(null)
             return@LaunchedEffect
         }
         ipRulesViewModel.setUid(uid)
         domainRulesViewModel.setUid(uid)
-        state.onLoaded(withContext(Dispatchers.IO) { loadAppInfo(uid, wireguardAppsProxyMapDesc, appConfig) })
+        state.onLoaded(withContext(Dispatchers.IO) { loadAppInfo(uid, packageName, wireguardAppsProxyMapDesc, appConfig) })
     }
 }
 

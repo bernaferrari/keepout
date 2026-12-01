@@ -40,7 +40,7 @@ import com.bernaferrari.bravedns.ui.compose.common.RethinkAdaptiveWidth
 import com.bernaferrari.bravedns.ui.compose.common.RethinkEmptyState
 import com.bernaferrari.bravedns.ui.compose.common.isExpanded
 import com.bernaferrari.bravedns.ui.compose.firewall.CustomRulesScreen
-import com.bernaferrari.bravedns.ui.compose.firewall.LocalSelectedFirewallAppUid
+import com.bernaferrari.bravedns.ui.compose.firewall.LocalSelectedFirewallAppId
 import com.bernaferrari.bravedns.ui.compose.firewall.RethinkRulesMode
 import com.bernaferrari.bravedns.ui.compose.firewall.RethinkRulesTab
 import com.bernaferrari.bravedns.ui.icons.MaterialSymbols
@@ -67,12 +67,12 @@ internal fun EntryProviderScope<NavKey>.appsEntries(
                     onBackClick = null,
                 )
             },
-            appInfo = { uid, onBack -> AppInfoEntry(uid, nav, eventLogger, onBack) },
-            onOpenApp = { uid -> nav.push(RethinkRoute.AppInfo(uid)) },
+            appInfo = { uid, pkg, onBack -> AppInfoEntry(uid, pkg, nav, eventLogger, onBack) },
+            onOpenApp = { uid, pkg -> nav.push(RethinkRoute.AppInfo(uid, pkg)) },
         )
     }
     entry<RethinkRoute.AppInfo> { args ->
-        AppInfoEntry(args.uid, nav, eventLogger, onBack = { nav.popBackStack() })
+        AppInfoEntry(args.uid, args.packageName, nav, eventLogger, onBack = { nav.popBackStack() })
     }
     entry<RethinkRoute.KeepoutConnections> {
         KeepoutConnectionsScreen(viewModel = koinViewModel(), onBackClick = { nav.popBackStack() })
@@ -95,13 +95,15 @@ internal fun EntryProviderScope<NavKey>.appsEntries(
 @Composable
 private fun AppInfoEntry(
     uid: Int,
+    packageName: String?,
     nav: RethinkNavOps,
     eventLogger: EventLogger,
     onBack: () -> Unit,
 ) {
-    key(uid) {
+    key(uid, packageName) {
         AppInfoScreen(
             uid = uid,
+            packageName = packageName,
             eventLogger = eventLogger,
             ipRulesViewModel = koinViewModel(),
             domainRulesViewModel = koinViewModel(),
@@ -122,23 +124,31 @@ private fun AppInfoEntry(
  */
 @Composable
 private fun AppListWithDetail(
-    appList: @Composable (onAppClick: (Int) -> Unit) -> Unit,
-    appInfo: @Composable (uid: Int, onBack: () -> Unit) -> Unit,
-    onOpenApp: (Int) -> Unit,
+    appList: @Composable (onAppClick: (Int, String) -> Unit) -> Unit,
+    appInfo: @Composable (uid: Int, packageName: String, onBack: () -> Unit) -> Unit,
+    onOpenApp: (Int, String) -> Unit,
 ) {
     var selectedUid by rememberSaveable { mutableStateOf<Int?>(null) }
+    var selectedPackage by rememberSaveable { mutableStateOf<String?>(null) }
     RethinkAdaptiveWidth(Modifier.fillMaxSize()) { widthClass ->
         val twoPane = widthClass.isExpanded
         Row(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxHeight()) {
-                CompositionLocalProvider(LocalSelectedFirewallAppUid provides selectedUid.takeIf { twoPane }) {
-                    appList { uid -> if (twoPane) selectedUid = uid else onOpenApp(uid) }
+                val selectedId = selectedUid?.takeIf { twoPane }?.let { "$it:$selectedPackage" }
+                CompositionLocalProvider(LocalSelectedFirewallAppId provides selectedId) {
+                    appList { uid, pkg ->
+                        if (twoPane) {
+                            selectedUid = uid
+                            selectedPackage = pkg
+                        } else onOpenApp(uid, pkg)
+                    }
                 }
             }
             if (twoPane) {
                 Box(Modifier.weight(1.15f).fillMaxHeight()) {
                     val uid = selectedUid
-                    if (uid == null) {
+                    val pkg = selectedPackage
+                    if (uid == null || pkg == null) {
                         RethinkEmptyState(
                             icon = MaterialSymbols.Filled.Apps,
                             title = stringResource(R.string.app_pane_empty_title),
@@ -146,7 +156,10 @@ private fun AppListWithDetail(
                             modifier = Modifier.fillMaxSize(),
                         )
                     } else {
-                        appInfo(uid) { selectedUid = null }
+                        appInfo(uid, pkg) {
+                            selectedUid = null
+                            selectedPackage = null
+                        }
                     }
                 }
             }

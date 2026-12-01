@@ -111,6 +111,7 @@ data class RethinkLogRowModel(
     val blocklistsLabel: String? = null,
     val onBlocklistsClick: (() -> Unit)? = null,
     val kind: RethinkLogKind = RethinkLogKind.Network,
+    val kindLabel: String = if (kind == RethinkLogKind.Dns) "DNS" else "Connection",
     /** Why: the firewall rule that decided a connection, or the blocklists that stopped a query. */
     val reason: String? = null,
     /** Network: the address and port. DNS: the first answer. */
@@ -268,6 +269,7 @@ private fun LogFactsLine(model: RethinkLogRowModel) {
     val answer = model.endpoint?.takeIf { model.kind == RethinkLogKind.Dns && !model.isBlocked && it.isNotBlank() }
     val fact = model.facts.firstOrNull()
     Row(horizontalArrangement = Arrangement.spacedBy(SharedDimensions.spacingSm), verticalAlignment = Alignment.CenterVertically) {
+        Text(model.kindLabel, style = style, color = scheme.onSurfaceVariant, maxLines = 1)
         when {
             reason != null -> Text(
                 reason, style = style, fontWeight = FontWeight.SemiBold, color = RethinkStatusColors.blocked,

@@ -33,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,13 +50,16 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.bernaferrari.bravedns.ui.compose.theme.CardPosition
 import com.bernaferrari.bravedns.ui.compose.theme.LocalRethinkMotion
-import com.bernaferrari.bravedns.ui.compose.theme.SectionHeader
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.draw.rotate
+import com.bernaferrari.bravedns.ui.compose.theme.RethinkListItem
 import com.bernaferrari.bravedns.ui.compose.theme.SharedDimensions
 import com.bernaferrari.bravedns.ui.compose.theme.rethinkGroupedListShape
 
@@ -73,6 +77,8 @@ data class RethinkAppearanceStrings(
     val system: String,
     val light: String,
     val dark: String,
+    val expanded: String = "Expanded",
+    val collapsed: String = "Collapsed",
 )
 
 /** Product palette used by Settings. Android maps these ids onto [RethinkColorPreset]. */
@@ -109,9 +115,9 @@ fun RethinkAppearanceSettingsCard(
     onModeSelected: (RethinkAppearanceMode) -> Unit,
     onPresetSelected: (RethinkAppearancePreset) -> Unit,
     modifier: Modifier = Modifier,
-    sectionHeaderColor: Color = MaterialTheme.colorScheme.primary,
-    showSectionHeader: Boolean = true,
+    revealRequest: Int = 0,
 ) {
+    var expanded by key(revealRequest) { rememberSaveable { mutableStateOf(revealRequest > 0) } }
     var appearanceMode by remember(selectedMode) { mutableStateOf(selectedMode) }
     var colorPresetId by remember(selectedPresetId) { mutableStateOf(selectedPresetId) }
     // Dynamic colors are supplied by Android. On targets without that platform capability, do not
@@ -133,9 +139,21 @@ fun RethinkAppearanceSettingsCard(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(SharedDimensions.spacingSm),
     ) {
-        if (showSectionHeader) {
-            SectionHeader(strings.heading, color = sectionHeaderColor)
-        }
+        RethinkListItem(
+            modifier = Modifier.semantics { stateDescription = if (expanded) strings.expanded else strings.collapsed },
+            headline = strings.heading,
+            supporting = listOfNotNull(
+                modes.first { it.first == appearanceMode }.second,
+                visiblePresets.firstOrNull { it.id == displayedPresetId }?.label,
+            ).joinToString(" · "),
+            leadingIcon = MaterialSymbols.Filled.Palette,
+            position = CardPosition.Single,
+            trailing = {
+                Icon(MaterialSymbols.Filled.KeyboardArrowDown, null, Modifier.rotate(if (expanded) 180f else 0f))
+            },
+            onClick = { expanded = !expanded },
+        )
+        if (!expanded) return@Column
         Column(verticalArrangement = Arrangement.spacedBy(SharedDimensions.spacingGridTile)) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),

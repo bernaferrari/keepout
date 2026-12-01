@@ -67,7 +67,7 @@ data class RethinkFirewallApp(
 enum class RethinkFirewallAppStatus { Allowed, Blocked, Bypass, SkipAllFiltering, Excluded, Lockdown, Unknown }
 
 /** The app shown beside the list in a list–detail layout; its row is drawn selected. */
-val LocalSelectedFirewallAppUid = androidx.compose.runtime.compositionLocalOf<Int?> { null }
+val LocalSelectedFirewallAppId = androidx.compose.runtime.compositionLocalOf<String?> { null }
 
 enum class RethinkFirewallFilter { All, Allowed, Blocked, BlockedWifi, BlockedMobile, Lockdown, Bypass, SkipAllFiltering, Excluded }
 

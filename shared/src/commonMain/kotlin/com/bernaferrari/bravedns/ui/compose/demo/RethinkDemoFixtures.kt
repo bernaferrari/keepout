@@ -589,6 +589,7 @@ private val demoLatencyStrings = RethinkLogLatencyStrings(title = "Latency", fas
 
 internal val demoDnsLogs = listOf(
     RethinkLogRowModel(
+        kind = RethinkLogKind.Dns,
         id = "dns-1", destination = "api.github.com", appLabel = "GitHub", typeLabel = "DoH", timeLabel = "Now",
         isBlocked = false, allowedLabel = "Allowed", blockedLabel = "Blocked", latencyMs = 24, latencyStrings = demoLatencyStrings,
         icon = { RethinkWebDemoAppIcon("com.demo.github", "GitHub", Modifier.size(34.dp)) },
@@ -599,6 +600,7 @@ internal val demoDnsLogs = listOf(
         ),
     ),
     RethinkLogRowModel(
+        kind = RethinkLogKind.Dns,
         id = "dns-2", destination = "tracker.example.org", appLabel = "Browser", typeLabel = "DoH", timeLabel = "2m",
         isBlocked = true, allowedLabel = "Allowed", blockedLabel = "Blocked", latencyMs = 6, latencyStrings = demoLatencyStrings,
         icon = { RethinkWebDemoAppIcon("com.demo.browser", "Browser", Modifier.size(34.dp)) },

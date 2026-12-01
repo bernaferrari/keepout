@@ -52,6 +52,8 @@ data class NetworkSnapshot(
     val destIfaceMetered: Boolean = false
 )
 
+enum class AppNetworkTransport { Wifi, Mobile }
+
 data class ConnectionRequest(
     val connId: String,
     val destIP: String,
@@ -66,6 +68,7 @@ data class ConnectionRequest(
     val app: AppFirewallSnapshot,
     val flags: FirewallFlags,
     val network: NetworkSnapshot,
+    val canUseTransport: (AppNetworkTransport) -> Boolean,
     val isMetered: (() -> Boolean)? = null,
     val isAlg: Boolean = false,
     val forDnsAnswer: Boolean = false,
@@ -326,14 +329,11 @@ class ConnectionFirewall(
         if (connectionStatus.blocked()) {
             return FirewallRuleset.RULE1
         }
-        val isMetered = isMetered(request)
-        if (connectionStatus.wifi() && !isMetered) {
-            return FirewallRuleset.RULE1D
+        return when {
+            connectionStatus.wifi() && request.canUseTransport(AppNetworkTransport.Wifi) -> FirewallRuleset.RULE1D
+            connectionStatus.mobileData() && request.canUseTransport(AppNetworkTransport.Mobile) -> FirewallRuleset.RULE1E
+            else -> null
         }
-        if (connectionStatus.mobileData() && isMetered) {
-            return FirewallRuleset.RULE1E
-        }
-        return null
     }
 
     private fun httpBlocked(request: ConnectionRequest): Boolean {

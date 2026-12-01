@@ -22,6 +22,7 @@ import com.bernaferrari.bravedns.ui.compose.common.RethinkLoadingState
 import com.bernaferrari.bravedns.ui.compose.firewall.RethinkFirewallNetworkToggle
 import com.bernaferrari.bravedns.ui.compose.logs.RethinkLogDetail
 import com.bernaferrari.bravedns.ui.compose.logs.RethinkLogRow
+import com.bernaferrari.bravedns.ui.compose.logs.RethinkLogKind
 import com.bernaferrari.bravedns.ui.compose.logs.RethinkLogRowModel
 import com.bernaferrari.bravedns.ui.compose.settings.RethinkAppearanceMode
 import com.bernaferrari.bravedns.ui.compose.settings.RethinkAppearanceSettingsCard
@@ -89,6 +90,7 @@ internal fun DesignSystemLogRows() {
                 destination = "cdn.example.com",
                 appLabel = "Browser",
                 typeLabel = "DoH",
+                kind = RethinkLogKind.Dns,
                 timeLabel = "12:04",
                 isBlocked = false,
                 allowedLabel = "Allowed",
@@ -104,7 +106,7 @@ internal fun DesignSystemLogRows() {
                 id = "blocked",
                 destination = "tracker.ads",
                 appLabel = "Mail",
-                typeLabel = "A",
+                typeLabel = "TCP",
                 timeLabel = "12:05",
                 isBlocked = true,
                 allowedLabel = "Allowed",
@@ -122,6 +124,7 @@ internal fun DesignSystemAppearanceCard() {
     RethinkAppearanceSettingsCard(
         selectedMode = RethinkAppearanceMode.System,
         selectedPresetId = 2,
+        revealRequest = 1,
         presets = rethinkAppearancePresets,
         strings = rethinkAppearanceStrings,
         dynamicColor = RethinkColorPreset.CORAL.seedColor ?: Color(0xFFFF5D73),

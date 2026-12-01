@@ -29,6 +29,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Clock
 import org.koin.core.annotation.KoinViewModel
 import org.koin.core.annotation.Provided
@@ -45,16 +47,15 @@ class SummaryStatisticsViewModel(
 ) : ViewModel() {
     private val uiStateMutable = MutableStateFlow(SummaryStatisticsUiState())
     // Insights opens on the last 24 hours, the same window as Home's counts.
-    private val startTime = MutableStateFlow(nowMillis() - ONE_DAY_MILLIS)
-    private val topActiveConnsTick = MutableStateFlow(uptimeProvider.uptimeMs())
-    private val refreshTick = MutableStateFlow(0L)
+    private val startTime = MutableStateFlow(nowMillis() - TimeCategory.TWENTY_FOUR_HOUR.durationMillis)
+    val windowStart = startTime.asStateFlow()
 
     val uiState: StateFlow<SummaryStatisticsUiState> = uiStateMutable.asStateFlow()
 
-    enum class TimeCategory(val value: Int) {
-        ONE_HOUR(0),
-        TWENTY_FOUR_HOUR(1),
-        SEVEN_DAYS(2);
+    enum class TimeCategory(val value: Int, val durationMillis: Long) {
+        ONE_HOUR(0, 1.hours.inWholeMilliseconds),
+        TWENTY_FOUR_HOUR(1, 1.days.inWholeMilliseconds),
+        SEVEN_DAYS(2, 7.days.inWholeMilliseconds);
 
         companion object {
             fun fromValue(value: Int) = entries.firstOrNull { it.value == value }
@@ -73,14 +74,16 @@ class SummaryStatisticsViewModel(
     fun timeCategoryChanged(category: TimeCategory) {
         startTime.value = nowMillis() - category.durationMillis
         uiStateMutable.update { it.copy(timeCategory = category) }
-        refreshTick.update { it + 1 }
+    }
+
+    suspend fun followWindow(category: TimeCategory) {
+        category.rollingCutoffs(nowMillis).collect { startTime.value = it }
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val summaryCards: Flow<SummaryCardLists> =
-        combine(startTime, topActiveConnsTick, refreshTick) { start, uptime, _ ->
-            start to (nowMillis() - uptime)
-        }.flatMapLatest { (start, activeFrom) ->
+        startTime.flatMapLatest { start ->
+            val activeFrom = nowMillis() - uptimeProvider.uptimeMs()
             // These are rolling windows, so include only rows inside the exact cutoff.
             combine(
                 listOf(
@@ -160,13 +163,6 @@ class SummaryStatisticsViewModel(
         // presenter's initial Loading state, and an empty card spins forever.
         map { PagingData.from(select(it), sourceLoadStates = LoadedStates) }.cachedIn(viewModelScope)
 
-    private val TimeCategory.durationMillis: Long
-        get() = when (this) {
-            TimeCategory.ONE_HOUR -> ONE_HOUR_MILLIS
-            TimeCategory.TWENTY_FOUR_HOUR -> ONE_DAY_MILLIS
-            TimeCategory.SEVEN_DAYS -> ONE_WEEK_MILLIS
-        }
-
     private data class SummaryCardLists(
         val topActiveConns: List<AppConnection>,
         val allowedApps: List<AppConnection>,
@@ -180,11 +176,6 @@ class SummaryStatisticsViewModel(
         val blockedIps: List<AppConnection>,
     )
 
-    private companion object {
-        const val ONE_HOUR_MILLIS = 60 * 60 * 1000L
-        const val ONE_DAY_MILLIS = 24 * ONE_HOUR_MILLIS
-        const val ONE_WEEK_MILLIS = 7 * ONE_DAY_MILLIS
-    }
 }
 
 /** Summary cards are complete lists: nothing left to load in any direction. */

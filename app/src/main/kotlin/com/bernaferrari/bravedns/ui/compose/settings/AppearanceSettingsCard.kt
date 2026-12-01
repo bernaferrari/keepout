@@ -16,7 +16,6 @@ import com.bernaferrari.bravedns.database.EventType
 import com.bernaferrari.bravedns.database.Severity
 import com.bernaferrari.bravedns.service.EventLogger
 import com.bernaferrari.bravedns.service.PersistentState
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.bernaferrari.bravedns.R
@@ -50,9 +49,7 @@ fun AppearanceSettingsCard(
     colorPresetId: Int,
     onAppearanceModeSelected: (AppearanceMode) -> Unit,
     onColorPresetSelected: (RethinkColorPreset) -> Unit,
-    // Accent, like every other section header on the Settings hub.
-    sectionHeaderColor: Color = MaterialTheme.colorScheme.primary,
-    showSectionHeader: Boolean = true,
+    revealRequest: Int = 0,
 ) {
     val dynamicSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val context = LocalContext.current
@@ -105,6 +102,8 @@ fun AppearanceSettingsCard(
             system = stringResource(R.string.settings_theme_dialog_themes_1),
             light = stringResource(R.string.settings_theme_dialog_themes_2),
             dark = stringResource(R.string.settings_theme_dialog_themes_3),
+            expanded = stringResource(R.string.state_expanded),
+            collapsed = stringResource(R.string.state_collapsed),
         ),
         dynamicColor = dynamicColor,
         dynamicSupported = dynamicSupported,
@@ -112,8 +111,7 @@ fun AppearanceSettingsCard(
         onPresetSelected = { selected ->
             onColorPresetSelected(RethinkColorPreset.fromId(selected.id))
         },
-        sectionHeaderColor = sectionHeaderColor,
-        showSectionHeader = showSectionHeader,
+        revealRequest = revealRequest,
     )
 }
 
@@ -135,6 +133,7 @@ private fun RethinkAppearanceMode.toAndroid() = when (this) {
  */
 @Composable
 fun AppearanceSettingsSection(
+    revealRequest: Int,
     persistentState: PersistentState,
     eventLogger: EventLogger,
     onThemeModeChanged: ((Int) -> Unit)? = null,
@@ -144,6 +143,7 @@ fun AppearanceSettingsSection(
     var preset by remember { mutableIntStateOf(persistentState.themeColorPreset) }
     AppearanceSettingsCard(
         themePreference = theme,
+        revealRequest = revealRequest,
         colorPresetId = preset,
         onAppearanceModeSelected = { mode ->
             val themeId = mode.toThemePreference()

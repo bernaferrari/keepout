@@ -44,6 +44,7 @@ fun SummaryStatisticsScreen(
     viewSwitch: (@Composable () -> Unit)? = null,
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    RefreshStatisticsWindow(uiState.timeCategory, viewModel::followWindow)
     val rows = rememberInsightsRowHandler(rowActions)
     val topActiveConns = viewModel.getTopActiveConns.collectAsLazyPagingItems()
     val mostConnectedApps = viewModel.getAllowedAppNetworkActivity.collectAsLazyPagingItems()
@@ -144,10 +145,10 @@ private fun summarySection(
     val items = pagingItems.itemSnapshotList.items.filterNotNull()
     // Rank against the same unit the trailing metric shows: bytes when every row has them,
     // otherwise connection counts (mixing the two would make the bars meaningless).
-    val useBytes = items.isNotEmpty() && items.all { (it.totalBytes ?: 0L) > 0L }
+    val useBytes = type != SummaryStatisticsType.MOST_CONNECTED_APPS && items.isNotEmpty() && items.all { (it.totalBytes ?: 0L) > 0L }
     val shares = rethinkRelativeShares(items.map { if (useBytes) it.totalBytes ?: 0L else it.count.toLong() })
     val sectionRows = items.mapIndexed { index, item ->
-        item.toRethinkSummaryRow(type, accentColor, viewModel, refreshToken)
+        item.toRethinkSummaryRow(type, accentColor, viewModel, refreshToken, useBytes)
             .copy(share = shares[index], onClick = rows.onClick(type, item, refreshToken))
     }
     return RethinkSummaryStatisticsSection(
@@ -162,29 +163,32 @@ private fun summarySection(
 }
 
 @Composable
+private fun AppConnection.summaryHeadline(isCountry: Boolean): String {
+    val countryName = if (isCountry) countryNameFromFlag(flag) else null
+    val fallbackName = stringResource(R.string.network_log_app_name_unknown)
+    val identifier = if (isCountry) flag else ipAddress
+    return countryName ?: appOrDnsName?.takeIf { it.isNotBlank() } ?: identifier.ifBlank { fallbackName }
+}
+
+@Composable
 private fun AppConnection.toRethinkSummaryRow(
     type: SummaryStatisticsType,
     accentColor: Color,
     viewModel: SummaryStatisticsViewModel,
     refreshToken: TimeCategory,
+    useBytes: Boolean,
 ): RethinkSummaryStatisticsRow {
     val isCountry = type == SummaryStatisticsType.MOST_CONTACTED_COUNTRIES
-    val countryName = if (isCountry) countryNameFromFlag(flag) else null
-    val fallbackName = stringResource(R.string.network_log_app_name_unknown)
-    val headline = if (isCountry) {
-        countryName ?: appOrDnsName?.takeIf { it.isNotBlank() } ?: flag.ifBlank { fallbackName }
-    } else {
-        appOrDnsName?.takeIf { it.isNotBlank() } ?: ipAddress.ifBlank { fallbackName }
-    }
     val bytes = totalBytes?.takeIf { it > 0L }
-    // The trailing metric is the headline number (bytes when known, else the count); the
-    // supporting line only adds what the metric doesn't already show.
-    val metric = bytes?.let(::formatByteCount) ?: count.toString()
-    val connectionsLabel = pluralStringResource(R.plurals.summary_connections_count, count, count)
-    val supporting = if (isCountry || bytes == null) null else connectionsLabel
+    val metric = if (useBytes && bytes != null) formatByteCount(bytes) else count.toString()
+    val supporting = when {
+        isCountry || bytes == null -> null
+        useBytes -> pluralStringResource(R.plurals.summary_connections_count, count, count)
+        else -> formatByteCount(bytes)
+    }
     return RethinkSummaryStatisticsRow(
         id = "$type-$uid-$ipAddress-$flag-$count",
-        headline = headline,
+        headline = summaryHeadline(isCountry),
         supporting = supporting,
         metric = metric,
         countryFlag = flag.takeIf { isCountry && it.isNotBlank() },
@@ -225,7 +229,8 @@ private fun CountryBreakdown(
     viewModel: SummaryStatisticsViewModel,
     refreshToken: TimeCategory,
 ) {
-    val apps by produceState<List<AppConnection>>(initialValue = emptyList(), flag, refreshToken) {
+    val start by viewModel.windowStart.collectAsState()
+    val apps by produceState<List<AppConnection>>(initialValue = emptyList(), flag, refreshToken, start) {
         value = viewModel.getTopAppsForCountry(flag, limit = 4)
     }
     RethinkCountryBreakdown(

@@ -725,7 +725,7 @@
     <!-- Connection tracker bottom sheet fragment string -->
     <string name="ctbs_app_info_not_available_toast" translatable="true">App settings page not found</string>
     <string name="ctbs_app_other_apps" translatable="true">%1$s + %2$s other app(s)</string>
-    <string name="ctbs_block_other_apps" translatable="true">Rules applied for %1$s will also be applicable for %2$s other apps</string>
+    <string name="ctbs_block_other_apps" translatable="true">Apply this change to %1$s and %2$s more?</string>
     <string name="ctbs_dialog_negative_btn" translatable="true">Go back</string>
     <!-- DNS Log fragment -->
 

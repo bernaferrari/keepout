@@ -186,12 +186,12 @@ private fun EntryProviderScope<NavKey>.rethinkPreviewFirewallEntries(nav: Rethin
             DemoFirewallAppListScreen(
                 modifier = Modifier.fillMaxSize(),
                 onBack = nav::popBackStack,
-                onAppInfo = { app -> nav.push(RethinkRoute.AppInfo(app.uid)) },
+                onAppInfo = { app -> nav.push(RethinkRoute.AppInfo(app.uid, app.packageName)) },
             )
         }
     }
     entry<RethinkRoute.AppInfo> { key ->
-        val app = demoFirewallApps.firstOrNull { it.uid == key.uid }
+        val app = demoFirewallApps.firstOrNull { it.uid == key.uid && (key.packageName == null || key.packageName == it.packageName) }
         run {
             DemoAppInfoScreen(Modifier.fillMaxSize(), app, nav::popBackStack)
         }

@@ -509,7 +509,8 @@ class ConnectionMonitor(private val context: Context, private val networkListene
         val activeSsid: String?,
         var lastUpdated: Long,
         val dnsServers: Map<InetAddress, Network>,
-        var vpnLockdown: Boolean = false
+        var vpnLockdown: Boolean = false,
+        val activeCapabilities: NetworkCapabilities? = null,
     )
 
     data class IpsAndUrlToProbe(

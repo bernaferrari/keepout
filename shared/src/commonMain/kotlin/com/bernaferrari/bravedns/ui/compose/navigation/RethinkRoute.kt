@@ -76,7 +76,7 @@ sealed interface RethinkRoute : NavKey {
     @Serializable data object RpnAccount : RethinkRoute
     @Serializable data object RpnSettings : RethinkRoute
     @Serializable data object Checkout : RethinkRoute
-    @Serializable data class AppInfo(val uid: Int) : RethinkRoute
+    @Serializable data class AppInfo(val uid: Int, val packageName: String? = null) : RethinkRoute
     @Serializable data class DetailedStatistics(val typeId: Int, val timeCategory: Int) : RethinkRoute
     @Serializable data class DomainConnections(
         val typeId: Int,

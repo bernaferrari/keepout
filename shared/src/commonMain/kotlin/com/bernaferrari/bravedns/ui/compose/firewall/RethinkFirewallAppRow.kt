@@ -167,7 +167,7 @@ private fun RethinkFirewallAppRow(
     val checked = selected == true
     val containerColor = when {
         checked -> MaterialTheme.colorScheme.secondaryContainer
-        selected == null && LocalSelectedFirewallAppUid.current == app.uid -> MaterialTheme.colorScheme.secondaryContainer
+        selected == null && LocalSelectedFirewallAppId.current == app.id -> MaterialTheme.colorScheme.secondaryContainer
         else -> MaterialTheme.colorScheme.surfaceContainerLow
     }
     Surface(

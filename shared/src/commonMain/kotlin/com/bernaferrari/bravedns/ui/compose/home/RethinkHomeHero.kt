@@ -104,13 +104,11 @@ private data class HeroColors(val container: Color, val content: Color, val mark
 private fun heroColors(state: ProtectionVisualState): HeroColors {
     val scheme = MaterialTheme.colorScheme
     val motion = LocalRethinkMotion.current
-    // The brand palette keeps primaryContainer at the seed's own bright tone in dark theme too; the
-    // secondary container is the same hue at a dark tone, so the hero dims with the rest of the UI.
-    val dark = scheme.surface.luminance() < 0.5f
-    val heroContainer = if (dark) scheme.secondaryContainer else scheme.primaryContainer
-    val onHeroContainer = if (dark) scheme.onSecondaryContainer else scheme.onPrimaryContainer
     val target = when (state) {
-        ProtectionVisualState.Protected -> HeroColors(heroContainer, onHeroContainer, scheme.primary, scheme.onPrimary, onHeroContainer.copy(alpha = 0.12f))
+        ProtectionVisualState.Protected -> HeroColors(
+            scheme.surfaceContainerLow, scheme.onSurface, scheme.primary, scheme.onPrimary,
+            scheme.primary.copy(alpha = 0.12f),
+        )
         ProtectionVisualState.Recovering -> HeroColors(scheme.errorContainer, scheme.onErrorContainer, scheme.error, scheme.onError, scheme.onErrorContainer.copy(alpha = 0.12f))
         // Paused is neutral, like off, so Resume (the call to action) carries the colour.
         ProtectionVisualState.Paused -> HeroColors(scheme.surfaceContainerHigh, scheme.onSurface, scheme.secondaryContainer, scheme.onSecondaryContainer, scheme.outlineVariant.copy(alpha = 0.5f))

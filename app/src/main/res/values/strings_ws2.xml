@@ -98,4 +98,5 @@
         <item quantity="one">%d IP</item>
         <item quantity="other">%d IPs</item>
     </plurals>
+    <string name="log_kind_connection">Connection</string>
 </resources>

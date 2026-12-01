@@ -121,6 +121,7 @@ fun connectionLogModel(ct: ConnectionTracker): RethinkLogRowModel {
         // No package (kernel, unknown uid): the row draws its verdict-tinted placeholder.
         icon = packageName?.let { pkg -> { _ -> AppIcon(pkg, size = Dp.Unspecified) } },
         kind = RethinkLogKind.Network,
+        kindLabel = stringResource(R.string.log_kind_connection),
         reason = ruleTitle.takeIf { ct.isBlocked },
         endpoint = endpointOf(ct),
         facts = facts,

@@ -487,6 +487,18 @@ class ConnectionFirewallTest {
         assertEquals(FirewallRuleset.RULE16, firewall.evaluate(paused).rule)
     }
 
+    @Test
+    fun `per-app network rules follow the transport regardless of its cost`() {
+        val wifiRule = appSnapshot(connectionStatus = FirewallManager.ConnectionStatus.UNMETERED)
+        val mobileRule = appSnapshot(connectionStatus = FirewallManager.ConnectionStatus.METERED)
+        val meteredWifi = wifiUnmetered().copy(isActiveNetworkMetered = true)
+        val unmeteredMobile = cellularMetered().copy(isActiveNetworkMetered = false)
+        assertTrue(evaluate(app = wifiRule, network = meteredWifi).blocked)
+        assertFalse(evaluate(app = mobileRule, network = meteredWifi).blocked)
+        assertTrue(evaluate(app = mobileRule, network = unmeteredMobile).blocked)
+        assertFalse(evaluate(app = wifiRule, network = unmeteredMobile).blocked)
+    }
+
     private fun evaluate(
         destPort: Int = 443,
         protocol: Int = Protocol.TCP.protocolType,
@@ -539,7 +551,8 @@ class ConnectionFirewallTest {
             debugConnInfo = "conn",
             app = app,
             flags = flags,
-            network = network
+            network = network,
+            canUseTransport = { (it == AppNetworkTransport.Mobile) == network.isActiveNetworkCellular }
         )
     }
 
