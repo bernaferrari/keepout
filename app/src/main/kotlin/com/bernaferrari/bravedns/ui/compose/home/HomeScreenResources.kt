@@ -19,8 +19,8 @@ internal fun HomeScreenUiState.toCommonUiState() = RethinkHomeUiState(
     isVpnActive = isVpnActive,
     networkLogsCount = networkLogsCount,
     dnsLogsCount = dnsLogsCount,
-    protectionStatus = protectionStatusLabel(protectionStatus),
-    isProtectionFailing = isProtectionFailing,
+    protectionStatus = if (dnsDegraded) stringResource(R.string.home_dns_degraded) else protectionStatusLabel(protectionStatus),
+    isProtectionFailing = isProtectionFailing || dnsDegraded,
     logsEnabled = logsEnabled,
     allowedToday = allowedToday,
     blockedToday = blockedToday,
@@ -43,6 +43,10 @@ internal fun HomeScreenUiState.toCommonUiState() = RethinkHomeUiState(
     pauseTimed = pauseRemainingMillis > 0,
     pauseCanShorten = canShortenPause(pauseRemainingMillis),
 )
+
+private val HomeScreenUiState.dnsDegraded: Boolean
+    get() = protectionStatus == HomeProtectionStatus.Protected &&
+        (health == HomeHealthIssue.DnsFailing || health == HomeHealthIssue.PrivateDnsOverride)
 
 @Composable
 private fun HomeScreenUiState.dnsLine(): String {

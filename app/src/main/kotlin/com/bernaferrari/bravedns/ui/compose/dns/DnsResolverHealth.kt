@@ -26,8 +26,8 @@ internal fun classifyResolverStatus(status: Int?): DnsResolverStatus {
     return when (Transaction.Status.fromId(status)) {
         Transaction.Status.START,
         Transaction.Status.COMPLETE,
-        Transaction.Status.SEND_FAIL,
         Transaction.Status.BAD_QUERY -> DnsResolverStatus.InUse
+        Transaction.Status.SEND_FAIL,
         Transaction.Status.TRANSPORT_ERROR,
         Transaction.Status.NO_RESPONSE,
         Transaction.Status.BAD_RESPONSE,

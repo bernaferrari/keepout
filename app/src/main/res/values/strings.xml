@@ -16,6 +16,7 @@
     <string name="home_network_protection">Network protection</string>
     <string name="home_live">Live</string>
     <string name="home_offline">Off</string>
+    <string name="home_dns_degraded">DNS filtering limited</string>
     <string name="home_reconnecting">Reconnecting</string>
 
     <string name="accessibility_service_description" translatable="true">Keepout uses the accessibility service to detect and firewall background apps. Keepout doesn\'t collect or sell any information.</string>

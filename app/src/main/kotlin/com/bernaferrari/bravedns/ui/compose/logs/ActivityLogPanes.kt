@@ -218,10 +218,10 @@ private fun LogsAdaptiveLayout(
 
 private const val LIST_PANE_WEIGHT = 1.15f
 
-/** The selected entry if it is loaded, else the newest one, so the pane is never empty by default. */
+/** Default to the newest entry until the user explicitly picks one. */
 private fun <T : Any, K> LazyPagingItems<T>.loadedOrFirst(selectedId: K?, id: (T) -> K): T? {
     val loaded = itemSnapshotList.items
-    return loaded.firstOrNull { selectedId != null && id(it) == selectedId } ?: loaded.firstOrNull()
+    return if (selectedId == null) loaded.firstOrNull() else loaded.firstOrNull { id(it) == selectedId }
 }
 
 private fun <T : Any, K> LazyPagingItems<T>.firstLoadedId(id: (T) -> K): K? =

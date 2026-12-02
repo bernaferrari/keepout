@@ -87,7 +87,7 @@ internal class ConnectionSheetFixes(
         val name = target.domain
         if (name == null || !current.blockingDomainRule(fix.universal)) {
             // Only a wildcard matched (or no exact name): the rule lives in the list.
-            return links.openRules(owner, RethinkRulesTab.DOMAIN, request.domain.orEmpty())
+            return links.openRules(owner, RethinkRulesTab.DOMAIN, "")
         }
         return writeAction(
             fix = fix,
@@ -104,7 +104,7 @@ internal class ConnectionSheetFixes(
         val address = target.ip
         val port = current.blockingIpRulePort(fix.universal)
         if (address == null || port == null) {
-            return links.openRules(owner, RethinkRulesTab.IP, request.ipAddress.orEmpty())
+            return links.openRules(owner, RethinkRulesTab.IP, "")
         }
         return writeAction(
             fix = fix,

@@ -213,7 +213,7 @@ fun RethinkHomeScreen(
                         enter = if (reducedMotion) EnterTransition.None else fadeIn() + scaleIn(initialScale = 0.9f),
                         exit = if (reducedMotion) ExitTransition.None else fadeOut() + scaleOut(targetScale = 0.9f),
                     ) {
-                        HomeStatus(strings, visualState, Modifier.padding(end = SharedDimensions.spacingMd))
+                        HomeStatus(strings, visualState, uiState.protectionStatus, Modifier.padding(end = SharedDimensions.spacingMd))
                     }
                 },
             )
@@ -259,9 +259,8 @@ fun RethinkHomeScreen(
                             ),
                         verticalArrangement = Arrangement.spacedBy(SharedDimensions.spacingXl),
                     ) {
-                        // The banner sits above the hero, so "Protected" never reads without it.
-                        banner?.let { HealthBanner(it) }
                         hero(Modifier.fillMaxWidth())
+                        banner?.let { HealthBanner(it) }
                         card?.let { HomeCard(it) }
                         activity()
                     }
@@ -272,11 +271,11 @@ fun RethinkHomeScreen(
 }
 
 @Composable
-private fun HomeStatus(strings: RethinkHomeStrings, state: ProtectionVisualState, modifier: Modifier = Modifier) {
+private fun HomeStatus(strings: RethinkHomeStrings, state: ProtectionVisualState, status: String, modifier: Modifier = Modifier) {
     RethinkPill(
         text = when (state) {
             ProtectionVisualState.Protected -> strings.live
-            ProtectionVisualState.Recovering -> strings.reconnecting
+            ProtectionVisualState.Recovering -> status.ifBlank { strings.reconnecting }
             ProtectionVisualState.Paused -> strings.paused
             ProtectionVisualState.Off -> strings.offline
         },

@@ -159,6 +159,8 @@ internal fun ProtectionHero(
             val dnsLine = uiState.dnsLine.ifBlank { uiState.dnsName }
             if (state != ProtectionVisualState.Off && dnsLine.isNotBlank()) {
                 HeroDnsLine(dnsLine, colors.content, strings.openDns, onDnsClick)
+            } else if (uiState.isVpnActive && !uiState.isPaused) {
+                Spacer(Modifier.height(SharedDimensions.touchTargetMin))
             } else {
                 Spacer(Modifier.height(SharedDimensions.spacingSm))
             }

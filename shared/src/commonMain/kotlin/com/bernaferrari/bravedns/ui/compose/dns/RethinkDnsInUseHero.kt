@@ -38,7 +38,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -124,19 +123,11 @@ private fun DnsResolverStatus.title(strings: RethinkDnsSettingsStrings): String 
     DnsResolverStatus.Unreachable -> strings.unreachable
 }
 
-/**
- * The brand palette keeps primaryContainer at the seed's bright tone in dark theme too; the
- * secondary container is the same hue at a dark tone, so the hero dims with the rest of the UI.
- */
 @Composable
 private fun dnsHeroColors(failing: Boolean): Pair<Color, Color> {
     val scheme = MaterialTheme.colorScheme
-    val dark = scheme.surface.luminance() < 0.5f
-    return when {
-        failing -> scheme.errorContainer to scheme.onErrorContainer
-        dark -> scheme.secondaryContainer.copy(alpha = .78f) to scheme.onSecondaryContainer
-        else -> scheme.primaryContainer.copy(alpha = .78f) to scheme.onPrimaryContainer
-    }
+    return if (failing) scheme.errorContainer to scheme.onErrorContainer
+    else scheme.surfaceContainerHigh to scheme.onSurface
 }
 
 /**

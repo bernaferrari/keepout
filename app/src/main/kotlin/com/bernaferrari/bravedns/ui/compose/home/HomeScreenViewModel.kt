@@ -11,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flatMapLatest
@@ -41,7 +42,8 @@ class HomeScreenViewModel(
     private val dnsLogRepository: DnsLogRepository,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(HomeScreenUiState(logsEnabled = persistentState.logsEnabled))
+    private val presentation = MutableStateFlow(currentPresentation())
+    private val _uiState = MutableStateFlow(HomeScreenUiState(logsEnabled = persistentState.logsEnabled).withVpn(presentation.value))
     val uiState: StateFlow<HomeScreenUiState> = _uiState.asStateFlow()
 
     /** Device facts the Activity reads on start and resume (always-on, Private DNS, notifications). */
@@ -53,6 +55,12 @@ class HomeScreenViewModel(
     private val dnsStatus = MutableStateFlow(DnsResolverStatus.Configured)
 
     init {
+        viewModelScope.launch {
+            presentation.collectLatest { value ->
+                if (_uiState.value.isVpnActive && value.status in TRANSIENT_STATUSES) delay(STATUS_GRACE_MILLIS)
+                _uiState.update { it.withVpn(value) }
+            }
+        }
         observeVpnState()
         observeLogsCount()
         observeLastDay()
@@ -138,6 +146,8 @@ class HomeScreenViewModel(
     private companion object {
         const val DAY_MILLIS = 24 * 60 * 60 * 1000L
         const val WINDOW_STEP_MILLIS = 5 * 60 * 1000L
+        const val STATUS_GRACE_MILLIS = 350L
+        val TRANSIENT_STATUSES = setOf(HomeProtectionStatus.Waiting, HomeProtectionStatus.Failing, HomeProtectionStatus.NoNetwork)
         const val DNS_POLL_MILLIS = 5_000L
         val DNS_KEYS = setOf("connected_dns_name", "dns_type")
     }
@@ -171,21 +181,13 @@ class HomeScreenViewModel(
     }
 
     fun syncDnsStatus() {
+        presentation.value = currentPresentation()
         viewModelScope.launch {
-            val presentation = homeVpnPresentation(
-                VpnController.state(),
-                VpnController.sessionActive.value,
-                VpnController.isUnderlyingVpnNetworkEmpty(),
-            )
             val (dnsName, keepoutDns) = withContext(Dispatchers.IO) {
                 persistentState.connectedDnsName to appConfig.isRethinkDnsConnected()
             }
             _uiState.update {
                 it.copy(
-                    isVpnActive = presentation.active,
-                    protectionStatus = presentation.status,
-                    isProtectionFailing = presentation.failing,
-                    isPaused = presentation.status == HomeProtectionStatus.Paused,
                     dnsName = dnsName,
                     dnsIsKeepout = keepoutDns,
                 )
@@ -193,3 +195,14 @@ class HomeScreenViewModel(
         }
     }
 }
+
+private fun HomeScreenUiState.withVpn(value: HomeVpnPresentation) = copy(
+    isVpnActive = value.active,
+    protectionStatus = value.status,
+    isProtectionFailing = value.failing,
+    isPaused = value.status == HomeProtectionStatus.Paused,
+)
+
+private fun currentPresentation() = homeVpnPresentation(
+    VpnController.state(), VpnController.sessionActive.value, VpnController.isUnderlyingVpnNetworkEmpty(),
+)

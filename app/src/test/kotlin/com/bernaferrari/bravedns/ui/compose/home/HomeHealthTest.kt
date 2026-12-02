@@ -58,6 +58,7 @@ class HomeHealthTest {
     @Test fun missingPreferredTransportAndServerErrorsCountAsFailing() {
         assertEquals(DnsResolverStatus.UsingFallback, classifyResolverStatus(null))
         listOf(
+            Transaction.Status.SEND_FAIL,
             Transaction.Status.TRANSPORT_ERROR,
             Transaction.Status.NO_RESPONSE,
             Transaction.Status.BAD_RESPONSE,
@@ -66,11 +67,10 @@ class HomeHealthTest {
         ).forEach { assertEquals(it.name, DnsResolverStatus.Unreachable, classifyResolverStatus(it.id)) }
     }
 
-    @Test fun workingNoInternetAndBadQueriesAreNotAResolverFailure() {
+    @Test fun workingAndBadQueriesAreNotAResolverFailure() {
         listOf(
             Transaction.Status.START,
             Transaction.Status.COMPLETE,
-            Transaction.Status.SEND_FAIL,
             Transaction.Status.BAD_QUERY,
         ).forEach { assertEquals(it.name, DnsResolverStatus.InUse, classifyResolverStatus(it.id)) }
     }
