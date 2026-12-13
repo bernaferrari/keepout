@@ -5,7 +5,6 @@
     <string name="title_settings">सेटिंग्स</string>
     <string name="txt_home">घर</string>
     <string name="accessibility_service_description">रीथिंक बैकग्राउंड एप्लीकेशन का पता लगाने और फ़ायरवॉल करने के लिए एक्सेसिबिलिटी सेवा का उपयोग करता है। रीथिंक कोई भी जानकारी एकत्र या बेचता नहीं है।</string>
-    <string name="slide_2_desc">रीथिंक नेटवर्क गतिविधि की निगरानी करने, इंटरनेट सेंसरशिप को बायपास करने, और आपके एंड्रॉइड डिवाइस पर ऐप्स फ़ायरवॉल करने का सबसे आसान तरीका है।</string>
     <string name="rdns_plus">आरडीएनएस प्लस</string>
     <string name="allow">अनुमति दें</string>
     <string name="block">ब्लॉक करें</string>
@@ -234,7 +233,6 @@
     <string name="hs_biometeric_title" translatable="true">रीथिंक अनलॉक करें</string>
     <string name="hs_biometeric_desc" translatable="true">रीथिंक अनलॉक करने के लिए बायोमेट्रिक सत्यापन इस्तेमाल करें</string>
     <string name="hs_biometeric_error" translatable="true">बायोमेट्रिक प्रमाणीकरण त्रुटि</string>
-    <string name="dc_dns_website_desc" translatable="true">duckduckgo.com और nextdns.io से वेबसाइट आइकन प्राप्त करता है। डिस्क स्थान में 350 एमबी तक की खपत करता है</string>
     <string name="dc_dns_leaks_desc" translatable="true">सक्षम होने पर, रीथिंक पोर्ट 53 पर सभी पैकेटों को पकड़ता है और इसे उपयोगकर्ता-सेट डीएनएस एंडपॉइंट पर फोरवर्ड करता है</string>
     <string name="dc_check_update_heading" translatable="true">ब्लॉकलिस्ट अपडेट पर संकेत दे</string>
     <string name="about_mail_to" translatable="true">hello@celzero.com</string>
@@ -620,7 +618,6 @@
         <item quantity="other">%d लुकअप DNS पर ही रोके गए</item>
     </plurals>
     <string name="home_stopped_most">सबसे ज़्यादा रोके गए</string>
-    <string name="home_nothing_stopped">पिछले 24 घंटों में कुछ भी ब्लॉक नहीं हुआ।</string>
     <string name="home_see_statistics">आँकड़े</string>
     <string name="log_detail_protocol">प्रोटोकॉल</string>
     <string name="log_detail_country">देश</string>

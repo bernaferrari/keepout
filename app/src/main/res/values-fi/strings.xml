@@ -48,7 +48,6 @@
     <string name="lbl_status" translatable="true">Tila</string>
     <string name="lbl_starting" translatable="true">Käynnistetään</string>
     <string name="lbl_overall" translatable="true">Kaiken kaikkiaan</string>
-    <string name="slide_2_desc" translatable="true">Keepout on helpoin tapa seurata verkkotoimintaa, ohittaa Internet-sensuuri ja asettaa palomuuri Android-laitteesi sovelluksille.</string>
     <string name="lbl_action_required" translatable="true">Vaatii toimenpide</string>
     <string name="lbl_listen_port" translatable="true">Kuunteluportti</string>
     <string name="lbl_mtu" translatable="true">MTU</string>
@@ -108,7 +107,6 @@
         <item quantity="other">%d hakua pysäytetty jo DNS:ssä</item>
     </plurals>
     <string name="home_stopped_most">Eniten pysäytetty</string>
-    <string name="home_nothing_stopped">Mitään ei ole estetty viimeisen 24 tunnin aikana.</string>
     <string name="home_see_statistics">Tilastot</string>
     <string name="log_detail_protocol">Protokolla</string>
     <string name="log_detail_country">Maa</string>

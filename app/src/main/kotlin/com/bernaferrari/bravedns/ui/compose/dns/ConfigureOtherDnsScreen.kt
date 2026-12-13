@@ -46,7 +46,8 @@ import com.bernaferrari.bravedns.database.DnsProxyEndpoint
 import com.bernaferrari.bravedns.database.DoHEndpoint
 import com.bernaferrari.bravedns.database.DoTEndpoint
 import com.bernaferrari.bravedns.database.ODoHEndpoint
-import com.bernaferrari.bravedns.service.FirewallManager
+import com.bernaferrari.bravedns.ui.compose.settings.ProxyDialogAppOption
+import com.bernaferrari.bravedns.ui.compose.settings.buildProxyDialogAppOptions
 import com.bernaferrari.bravedns.service.PersistentState
 import com.bernaferrari.bravedns.service.VpnController
 import com.bernaferrari.bravedns.util.UIUtils
@@ -313,16 +314,12 @@ private fun AddDotDialog(appConfig: AppConfig, scope: CoroutineScope, onDismiss:
 private fun AddDnsProxyDialog(appConfig: AppConfig, persistentState: PersistentState, scope: CoroutineScope, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val defaultAppName = stringResource(R.string.settings_app_list_default_app)
-    val loaded by produceState<Pair<List<String>, Int>?>(null) {
+    val loaded by produceState<Pair<List<ProxyDialogAppOption>, Int>?>(null, defaultAppName) {
         value = withContext(Dispatchers.IO) {
-            val list: MutableList<String> = ArrayList()
-            list.add(defaultAppName)
-            list.addAll(FirewallManager.getAllAppNamesSortedByVpnPermission(context))
-            list to appConfig.getDnsProxyCount().plus(1)
+            buildProxyDialogAppOptions(context, defaultAppName) to appConfig.getDnsProxyCount().plus(1)
         }
     }
-    val (appNames, nextIndex) = loaded ?: return
-    if (appNames.isEmpty()) return
+    val (apps, nextIndex) = loaded ?: return
 
     val invalidIpMessage = stringResource(R.string.cd_dns_proxy_error_text_1)
     val invalidPortMessage = stringResource(R.string.cd_dns_proxy_error_text_3)
@@ -330,7 +327,7 @@ private fun AddDnsProxyDialog(appConfig: AppConfig, persistentState: PersistentS
     val mode = stringResource(R.string.cd_dns_proxy_mode_external)
     RethinkEndpointEditorDialog(onDismiss = onDismiss) {
         RethinkDnsProxyEndpointEditor(
-            appNames = appNames,
+            apps = apps,
             defaultName = String.format(stringResource(R.string.cd_custom_dns_proxy_name), nextIndex.toString()),
             defaultIpAddress = stringResource(R.string.cd_custom_dns_proxy_default_ip),
             initialExcludeApps = !persistentState.excludeAppsInProxy,
@@ -352,7 +349,7 @@ private fun AddDnsProxyDialog(appConfig: AppConfig, persistentState: PersistentS
                 if (ipAddresses.isEmpty()) return@proxySubmit invalidIpMessage
                 val invalidIps = ipAddresses.filterNot { IPAddressString(it).isIPAddress }
                 if (invalidIps.isNotEmpty()) return@proxySubmit "$invalidIpMessage: ${invalidIps.joinToString(", ")}"
-                val port = input.port.toIntOrNull() ?: return@proxySubmit invalidPortMessage
+                val port = input.port.toIntOrNull()?.takeIf { it in 1..65535 } ?: return@proxySubmit invalidPortMessage
                 if (ipAddresses.any { Utilities.isLanIpv4(it) && !Utilities.isValidLocalPort(port) }) {
                     return@proxySubmit invalidLanPortMessage
                 }
@@ -361,11 +358,9 @@ private fun AddDnsProxyDialog(appConfig: AppConfig, persistentState: PersistentS
                         appConfig = appConfig,
                         mode = mode,
                         name = input.name,
-                        appName = input.appName,
+                        packageName = input.packageName,
                         ip = ipAddresses.joinToString(","),
                         port = port,
-                        defaultApp = appNames.firstOrNull().orEmpty(),
-                        isInternalMode = false,
                     )
                 }
                 persistentState.excludeAppsInProxy = !input.excludeApps
@@ -550,28 +545,13 @@ private suspend fun insertDNSProxyEndpointDB(
     appConfig: AppConfig,
     mode: String,
     name: String,
-    appName: String?,
+    packageName: String,
     ip: String,
     port: Int,
-    defaultApp: String,
-    isInternalMode: Boolean
 ) {
-    if (appName == null) return
-
-    val packageName = if (appName == defaultApp) {
-        ""
-    } else {
-        FirewallManager.getPackageNameByAppName(appName) ?: ""
-    }
-    var proxyName = name
-    if (proxyName.isBlank()) {
-        proxyName = if (isInternalMode) {
-            appName
-        } else ip
-    }
     val endpoint = DnsProxyEndpoint(
         id = 0,
-        proxyName,
+        name.ifBlank { ip },
         mode,
         packageName,
         ip,

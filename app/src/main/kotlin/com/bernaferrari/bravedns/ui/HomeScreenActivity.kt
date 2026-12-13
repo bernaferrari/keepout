@@ -126,7 +126,6 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
-import java.util.concurrent.TimeUnit
 
 class HomeScreenActivity : FragmentActivity() {
     private val persistentState by inject<PersistentState>()
@@ -565,7 +564,7 @@ class HomeScreenActivity : FragmentActivity() {
 
     private val homeProtectionActions by lazy {
         HomeProtectionActions(
-            onStartStop = { handleMainScreenBtnClickEvent() },
+            onStartStop = ::handleVpnActivation,
             onTurnOnFromWelcome = { turnOnFromWelcome() },
             onPause = { duration -> pauseFromHome(duration) },
             onResume = { VpnController.resumeApp() },
@@ -578,11 +577,6 @@ class HomeScreenActivity : FragmentActivity() {
             },
             onAdjustPause = { adjustment -> adjustPause(adjustment, VpnControllerPauseControls) },
         )
-    }
-
-    private fun handleMainScreenBtnClickEvent() {
-        Utilities.delay(TimeUnit.MILLISECONDS.toMillis(500L), lifecycleScope) { }
-        handleVpnActivation()
     }
 
     /** Welcome's "Turn on protection": the same start as Home's, never a stop. */

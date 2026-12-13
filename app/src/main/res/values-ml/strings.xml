@@ -44,7 +44,6 @@
         <item quantity="other">%d ലുക്കപ്പുകൾ DNS-ൽ തന്നെ തടഞ്ഞു</item>
     </plurals>
     <string name="home_stopped_most">ഏറ്റവുമധികം തടഞ്ഞത്</string>
-    <string name="home_nothing_stopped">കഴിഞ്ഞ 24 മണിക്കൂറിൽ ഒന്നും തടഞ്ഞിട്ടില്ല.</string>
     <string name="home_see_statistics">സ്ഥിതിവിവരക്കണക്കുകൾ</string>
     <string name="log_detail_protocol">പ്രോട്ടോക്കോൾ</string>
     <string name="log_detail_country">രാജ്യം</string>

@@ -155,7 +155,6 @@
     <string name="settings_autostart_bootup_desc" translatable="true">A készülék bekapcsolásakor, indítsa el a Keepout alkalmazást, ha a leállítás előtt futott.</string>
     <string name="settings_http_proxy_error_text3" translatable="true">Hostnév üres</string>
     <string name="memory_notification_text">A Keepout alacsony memóriát észlel. Előfordulhat, hogy a rendszer műveletei korlátozottak lesznek.</string>
-    <string name="slide_2_desc" translatable="true">A Keepout a legkönnyebb módja a hálózati aktivitás figyelésének, az internetes cenzúra megkerülésének és az alkalmazások tűzfalának kezelésére Android eszközön.</string>
     <string name="allow" translatable="true">engedélyez</string>
     <string name="block" translatable="true">blokk</string>
     <string name="bypass_universal" translatable="true">univerzális megkerülés(bypass)</string>
@@ -246,7 +245,6 @@
     <string name="dc_entries" translatable="true">%1$s bejegyzések 🔗</string>
     <string name="dc_local_block_heading" translatable="true">Eszközön tárolt blokklisták</string>
     <string name="dc_dns_website_heading" translatable="true">Weboldal ikon megjelenítése a DNS-naplókban (kísérleti funkció)</string>
-    <string name="dc_dns_website_desc" translatable="true">Weboldal ikonokat hív le a nextdns.com és a duckduckgo.com oldalról. Legfeljebb 350 MB lemezterületet foglal el</string>
     <string name="dc_dns_leaks_heading" translatable="true">DNS-szivárgások megakadályozása</string>
     <string name="dc_dns_leaks_desc" translatable="true">Amikor ez a funkció engedélyezve van, a Keepout minden, 53-as porton érkező csomagot rögzít, és azokat az Ön által beállított DNS-végpontra továbbítja</string>
     <string name="dc_check_update_heading" translatable="true">Prompt a blokklista frissítésekre</string>
@@ -677,7 +675,6 @@
         <item quantity="other">%d lekérés megállítva a DNS-nél</item>
     </plurals>
     <string name="home_stopped_most">Legtöbbet blokkolt</string>
-    <string name="home_nothing_stopped">Az elmúlt 24 órában semmi sem lett blokkolva.</string>
     <string name="home_see_statistics">Statisztika</string>
     <string name="log_detail_protocol">Protokoll</string>
     <string name="log_detail_country">Ország</string>

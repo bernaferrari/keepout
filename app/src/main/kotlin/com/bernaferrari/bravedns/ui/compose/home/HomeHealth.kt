@@ -32,7 +32,7 @@ data class HomeEnvironment(
     val canAskForNotifications: Boolean = false,
 )
 
-/** The first-run and follow-up cards under the hero; at most one shows. */
+/** The first-run and follow-up cards after the activity summary; at most one shows. */
 enum class HomeCard { Protected, Notifications }
 
 internal fun homeHealthIssue(

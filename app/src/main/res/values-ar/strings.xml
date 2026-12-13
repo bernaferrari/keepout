@@ -175,7 +175,6 @@
     <string name="settings_theme_heading">المظهر</string>
     <string name="settings_theme_dialog_themes_2">إضاءة</string>
     <string name="lbl_proceed">متابعة</string>
-    <string name="dc_dns_website_desc">يجلب ايقونات مواقع الويب من  nextdns.io  و  duckduckgo.com . يستهلك ما يصل إلى 350 ميغابايت في مساحة القرص</string>
     <string name="cd_dns_proxy_mode_external">خارجي</string>
     <string name="cd_dns_crypt_resolver_heading">محلل</string>
     <string name="univ_accessibility_dialog_positive">السماح</string>
@@ -367,7 +366,6 @@
     <string name="notification_content" description="Indicates what will happen if the user taps the notification.">انقر لتغيير إعداد الحماية</string>
     <string name="status_no_internet">لا يوجد إنترنت</string>
     <string name="orbot_bs_status_1">إعادة توجيه %1$s اتصالات إلى Orbot.</string>
-    <string name="slide_2_desc">تطبيق Keepout هو أسهل طريقة لمراقبة نشاط الشبكة، وتجاوز الرقابة على الإنترنت، وتطبيقات جدار الحماية على جهازك الأندرويد.</string>
     <string name="rdns_plus">RDNS Plus</string>
     <string name="pause_mode_notification_title">متوقف مؤقتاً! سيستمر منع اتصال التطبيقات المحظورة.</string>
     <string name="dns_mode_notification_title">محمي! متصل بـ DNS السريع والآمن.</string>
@@ -610,7 +608,6 @@
         <item quantity="other">%d استعلام أُوقف عند DNS</item>
     </plurals>
     <string name="home_stopped_most">الأكثر حظرًا</string>
-    <string name="home_nothing_stopped">لم يُحظر أي شيء خلال آخر 24 ساعة.</string>
     <string name="home_see_statistics">الإحصائيات</string>
     <string name="log_detail_protocol">البروتوكول</string>
     <string name="log_detail_country">البلد</string>

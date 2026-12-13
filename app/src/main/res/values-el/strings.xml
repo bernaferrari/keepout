@@ -54,7 +54,6 @@
     <string name="lbl_private_key" translatable="true">Ιδιωτικό κλειδί</string>
     <string name="lbl_add" translatable="true">προσθήκη</string>
     <string name="lbl_day" translatable="true">ημέρα</string>
-    <string name="slide_2_desc" translatable="true">Το Keepout είναι ο ευκολότερος τρόπος για να παρακολουθείτε τη δραστηριότητα του δικτύου, παρακάμπτοντας τη λογοκρισία του Διαδικτύου, και τις εφαρμογές μεσω του τείχους προστασίας στην Android συσκευή σας.</string>
     <string name="dns_mode_notification_title" translatable="true">Προστατεύεσαι! Συνδεθήκατε με ενα γρήγορο και ασφαλές DNS.</string>
     <string name="bypass_dns_firewall" translatable="true">παράκαμψη dns &amp; τείχος προστασίας</string>
     <string name="hybrid_mode_notification_title" translatable="true">Προστατεύεσαι! Συνδεθήκατε με DNS + τείχος προστασίας.</string>
@@ -115,7 +114,6 @@
         <item quantity="other">%d αιτήματα σταμάτησαν στο DNS</item>
     </plurals>
     <string name="home_stopped_most">Μπλόκαραν περισσότερο</string>
-    <string name="home_nothing_stopped">Τίποτα δεν αποκλείστηκε τις τελευταίες 24 ώρες.</string>
     <string name="home_see_statistics">Στατιστικά</string>
     <string name="log_detail_protocol">Πρωτόκολλο</string>
     <string name="log_detail_country">Χώρα</string>

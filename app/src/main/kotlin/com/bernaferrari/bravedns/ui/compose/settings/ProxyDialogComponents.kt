@@ -26,12 +26,6 @@ import com.bernaferrari.bravedns.service.FirewallManager
 import com.bernaferrari.bravedns.ui.compose.common.AppIcon
 import com.bernaferrari.bravedns.ui.icons.MaterialSymbols
 
-internal data class ProxyDialogAppOption(
-    val packageName: String,
-    val label: String,
-    val iconLookupName: String = label
-)
-
 internal data class Socks5DialogState(
     val host: String,
     val port: String,
@@ -101,27 +95,5 @@ internal suspend fun buildProxyDialogAppOptions(
     context: android.content.Context,
     defaultApp: String
 ): List<ProxyDialogAppOption> {
-    val sortedApps = FirewallManager.getAllAppsSortedByVpnPermission(context)
-    val duplicateCountByName = sortedApps.groupingBy { it.appName }.eachCount()
-
-    return buildList {
-        add(ProxyDialogAppOption(packageName = "", label = defaultApp))
-        sortedApps.forEach { appInfo ->
-            val appName = appInfo.appName
-            val packageName = appInfo.packageName.orEmpty()
-            val label =
-                if (duplicateCountByName[appName] ?: 0 > 1 && packageName.isNotBlank()) {
-                    "$appName ($packageName)"
-                } else {
-                    appName
-                }
-            add(
-                ProxyDialogAppOption(
-                    packageName = packageName,
-                    label = label,
-                    iconLookupName = appName
-                )
-            )
-        }
-    }
+    return proxyAppOptions(FirewallManager.getAllAppsSortedByVpnPermission(context), defaultApp)
 }

@@ -58,7 +58,6 @@
         <item quantity="other">%d запыту спынена на ўзроўні DNS</item>
     </plurals>
     <string name="home_stopped_most">Найчасцей блакаваліся</string>
-    <string name="home_nothing_stopped">За апошнія 24 гадзіны нічога не заблакіравана.</string>
     <string name="home_see_statistics">Статыстыка</string>
     <string name="log_detail_protocol">Пратакол</string>
     <string name="log_detail_country">Краіна</string>

@@ -1413,94 +1413,39 @@ class BraveVPNService : VpnService(), ConnectionMonitor.NetworkListener, Bridge 
     }
 
     suspend fun onNetworkConnected(networks: ConnectionMonitor.UnderlyingNetworks, forceRestart: Boolean = false) {
-        val curnet = underlyingNetworks
-        val out = interestingNetworkChanges(curnet, networks)
-        val isRoutesChanged = hasRouteChangedInAutoMode(out)
-        val isBoundNetworksChanged = out.netChanged
-        val isMtuChanged = out.mtuChanged
-        val isSsidChanged = out.ssidChanged
+        val previous = underlyingNetworks
+        val changes = interestingNetworkChanges(previous, networks)
+        val update = changes.updateForConnection(appConfig.getInternetProtocol().isIPv46(), forceRestart)
         underlyingNetworks = networks
-        underlyingNetworks?.vpnLockdown = isLockdown()
+        networks.vpnLockdown = isLockdown()
 
-        // always reset the system dns server ip of the active network with the tunnel
-        vpnDnsTransportController.setNetworkAndDefaultDnsIfNeeded(isRoutesChanged || isBoundNetworksChanged)
+        vpnDnsTransportController.setNetworkAndDefaultDnsIfNeeded(update.resetDns)
+        val underlays = getUnderlays()
+        setUnderlyingNetworks(underlays)
+        tunUnderlyingNetworks = underlays?.joinToString()
 
-        val underlyingNws = getUnderlays()
-        setUnderlyingNetworks(underlyingNws)
-        tunUnderlyingNetworks = underlyingNws?.joinToString()
-        var ipv4Ssid = ""
-        var ipv6Ssid = ""
-        networks.ipv4Net.forEach {
-            ipv4Ssid = ipv4Ssid + it.network.networkHandle.toString() + "##" + (it.ssid ?: "")
-        }
-        networks.ipv6Net.forEach {
-            ipv6Ssid = ipv6Ssid + it.network.networkHandle.toString() + "##" + (it.ssid ?: "")
-        }
-
-        logd("getNetworkSSID - onNetworkConnected: active: ${networks.activeSsid}, v4: $ipv4Ssid, v6: $ipv6Ssid")
-        logd(
-            "underlays: ${underlyingNws?.joinToString()}, forceRestart? $forceRestart mtu? $isMtuChanged(o:${curnet?.minMtu}, n:${networks.minMtu}), tun: ${tunMtu()}; routes? $isRoutesChanged, bound-nws? $isBoundNetworksChanged, stall? ${persistentState.stallOnNoNetwork}, updatedTs: ${networks.lastUpdated}"
-        )
-
-        // restart vpn if the routes or when mtu changes
-        if (isMtuChanged || isRoutesChanged || forceRestart) {
-            Logger.i(LOG_TAG_VPN, "$TAG; mtu/routes/force-restart,  restart vpn")
+        // Keep network names and device addresses out of persistent diagnostics.
+        logd("underlays: v4=${networks.ipv4Net.size}, v6=${networks.ipv6Net.size}, $changes, $update")
+        if (update.restartTunnel) {
             ioCtx("nwConnect") {
-                var reason = "mtu: ${curnet?.minMtu}/${networks.minMtu}, "
-                reason += "r: $isRoutesChanged, "
-                reason += "nws: ${curnet?.ipv4Net?.size}/${curnet?.ipv6Net?.size} > new: ${networks.ipv4Net.size}/${networks.ipv6Net.size} ($isBoundNetworksChanged), "
-                reason += "force: $forceRestart, lock: ${curnet?.vpnLockdown}/${networks.vpnLockdown}, "
-                reason += "nwConnect, $reason"
-                vpnRestartTrigger.value = reason
+                vpnRestartTrigger.value = "nwConnect: mtu=${previous?.minMtu}/${networks.minMtu}, " +
+                    "force=$forceRestart, $changes, updated=${networks.lastUpdated}"
             }
         } else {
-            // update the network mtu even though no restart is needed
-            // can set multiple times, no issues
             vpnAdapter?.setLinkMtu(mtu())
         }
 
-        // now the proxy need to be either paused/resumed/refreshed/readded
-        // so no need to check for isRoutesChanged, even though the routes are same,
-        // the bound networks have changed, so either of the above operations are needed
-        // case: wireguard in mobile-only mode & ssid change in wifi for ssidEnabled wgs
-        if (isBoundNetworksChanged || isSsidChanged) {
-            // Workaround for WireGuard connection issues after network change
-            // WireGuard may fail to connect to the server when the network changes.
-            Logger.i(LOG_TAG_VPN, "$TAG ssid/bound-nws changed, refresh wg if needed")
-            refreshOrPauseOrResumeOrReAddProxies() // takes care of adding the proxies if missing in tun
-            eventLogger.logLow(EventType.PROXY_REFRESH, "refresh/pause/resume/readd proxies",
-                EventSource.SERVICE, userAction = false, "nwChange, $isBoundNetworksChanged, $isSsidChanged, ssid: ${networks.activeSsid}, refresh/pause/resume/readd proxies")
-        }
-
-        underlyingNetworks?.ipv4Net?.forEach {
-            it.linkProperties?.linkAddresses?.forEach { ips ->
-                Logger.i(
-                    LOG_TAG_VPN,
-                    "IPv4 link Address: ${ips.address.hostAddress}, prefix: ${ips.prefixLength}, flags: ${ips.flags}, scope: ${ips.scope}, all: $ips"
-                )
-            }
-        }
-
-        underlyingNetworks?.ipv6Net?.forEach {
-            it.linkProperties?.linkAddresses?.forEach { ips ->
-                Logger.i(
-                    LOG_TAG_VPN,
-                    "IPv6 link Address: ${ips.address.hostAddress}, prefix: ${ips.prefixLength}, flags: ${ips.flags}, scope: ${ips.scope}, all: $ips"
-                )
-            }
+        if (update.refreshProxies) {
+            refreshOrPauseOrResumeOrReAddProxies()
+            eventLogger.logLow(
+                EventType.PROXY_REFRESH, "refresh proxies after network change",
+                EventSource.SERVICE, userAction = false, details = "network=${changes.netChanged}, ssidChanged=${changes.ssidChanged}"
+            )
         }
     }
 
     fun tunMtu(): Int {
         return vpnAdapter?.tunMtu() ?: 0
-    }
-
-    private fun hasRouteChangedInAutoMode(out: NetworkChanges): Boolean {
-        // no need to check for routes if the app is not set in auto mode
-        if (!appConfig.getInternetProtocol().isIPv46()) {
-            return false
-        }
-        return out.routesChanged
     }
 
     data class NetworkChanges(
@@ -1538,12 +1483,12 @@ class BraveVPNService : VpnService(), ConnectionMonitor.NetworkListener, Bridge 
 
     private fun interestingNetworkChanges(
         old: ConnectionMonitor.UnderlyingNetworks? = underlyingNetworks,
-        _new: ConnectionMonitor.UnderlyingNetworks? = null,
+        incoming: ConnectionMonitor.UnderlyingNetworks? = null,
         aux: OverlayNetworks = overlayNetworks
     ): NetworkChanges {
         return vpnTunRoutes.interestingNetworkChanges(
             old,
-            _new,
+            incoming,
             aux,
             overlayNetworks.mtu,
             tunMtu(),
@@ -2296,13 +2241,11 @@ class BraveVPNService : VpnService(), ConnectionMonitor.NetworkListener, Bridge 
             val newNet = underlyingNetworks
             val v4first = newNet?.ipv4Net?.firstOrNull()
             val v6first = newNet?.ipv6Net?.firstOrNull()
-            val v4Mobile = v4first?.capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ?: false
-            val v6Mobile = v6first?.capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ?: false
-            val isActiveMobile = v4Mobile || (v4first == null && v6Mobile)
             val selected = v4first ?: v6first
+            val isActiveMobile = selected?.capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
             val isActiveWifi = selected?.capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
             val activeSsid = getUnderlyingSsid() ?: ""
-            Logger.v(LOG_TAG_VPN, "refreshOrPauseOrResumeOrReAddProxies: canResumeMobileOnlyWg? $isActiveMobile, curr-ssid: $activeSsid")
+            Logger.v(LOG_TAG_VPN, "refreshOrPauseOrResumeOrReAddProxies: canResumeMobileOnlyWg? $isActiveMobile, wifi: $isActiveWifi")
             io("refreshWg") { vpnAdapter?.refreshOrPauseOrResumeOrReAddProxies(isActiveMobile, activeSsid, isActiveWifi) }
         }
     }

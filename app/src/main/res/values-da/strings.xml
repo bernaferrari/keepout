@@ -62,7 +62,6 @@
     <string name="lbl_connect" translatable="true">Tilslut</string>
     <string name="lbl_criteria" translatable="true">Kriterier</string>
     <string name="memory_notification_text">Keepout oplever lav hukommelse. Systemhandlinger kan være begrænsede.</string>
-    <string name="slide_2_desc" translatable="true">Keepout er den nemmeste måde at overvåge netværksaktivitet, omgå internetcensur og beskyt apps med en firewall på din Android-enhed.</string>
     <string name="dns_desc" translatable="true">Vælg mellem 190+ lister for at stoppe annoncer, trackere og malware.</string>
     <string name="allow" translatable="true">tillad</string>
     <string name="block" translatable="true">blokér</string>
@@ -112,7 +111,6 @@
         <item quantity="other">%d opslag stoppet allerede ved DNS</item>
     </plurals>
     <string name="home_stopped_most">Stoppet oftest</string>
-    <string name="home_nothing_stopped">Intet er blevet blokeret de seneste 24 timer.</string>
     <string name="home_see_statistics">Statistik</string>
     <string name="log_detail_protocol">Protokol</string>
     <string name="log_detail_country">Land</string>

@@ -11,7 +11,6 @@
     <string name="title_settings">அமைப்புகள்</string>
     <string name="txt_home">முகப்பு</string>
     <string name="accessibility_service_description">பின்னணி பயன்பாடுகளைக் கண்டறிந்து ஃபயர்வால் அணுகல் சேவையைப் பயன்படுத்துகிறது. ரீடிங்க் எந்த தகவலையும் சேகரிக்கவோ விற்கவோ இல்லை.</string>
-    <string name="slide_2_desc">உங்கள் ஆண்ட்ராய்டு சாதனத்தில் பிணைய செயல்பாட்டைக் கண்காணிக்கவும், இணைய தணிக்கை மற்றும் ஃபயர்வால் பயன்பாடுகளைத் தவிர்ப்பதற்கான எளிதான வழி ரீடிங்க் ஆகும்.</string>
     <string name="alert_firewall_accessibility_explanation">பயன்படுத்தப்படாத (பின்னணி) எந்தப் பயன்பாடுகள் பயன்படுத்தப்படுகின்றன (முன்புறமாக) என்பதைக் கண்காணிக்க ரீடிங்க் அணுகல் சேவையைப் பயன்படுத்துகிறது.\n\n ரீடிங்க் எந்தத் தகவலையும் சேகரிக்கவில்லை அல்லது எந்த வகையிலும் உளவு பார்க்காது.</string>
     <string name="status_exposed" description="This is a large message in a scary color.  It indicates that DNS queries can be surveilled or modified in transit.">பாதுகாக்கப்படவில்லை</string>
     <string name="alert_permission_accessibility">இசைவு - அணுகல்</string>
@@ -371,7 +370,6 @@
     <string name="settings_allow_lan_heading" translatable="true">தனியார் ஐபிக்களை வழிநடத்த வேண்டாம் (சோதனை)</string>
     <string name="settings_allow_bypass_heading" translatable="true">பிணையத் தெரிவுநிலையை இயக்கவும்</string>
     <string name="cd_dns_crypt_dialog_desc" translatable="true">விளக்கம் (விரும்பினால்)</string>
-    <string name="dc_dns_website_desc" translatable="true"> nextdns.io  மற்றும்  duckduckgo.com  ஆகியவற்றிலிருந்து வலைத்தள ஐகான்களைப் பெறுகிறது. வட்டு இடத்தில் 350 எம்பி வரை பயன்படுத்துகிறது</string>
     <string name="dc_check_update_heading" translatable="true">பிளாக்லிச்ட் புதுப்பிப்புகளில் வரியில்</string>
     <string name="about_bug_report" translatable="true">பிழை அறிக்கை</string>
     <string name="about_bug_report_dialog_positive_btn" translatable="true">மின்னஞ்சல் அனுப்பு</string>
@@ -665,7 +663,6 @@
         <item quantity="other">%d தேடல்கள் DNS-இலேயே நிறுத்தப்பட்டன</item>
     </plurals>
     <string name="home_stopped_most">அதிகம் தடுக்கப்பட்டவை</string>
-    <string name="home_nothing_stopped">கடந்த 24 மணிநேரத்தில் எதுவும் தடுக்கப்படவில்லை.</string>
     <string name="home_see_statistics">புள்ளிவிவரங்கள்</string>
     <string name="log_detail_protocol">நெறிமுறை</string>
     <string name="log_detail_country">நாடு</string>

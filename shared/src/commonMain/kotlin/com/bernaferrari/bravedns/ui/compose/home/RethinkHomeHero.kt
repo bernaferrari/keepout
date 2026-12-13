@@ -36,6 +36,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
@@ -68,6 +69,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -89,7 +91,7 @@ import com.bernaferrari.bravedns.ui.compose.theme.LocalRethinkMotion
 import com.bernaferrari.bravedns.ui.compose.theme.SharedDimensions
 import com.bernaferrari.bravedns.ui.icons.MaterialSymbols
 
-internal enum class ProtectionVisualState { Protected, Recovering, Paused, Off }
+internal enum class ProtectionVisualState { Protected, Recovering, Paused, Starting, Off }
 
 private const val MARK_TURN_MILLIS = 24_000
 private val MarkSizeCompact = 72.dp
@@ -110,7 +112,7 @@ private fun heroColors(state: ProtectionVisualState): HeroColors {
         ProtectionVisualState.Recovering -> HeroColors(scheme.errorContainer, scheme.onErrorContainer, scheme.error, scheme.onError, scheme.onErrorContainer.copy(alpha = 0.12f))
         // Paused is neutral, like off, so Resume (the call to action) carries the colour.
         ProtectionVisualState.Paused -> HeroColors(scheme.surfaceContainerHigh, scheme.onSurface, scheme.secondaryContainer, scheme.onSecondaryContainer, scheme.outlineVariant.copy(alpha = 0.5f))
-        ProtectionVisualState.Off -> HeroColors(scheme.surfaceContainerHigh, scheme.onSurface, scheme.surfaceContainerHighest, scheme.onSurfaceVariant, scheme.outlineVariant.copy(alpha = 0.5f))
+        ProtectionVisualState.Starting, ProtectionVisualState.Off -> HeroColors(scheme.surfaceContainerHigh, scheme.onSurface, scheme.surfaceContainerHighest, scheme.onSurfaceVariant, scheme.outlineVariant.copy(alpha = 0.5f))
     }
     val spec: AnimationSpec<Color> = if (motion.reducedMotion) snap() else MaterialTheme.motionScheme.defaultEffectsSpec()
     val container by animateColorAsState(target.container, spec, label = "heroContainer")
@@ -138,34 +140,47 @@ internal fun ProtectionHero(
     val colors = heroColors(state)
     val expanded = widthClass.isExpanded
     val status = uiState.heroStatus(strings)
-    val subtitle = when (state) {
-        ProtectionVisualState.Protected, ProtectionVisualState.Recovering -> ""
-        ProtectionVisualState.Paused -> uiState.pausedDetail
-        ProtectionVisualState.Off -> strings.inactiveSubtitle
-    }
     Surface(modifier = modifier, shape = RoundedCornerShape(HeroCorner), color = colors.container, contentColor = colors.content) {
         Column(
             Modifier.padding(if (expanded) SharedDimensions.spacing2xl else SharedDimensions.spacingXl),
         ) {
             HeroHead(status, state, colors, expanded)
-            if (subtitle.isNotBlank()) {
+            if (state == ProtectionVisualState.Paused) {
                 Spacer(Modifier.height(SharedDimensions.spacingMd))
-                Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = colors.content.copy(alpha = 0.82f))
-            }
-            if (state == ProtectionVisualState.Paused && onAdjustPause != null) {
+                Text(uiState.pausedDetail, style = MaterialTheme.typography.bodyLarge, color = colors.content.copy(alpha = 0.82f))
+                if (onAdjustPause != null) {
+                    Spacer(Modifier.height(SharedDimensions.spacingSm))
+                    PauseAdjustments(uiState, strings, colors, onAdjustPause)
+                }
                 Spacer(Modifier.height(SharedDimensions.spacingSm))
-                PauseAdjustments(uiState, strings, colors, onAdjustPause)
-            }
-            val dnsLine = uiState.dnsLine.ifBlank { uiState.dnsName }
-            if (state != ProtectionVisualState.Off && dnsLine.isNotBlank()) {
-                HeroDnsLine(dnsLine, colors.content, strings.openDns, onDnsClick)
-            } else if (uiState.isVpnActive && !uiState.isPaused) {
-                Spacer(Modifier.height(SharedDimensions.touchTargetMin))
             } else {
-                Spacer(Modifier.height(SharedDimensions.spacingSm))
+                HeroDetail(uiState, strings, colors.content, onDnsClick)
             }
             Spacer(Modifier.height(SharedDimensions.spacingMd))
             HeroControls(uiState, strings, status, colors, onStartStopClick, onPause, onResume)
+        }
+    }
+}
+
+/** Measure the localized explanation at the actual width even when the DNS link replaces it. */
+@Composable
+private fun HeroDetail(uiState: RethinkHomeUiState, strings: RethinkHomeStrings, color: Color, onDnsClick: (() -> Unit)?) {
+    val style = MaterialTheme.typography.bodyLarge
+    val measurer = rememberTextMeasurer(cacheSize = 1)
+    Box(
+        modifier = Modifier.fillMaxWidth().layout { measurable, constraints ->
+            val explanation = measurer.measure(strings.inactiveSubtitle, style = style, constraints = constraints.copy(minWidth = 0))
+            val height = maxOf(explanation.size.height, SharedDimensions.touchTargetMin.roundToPx())
+            val child = measurable.measure(constraints.copy(minHeight = height.coerceAtMost(constraints.maxHeight)))
+            layout(child.width, child.height) { child.placeRelative(0, 0) }
+        },
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        val dns = uiState.dnsLine.ifBlank { uiState.dnsName }
+        if (!uiState.isVpnActive) {
+            Text(strings.inactiveSubtitle, style = style, color = color.copy(alpha = 0.82f))
+        } else if (!uiState.waiting && dns.isNotBlank()) {
+            HeroDnsLine(dns, color, strings.openDns, onDnsClick)
         }
     }
 }
@@ -202,8 +217,8 @@ private fun ColumnScope.HeroHead(status: String, state: ProtectionVisualState, c
         }
         title(Modifier)
     } else {
-        val minHeight = if (state == ProtectionVisualState.Protected || state == ProtectionVisualState.Recovering) {
-            // A wrapped active status must leave the DNS link and controls at the same height.
+        val minHeight = if (state != ProtectionVisualState.Paused) {
+            // A wrapped status must leave the DNS link and controls at the same height.
             val measurer = rememberTextMeasurer(cacheSize = 1)
             val twoLines = measurer.measure("\n", style = titleStyle).size.height
             with(LocalDensity.current) { twoLines.toDp() }
@@ -267,8 +282,11 @@ private fun HeroControls(
 ) {
     val primary = Modifier.fillMaxWidth().semantics { stateDescription = status }
     when {
+        uiState.waiting -> HeroButton(
+            strings.stop, MaterialSymbols.Filled.Stop, false, colors, onStartStopClick, primary,
+        )
         !uiState.isVpnActive -> HeroButton(
-            strings.start, MaterialSymbols.Filled.PlayArrow, true, colors, onStartStopClick, primary,
+            strings.start, MaterialSymbols.Filled.PlayArrow, true, colors, onStartStopClick, primary, busy = uiState.startPending,
         )
         uiState.isPaused && onResume != null -> Row(
             horizontalArrangement = Arrangement.spacedBy(SharedDimensions.spacingSm),
@@ -343,6 +361,7 @@ private fun HeroButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     trailingIcon: ImageVector? = null,
+    busy: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
     val height = ButtonDefaults.MediumContainerHeight
@@ -350,8 +369,14 @@ private fun HeroButton(
         containerColor = if (emphasized) scheme.primary else quietTone(hero.container),
         contentColor = if (emphasized) scheme.onPrimary else hero.content,
     )
+    val reducedMotion = LocalRethinkMotion.current.reducedMotion
     val content: @Composable RowScope.() -> Unit = {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(ButtonDefaults.iconSizeFor(height)))
+        val iconSize = Modifier.size(ButtonDefaults.iconSizeFor(height))
+        if (busy && !reducedMotion) {
+            CircularProgressIndicator(modifier = iconSize, color = androidx.compose.material3.LocalContentColor.current)
+        } else {
+            Icon(icon, contentDescription = null, modifier = iconSize)
+        }
         Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(height)))
         Text(label, style = ButtonDefaults.textStyleFor(height), maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (trailingIcon != null) {
@@ -362,7 +387,7 @@ private fun HeroButton(
     val sized = modifier.heightIn(min = height)
     // Narrower sides than the medium default, so "Resume" fits half the hero on a 360dp phone.
     val padding = PaddingValues(horizontal = SharedDimensions.spacingMd, vertical = ButtonDefaults.contentPaddingFor(height).calculateTopPadding())
-    Button(onClick = onClick, shapes = ButtonDefaults.shapesFor(height), modifier = sized, contentPadding = padding, colors = colors, content = content)
+    Button(onClick = onClick, enabled = !busy, shapes = ButtonDefaults.shapesFor(height), modifier = sized, contentPadding = padding, colors = colors, content = content)
 }
 
 /**
@@ -493,7 +518,7 @@ private fun ProtectionMark(state: ProtectionVisualState, colors: HeroColors, siz
                 ProtectionVisualState.Protected -> MaterialSymbols.Filled.GppGood
                 ProtectionVisualState.Recovering -> MaterialSymbols.Filled.GppMaybe
                 ProtectionVisualState.Paused -> MaterialSymbols.Filled.Pause
-                ProtectionVisualState.Off -> MaterialSymbols.Filled.RemoveModerator
+                ProtectionVisualState.Starting, ProtectionVisualState.Off -> MaterialSymbols.Filled.RemoveModerator
             },
             contentDescription = null,
             tint = colors.onMark,
@@ -522,6 +547,7 @@ private object StillTurn : State<Float> {
 
 
 internal fun RethinkHomeUiState.visualState(): ProtectionVisualState = when {
+    waiting -> ProtectionVisualState.Starting
     isVpnActive && isPaused -> ProtectionVisualState.Paused
     isVpnActive && isProtectionFailing -> ProtectionVisualState.Recovering
     isVpnActive -> ProtectionVisualState.Protected

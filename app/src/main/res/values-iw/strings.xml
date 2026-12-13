@@ -178,7 +178,6 @@
     <string name="lbl_insecure" translatable="true">(לא בטוח)</string>
     <string name="lbl_optional" translatable="true">(אופציונאלי)</string>
     <string name="lbl_persistent_keepalive" translatable="true">שומר מתמשך</string>
-    <string name="slide_2_desc" translatable="true">Keepout הוא הדרך הקלה ביותר לפקח על פעילות הרשת, לעקוף צנזורה באינטרנט ואפליקציות חומת אש במכשיר אנדרואיד שלך.</string>
     <string name="alert_permission_accessibility" translatable="true">הרשאה - נגישות</string>
     <string name="alert_firewall_accessibility_explanation" translatable="true">Keepout משתמש בשירות נגישות כדי לעקוב אילו אפליקציות הן בשימוש (חזית) לעומת אלה שאינם בשימוש (רקע).
 \n
@@ -278,7 +277,6 @@
     <string name="dc_block_heading" translatable="true">כללים</string>
     <string name="dc_entries" translatable="true">%1$s ערכים »</string>
     <string name="dc_local_block_heading" translatable="true">רשימות חסימה במכשיר</string>
-    <string name="dc_dns_website_desc" translatable="true">שואב סמלי אתר מ-nextdns.io ו-duckduckgo.com. צורך עד 350 מגה בשטח דיסק</string>
     <string name="about_github" translatable="true">קח חלק בפיתוח ב-GitHub</string>
     <string name="about_faq" translatable="true">שאלות נפוצות</string>
     <string name="about_app" translatable="true">אפליקציה</string>
@@ -496,7 +494,6 @@
         <item quantity="other">%d בקשות נעצרו ב-DNS</item>
     </plurals>
     <string name="home_stopped_most">הכי הרבה חסימות</string>
-    <string name="home_nothing_stopped">לא נחסם דבר ב-24 השעות האחרונות.</string>
     <string name="home_see_statistics">סטטיסטיקה</string>
     <string name="log_detail_protocol">פרוטוקול</string>
     <string name="log_detail_country">מדינה</string>

@@ -6,14 +6,8 @@ import com.bernaferrari.bravedns.service.FirewallManager
 object AndroidAppCatalog : AppCatalog {
     override suspend fun appsForUid(uid: Int): List<AppCatalogEntry> {
         FirewallManager.ensureLoaded()
-        val packageNames = FirewallManager.getPackageNamesByUid(uid)
-        val appNames = FirewallManager.getAppNamesByUid(uid)
-        return packageNames.mapIndexed { index, packageName ->
-            AppCatalogEntry(
-                uid = uid,
-                packageName = packageName,
-                appName = appNames.getOrNull(index).orEmpty().ifBlank { packageName },
-            )
+        return FirewallManager.appsForTraffic(uid).map { app ->
+            AppCatalogEntry(uid = uid, packageName = app.packageName, appName = app.name)
         }
     }
 }

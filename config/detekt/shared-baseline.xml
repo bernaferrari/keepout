@@ -134,7 +134,6 @@
     <ID>TooManyFunctions:WgInterface.kt$WgInterface$Builder</ID>
     <ID>UnusedParameter:Peer.kt$Peer$isAmz: Boolean = false</ID>
     <ID>UnusedParameter:RethinkAboutScreen.kt$accent: Color</ID>
-    <ID>UnusedParameter:RethinkConfigureScreen.kt$index: Int</ID>
     <ID>UnusedParameter:RethinkLocalFileTagRepository.kt$RethinkLocalFileTagRepository$id: Int</ID>
     <ID>UnusedParameter:Themes.kt$Themes.Companion$id: Int</ID>
     <ID>UnusedPrivateProperty:AlertsViewModel.kt$AlertsViewModel$@Provided private val connectionTrackerDao: ConnectionTrackerDAO</ID>

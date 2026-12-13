@@ -24,11 +24,8 @@ import com.bernaferrari.bravedns.R
 import com.bernaferrari.bravedns.database.DnsLog
 import com.bernaferrari.bravedns.database.DnsLogRepository
 import com.bernaferrari.bravedns.net.doh.Transaction
-import com.bernaferrari.bravedns.util.AndroidUidConfig
-import com.bernaferrari.bravedns.util.Constants.Companion.EMPTY_PACKAGE_NAME
 import com.bernaferrari.bravedns.util.Constants.Companion.INVALID_UID
 import com.bernaferrari.bravedns.util.ResourceRecordTypes
-import com.bernaferrari.bravedns.util.Utilities
 import com.bernaferrari.bravedns.util.Utilities.getCountryCode
 import com.bernaferrari.bravedns.util.Utilities.getFlag
 import com.bernaferrari.bravedns.util.Utilities.makeAddressPair
@@ -143,96 +140,56 @@ internal constructor(
 
         dnsLog.resolver = transaction.serverName
 
-        // mark the query as blocked if the transaction id is Dnsx.BlockAll, no need to check
-        // for blocklist as it is already marked as blocked
-        if (transaction.id == Backend.BlockAll || transaction.id == Backend.Block) {
-            // TODO: rdata should be either empty / 0.0.0.0 / ::0 / -- for block all
-            if (transaction.response.isNotEmpty() && !Utilities.isUnspecifiedIp(transaction.response) && transaction.response != EMPTY_RESPONSE) {
-                Logger.w(
-                    LOG_TAG_VPN,
-                    "id is BlockAll, but rdata is not empty: ${transaction.response} for ${transaction.qName}"
-                )
+        dnsLog.isBlocked = transaction.id == Backend.BlockAll || transaction.id == Backend.Block
+        when (transaction.status) {
+            Transaction.Status.COMPLETE -> recordAnswer(dnsLog, transaction)
+            Transaction.Status.START -> {
+                dnsLog.response = transaction.response.take(RDATA_MAX_LENGTH).ifEmpty { transaction.status.name }
+                dnsLog.flag = context.getString(R.string.unicode_start_sign)
             }
-            dnsLog.isBlocked = true
-        }
-
-        if (transaction.status === Transaction.Status.COMPLETE) {
-
-            if (ResourceRecordTypes.mayContainIP(transaction.type.toInt())) {
-                val addresses = transaction.response.split(",").toTypedArray()
-                val destination = normalizeIp(addresses.getOrNull(0))
-
-                if (destination != null) {
-                    val countryCode: String? = getCountryCode(destination, context)
-                    // addresses cannot be empty if destination is not null
-                    dnsLog.response = makeAddressPair(countryCode, addresses[0])
-
-                    dnsLog.responseIps =
-                        addresses.joinToString(separator = ",") {
-                            val addr = normalizeIp(it)
-                            makeAddressPair(getCountryCode(addr, context), it)
-                        }
-                    dnsLog.isBlocked = isBlockedDnsDestination(dnsLog.isBlocked, destination)
-
-                    dnsLog.flag = getFlagIfPresent(countryCode)
-                } else {
-                    // no ip address found
-                    dnsLog.flag =
-                        context.getString(R.string.unicode_question_sign) // white question mark
-                    // add the response if it is not empty, in case of HTTP SVCB records, the
-                    // ip address is empty but the response is not
-                    if (transaction.response.isNotEmpty()) {
-                        dnsLog.response = transaction.response.take(RDATA_MAX_LENGTH)
-                    }
-                    // there is no empty response, instead -- is added as response from go,
-                    // there are cases where the response so check for empty response as well
-                    if ((transaction.response == EMPTY_RESPONSE) && (transaction.blocklist.isNotEmpty() || transaction.upstreamBlock)) {
-                        dnsLog.isBlocked = true
-                    }
-                }
-            } else {
-                // make sure we don't log too much data
-                dnsLog.response = transaction.response.take(RDATA_MAX_LENGTH)
-                dnsLog.flag = context.getString(R.string.unicode_check_sign) // green check mark
-            }
-        } else if (transaction.status == Transaction.Status.START) {
-            if (transaction.response.isNotEmpty()) {
-                dnsLog.response = transaction.response.take(RDATA_MAX_LENGTH)
-            } else {
+            else -> {
                 dnsLog.response = transaction.status.name
+                dnsLog.flag = context.getString(R.string.unicode_warning_sign)
             }
-            dnsLog.flag = context.getString(R.string.unicode_start_sign) // start sign
-        } else {
-            // error
-            dnsLog.response = transaction.status.name
-            dnsLog.flag = context.getString(R.string.unicode_warning_sign) // Warning sign
         }
 
-        // fetch appName and packageName from uid
-        if (transaction.uid != INVALID_UID) {
-            val appNames = FirewallManager.getAppNamesByUid(transaction.uid)
-            val appCount = appNames.count()
-            if (appCount >= 1) {
-                dnsLog.appName = if (appCount >= 2) {
-                    context.getString(
-                        R.string.ctbs_app_other_apps,
-                        appNames[0],
-                        appCount.minus(1).toString()
-                    )
-                } else {
-                    appNames[0]
-                }
-                val pkgName = FirewallManager.getPackageNameByAppName(appNames[0])
-                dnsLog.packageName = pkgName ?: EMPTY_PACKAGE_NAME
-            } else {
-                dnsLog.appName = context.getString(R.string.network_log_app_name_unnamed, transaction.uid.toString())
-                dnsLog.packageName = EMPTY_PACKAGE_NAME
-            }
-        } else {
-            dnsLog.appName = context.getString(R.string.network_log_app_name_unknown)
-            dnsLog.packageName = EMPTY_PACKAGE_NAME
-        }
+        val owner = trafficAppIdentity(context, transaction.uid)
+        dnsLog.appName = owner.name
+        dnsLog.packageName = owner.packageName
         return dnsLog
+    }
+
+    private fun recordAnswer(log: DnsLog, transaction: Transaction) {
+        val response = transaction.response
+        if (!ResourceRecordTypes.mayContainIP(transaction.type.toInt())) {
+            log.response = response.take(RDATA_MAX_LENGTH)
+            log.flag = context.getString(R.string.unicode_check_sign)
+            return
+        }
+
+        val addresses = response.split(',')
+        val destination = normalizeIp(addresses.first())
+        if (destination == null) {
+            // HTTPS/SVCB can contain text. Firestack uses "--" for an absent answer.
+            log.flag = context.getString(R.string.unicode_question_sign)
+            if (response.isNotEmpty()) log.response = response.take(RDATA_MAX_LENGTH)
+            if (response == EMPTY_RESPONSE && (transaction.blocklist.isNotEmpty() || transaction.upstreamBlock)) {
+                log.isBlocked = true
+            }
+            return
+        }
+
+        val country = getCountryCode(destination, context)
+        log.response = makeAddressPair(country, addresses.first())
+        log.responseIps = buildString {
+            append(log.response)
+            for (index in 1 until addresses.size) {
+                val ip = addresses[index]
+                append(',').append(makeAddressPair(getCountryCode(normalizeIp(ip), context), ip))
+            }
+        }
+        log.isBlocked = isBlockedDnsDestination(log.isBlocked, destination)
+        log.flag = getFlagIfPresent(country)
     }
 
     private fun getFlagIfPresent(hostAddress: String?): String {

@@ -24,7 +24,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -37,10 +36,10 @@ import com.bernaferrari.bravedns.ui.compose.logs.RethinkLogRow
 import com.bernaferrari.bravedns.ui.compose.logs.RethinkLogRowModel
 import com.bernaferrari.bravedns.ui.compose.logs.RethinkLogKind
 import com.bernaferrari.bravedns.database.ConnectionTracker
-import com.bernaferrari.bravedns.service.FirewallManager
 import com.bernaferrari.bravedns.service.FirewallRuleset
 import com.bernaferrari.bravedns.service.VpnController
 import com.bernaferrari.bravedns.ui.compose.common.AppIcon
+import com.bernaferrari.bravedns.util.Constants.Companion.EMPTY_PACKAGE_NAME
 import com.bernaferrari.bravedns.util.Constants.Companion.TIME_FORMAT_1
 import com.bernaferrari.bravedns.util.KnownPorts
 import com.bernaferrari.bravedns.util.Protocol
@@ -48,8 +47,6 @@ import com.bernaferrari.bravedns.util.UIUtils
 import com.bernaferrari.bravedns.util.UIUtils.getDurationInHumanReadableFormat
 import com.bernaferrari.bravedns.util.Utilities
 import com.bernaferrari.bravedns.util.formatByteCount
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.util.Locale
 import com.bernaferrari.bravedns.ui.icons.MaterialSymbols
 
@@ -84,24 +81,13 @@ fun connectionLogModel(ct: ConnectionTracker): RethinkLogRowModel {
     val destination = ct.dnsQuery?.takeIf { it.isNotBlank() } ?: ct.ipAddress
     val appDisplay = if (ct.appName.isBlank()) unknownApp else ct.appName
 
-    var packageName by remember(ct.uid) { mutableStateOf<String?>(null) }
-    var appCount by remember(ct.uid) { mutableIntStateOf(1) }
-
-    LaunchedEffect(ct.uid, ct.appName, ct.usrId) {
-        // A cold start may not have filled the app cache yet; without it every row drew a blank disc.
-        val apps = withContext(Dispatchers.IO) { FirewallManager.ensureLoaded(); FirewallManager.getPackageNamesByUid(ct.uid) }
-        appCount = apps.size
-        packageName = apps.firstOrNull()
+    // Use the identity captured at connection time. Android can reuse a UID after uninstall.
+    val packageName = ct.packageName.takeIf { it.isNotBlank() && it != EMPTY_PACKAGE_NAME }
+    val appName = if (ct.usrId != NO_USER_ID) {
+        stringResource(R.string.about_version_install_source, appDisplay, ct.usrId.toString())
+    } else {
+        appDisplay
     }
-
-    val appName =
-        when {
-            ct.usrId != NO_USER_ID ->
-                stringResource(R.string.about_version_install_source, appDisplay, ct.usrId.toString())
-            appCount > 1 ->
-                stringResource(R.string.ctbs_app_other_apps, appDisplay, "${appCount - 1}")
-            else -> appDisplay
-        }
 
     val rule = FirewallRuleset.getFirewallRule(ct.blockedByRule)
     val ruleTitle = rule?.let { stringResource(it.title) }

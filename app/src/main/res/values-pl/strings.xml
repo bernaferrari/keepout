@@ -3,7 +3,6 @@
     <string name="app_name" translatable="false">Keepout</string>
     <string name="title_about">O Rethink</string>
     <string name="title_settings">Ustawienia</string>
-    <string name="slide_2_desc">RethinkDNS to najłatwiejszy sposób monitorowania aktywności sieciowej, omijania cenzury Internetu i zapory sieciowej na urządzeniu z Androidem.</string>
     <string name="dns_mode_notification_title">Chroniony! Połączony z szybkim i bezpiecznym DNS.</string>
     <string name="status_exposed" description="This is a large message in a scary color.  It indicates that DNS queries can be surveilled or modified in transit.">Brak ochrony</string>
     <string name="apps_info_title">Aplikacje</string>
@@ -291,7 +290,6 @@
     <string name="hsf_notification_permission_failure" translatable="true">Włącz zezwolenie na powiadomienia z ekranu Ustawienia</string>
     <string name="dc_entries" translatable="true">%1$s wpisy 🔗</string>
     <string name="dc_local_block_heading" translatable="true">Listy blokowe w urządzeniach</string>
-    <string name="dc_dns_website_desc" translatable="true">Pobiera ikony stron internetowych z duckduckgo.com. Zużywa do 350 mb miejsca na dysku</string>
     <string name="about_bug_report_desc" translatable="true">dzienniki awarii poczty elektronicznej</string>
     <string name="about_join_telegram" translatable="true">Telegram</string>
     <string name="about_bug_report" translatable="true">Zgłoszenie błędu</string>
@@ -617,7 +615,6 @@
         <item quantity="other">%d zapytania zatrzymanego na poziomie DNS</item>
     </plurals>
     <string name="home_stopped_most">Najczęściej blokowane</string>
-    <string name="home_nothing_stopped">W ciągu ostatnich 24 godzin nic nie zostało zablokowane.</string>
     <string name="home_see_statistics">Statystyki</string>
     <string name="log_detail_protocol">Protokół</string>
     <string name="log_detail_country">Kraj</string>

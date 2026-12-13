@@ -19,7 +19,7 @@ import com.bernaferrari.bravedns.ui.icons.keepout.KeepoutIcons
 
 /**
  * The Settings tab: Protection (DNS, Firewall, Proxy & VPN) and
- * Advanced (Network, Censorship, Logs & diagnostics) as colored tiles, then General (start on boot,
+ * Advanced (Network, Censorship, Logs & diagnostics) as descriptive rows, then General (start on boot,
  * app lock, backup, notifications) and About as rows. Apps and the log are tabs.
  *
  * [onOpen] receives every destination; Backup & restore opens its sheet here, over the hub, and
@@ -73,12 +73,15 @@ fun ConfigureScreen(
             entry("firewall", stringResource(R.string.lbl_firewall), KeepoutIcons.Firewall, SettingsSearchDestination.Firewall(), ConfigureAccents.firewall, listOf("firewall", "rules", "allow", "block")),
             entry("proxy", stringResource(R.string.settings_proxy_vpn), MaterialSymbols.Filled.ConversionPath, SettingsSearchDestination.Proxy(), ConfigureAccents.proxy, listOf("proxy", "socks5", "orbot", "wireguard", "vpn")),
         ), RethinkConfigureLayout.GridFour),
-        // Advanced: engine knobs and troubleshooting, the same three-tile shape as Protection.
+        // Explain the advanced destinations before opening them.
         RethinkConfigureSection(stringResource(R.string.lbl_advanced), listOf(
-            entry("network", stringResource(R.string.lbl_network), MaterialSymbols.Filled.VpnLock, SettingsSearchDestination.Network(), ConfigureAccents.network, listOf("network", "vpn", "tunnel")),
-            entry("anti-censorship", stringResource(R.string.settings_tile_censorship), MaterialSymbols.Filled.DominoMask, SettingsSearchDestination.AntiCensorship, ConfigureAccents.antiCensorship, listOf("anti censorship", "dpi")),
-            entry("logging", stringResource(R.string.settings_logs_diagnostics_title), MaterialSymbols.Filled.History, SettingsSearchDestination.Logging(), ConfigureAccents.logs, listOf("logs", "logging", "diagnostics", "event logs", "ping")),
-        ), RethinkConfigureLayout.GridFour),
+            entry("network", stringResource(R.string.lbl_network), MaterialSymbols.Filled.VpnLock, SettingsSearchDestination.Network(), ConfigureAccents.network, listOf("network", "vpn", "tunnel"))
+                .copy(subtitle = stringResource(R.string.settings_network_summary)),
+            entry("anti-censorship", stringResource(R.string.settings_tile_censorship), MaterialSymbols.Filled.DominoMask, SettingsSearchDestination.AntiCensorship, ConfigureAccents.antiCensorship, listOf("anti censorship", "dpi"))
+                .copy(subtitle = stringResource(R.string.anti_censorship_desc)),
+            entry("logging", stringResource(R.string.settings_logs_diagnostics_title), MaterialSymbols.Filled.History, SettingsSearchDestination.Logging(), ConfigureAccents.logs, listOf("logs", "logging", "diagnostics", "event logs", "ping"))
+                .copy(subtitle = stringResource(R.string.diagnostics_desc)),
+        ), RethinkConfigureLayout.List),
         // General and About follow the appearance row.
         RethinkConfigureSection("", listOf(
             entry("general", stringResource(R.string.settings_general_header).replaceFirstChar { it.titlecase() }, MaterialSymbols.Filled.Tune, SettingsSearchDestination.General(), ConfigureAccents.settings, listOf("general", "boot", "updates", "lock", "backup", "notifications"))

@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -128,7 +129,14 @@ fun RethinkConfigureScreen(
     val scrollBehavior = if (searchOpen) searchScroll else browseScroll
     val focusRequester = remember { FocusRequester() }
     val showBrowse = rethinkConfigureShowsBrowse(searchOpen, query)
-    val results = rethinkConfigureFilterResults(searchEntries, query)
+    val browseState = rememberLazyListState()
+    val reducedMotion = LocalRethinkMotion.current.reducedMotion
+    LaunchedEffect(revealAppearance) {
+        if (revealAppearance > 0 && appearanceContent != null) {
+            val split = appearanceAfter.coerceIn(0, sections.size)
+            if (reducedMotion) browseState.scrollToItem(split) else browseState.animateScrollToItem(split)
+        }
+    }
     fun setSearchOpen(open: Boolean) {
         rethinkConfigureOnSearchOpenChange(open, onSearchOpenChange, onQueryChange)
     }
@@ -188,47 +196,57 @@ fun RethinkConfigureScreen(
         },
     ) { padding ->
         RethinkAdaptiveWidth(Modifier.fillMaxSize().padding(padding)) { widthClass ->
-            BoxWithConstraints(Modifier.fillMaxSize()) {
-            val titleSize = rememberGridTitleSize(sections, widthClass.isExpanded, maxWidth)
-            CompositionLocalProvider(LocalConfigureTitleSize provides titleSize) {
-            val listState = rememberLazyListState()
-            val reducedMotion = LocalRethinkMotion.current.reducedMotion
-            LaunchedEffect(revealAppearance) {
-                if (revealAppearance > 0 && appearanceContent != null) {
-                    val index = appearanceAfter.coerceIn(0, sections.size)
-                    if (reducedMotion) listState.scrollToItem(index) else listState.animateScrollToItem(index)
+            val contentPadding = PaddingValues(
+                start = SharedDimensions.screenPaddingHorizontal,
+                top = SharedDimensions.spacingMd,
+                end = SharedDimensions.screenPaddingHorizontal,
+                bottom = SharedDimensions.spacing3xl + SharedDimensions.spacingSm,
+            )
+            if (showBrowse) {
+                ConfigureBrowse(sections, widthClass, browseState, contentPadding, appearanceContent, appearanceAfter)
+            } else {
+                val results = rethinkConfigureFilterResults(searchEntries, query)
+                val searchState = rememberLazyListState()
+                LaunchedEffect(query) { searchState.scrollToItem(0) }
+                LazyColumn(
+                    state = searchState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = contentPadding,
+                    verticalArrangement = Arrangement.spacedBy(SharedDimensions.spacingGridTile),
+                ) {
+                    if (results.isEmpty()) item { NoResults(strings) }
+                    items(results.size) { index ->
+                        SearchResult(results[index], query, cardPositionFor(index, results.lastIndex))
+                    }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ConfigureBrowse(
+    sections: List<RethinkConfigureSection>,
+    widthClass: WindowWidthClass,
+    listState: LazyListState,
+    padding: PaddingValues,
+    appearanceContent: (@Composable () -> Unit)?,
+    appearanceAfter: Int,
+) {
+    val split = appearanceAfter.coerceIn(0, sections.size)
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val titleSize = rememberGridTitleSize(sections, widthClass.isExpanded, maxWidth)
+        CompositionLocalProvider(LocalConfigureTitleSize provides titleSize) {
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                // The root navigation owns the system/navigation-bar inset. Keep a deliberate tail here
-                // as well: the final expressive tile is taller than a list row and needs room to scroll
-                // fully above the persistent navigation bar.
-                contentPadding = PaddingValues(
-                    start = SharedDimensions.screenPaddingHorizontal,
-                    top = SharedDimensions.spacingMd,
-                    end = SharedDimensions.screenPaddingHorizontal,
-                    bottom = SharedDimensions.spacing3xl + SharedDimensions.spacingSm,
-                ),
+                contentPadding = padding,
                 verticalArrangement = Arrangement.spacedBy(SharedDimensions.spacingLg),
             ) {
-                if (showBrowse) {
-                    // Protection controls lead; theming is a one-time preference and sits low.
-                    val split = appearanceAfter.coerceIn(0, sections.size)
-                    sections.take(split).forEach { section -> item { ConfigureSection(section, widthClass) } }
-                    appearanceContent?.let { content ->
-                        item(key = "appearance") { content() }
-                    }
-                    sections.drop(split).forEach { section -> item { ConfigureSection(section, widthClass) } }
-                    item { Spacer(Modifier.height(SharedDimensions.spacingSm)) }
-                } else {
-                    item {
-                        if (results.isEmpty()) NoResults(strings) else SearchResults(results, query)
-                    }
-                }
-            }
-            }
+                sections.take(split).forEach { section -> item { ConfigureSection(section, widthClass) } }
+                appearanceContent?.let { content -> item(key = "appearance") { content() } }
+                sections.drop(split).forEach { section -> item { ConfigureSection(section, widthClass) } }
+                item { Spacer(Modifier.height(SharedDimensions.spacingSm)) }
             }
         }
     }
@@ -247,37 +265,19 @@ private fun ConfigureSection(section: RethinkConfigureSection, widthClass: Windo
                 modifier = Modifier.padding(start = SharedDimensions.spacingLg, top = SharedDimensions.spacingGridTile),
             )
         }
-        when (section.layout) {
-            RethinkConfigureLayout.GridFour -> FourGrid(section.entries, widthClass)
-            RethinkConfigureLayout.GridTriad -> TriadGrid(section.entries, widthClass)
-            RethinkConfigureLayout.List -> EntryList(section.entries)
+        val entries = section.entries
+        when {
+            section.layout == RethinkConfigureLayout.List || LocalDensity.current.fontScale >= 1.3f -> EntryList(entries)
+            widthClass.isExpanded -> AdaptiveTileGrid(entries, expandedColumns(entries.size))
+            section.layout == RethinkConfigureLayout.GridTriad && entries.size >= 2 -> TriadGrid(entries)
+            else -> AdaptiveTileGrid(entries, columns = 2)
         }
     }
 }
 
-@Composable private fun FourGrid(entries: List<RethinkConfigureEntry>, widthClass: WindowWidthClass) {
-    // A host that adds or hides an entry must not make the whole section vanish.
-    if (entries.size != 4) {
-        AdaptiveTileGrid(entries, columns = if (widthClass.isExpanded) expandedColumns(entries.size) else 2)
-        return
-    }
-    if (widthClass.isExpanded) {
-        AdaptiveTileGrid(entries, columns = expandedColumns(entries.size))
-        return
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(SharedDimensions.spacingGridTile)) {
-        GridRow(entries[0], entries[1], rethinkGroupedListPairShape(true, CardPosition.First), rethinkGroupedListPairShape(false, CardPosition.First), 0)
-        GridRow(entries[2], entries[3], rethinkGroupedListPairShape(true, CardPosition.Last), rethinkGroupedListPairShape(false, CardPosition.Last), 2)
-    }
-}
-@Composable private fun TriadGrid(entries: List<RethinkConfigureEntry>, widthClass: WindowWidthClass) {
-    if (entries.size < 2) return
-    if (widthClass.isExpanded) {
-        AdaptiveTileGrid(entries, columns = expandedColumns(entries.size))
-        return
-    }
+@Composable private fun TriadGrid(entries: List<RethinkConfigureEntry>) {
     Column {
-        GridRow(entries[0], entries[1], rethinkGroupedListPairShape(true, CardPosition.First), rethinkGroupedListPairShape(false, CardPosition.First), 0)
+        GridRow(entries[0], entries[1], rethinkGroupedListPairShape(true, CardPosition.First), rethinkGroupedListPairShape(false, CardPosition.First))
         // Full-width entries are list rows, so they line up exactly with the list sections below
         // (same inset, type and spacing) instead of being wide grid tiles.
         val rest = entries.drop(2)
@@ -302,7 +302,6 @@ private fun AdaptiveTileGrid(entries: List<RethinkConfigureEntry>, columns: Int)
                         entry,
                         rethinkGroupedGridCellShape(column, row.size, cardPositionFor(rowIndex, rows.lastIndex)),
                         Modifier.weight(1f).fillMaxHeight(),
-                        rowIndex * columns + column,
                     )
                 }
             }
@@ -315,15 +314,14 @@ private fun AdaptiveTileGrid(entries: List<RethinkConfigureEntry>, columns: Int)
     second: RethinkConfigureEntry,
     firstShape: Shape,
     secondShape: Shape,
-    startIndex: Int,
 ) {
     // IntrinsicSize.Min + fillMaxHeight: the two tiles of a row are always one height.
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(SharedDimensions.spacingGridTile)) {
-        GridTile(first, firstShape, Modifier.weight(1f).fillMaxHeight(), startIndex)
-        GridTile(second, secondShape, Modifier.weight(1f).fillMaxHeight(), startIndex + 1)
+        GridTile(first, firstShape, Modifier.weight(1f).fillMaxHeight())
+        GridTile(second, secondShape, Modifier.weight(1f).fillMaxHeight())
     }
 }
-@Composable private fun GridTile(entry: RethinkConfigureEntry, shape: Shape, modifier: Modifier, index: Int) {
+@Composable private fun GridTile(entry: RethinkConfigureEntry, shape: Shape, modifier: Modifier) {
     val colors = configureTileColors(entry.accent)
     Surface(
         onClick = entry.onClick,
@@ -416,25 +414,21 @@ private fun ConfigureIconWell(colors: ConfigureTileColors, icon: @Composable () 
 @Composable private fun NoResults(strings: RethinkConfigureStrings) =
     RethinkEmptyState(icon = MaterialSymbols.Filled.Search, title = strings.noResultsTitle, message = strings.noResultsSubtitle, contained = true)
 @Composable
-private fun SearchResults(results: List<RethinkConfigureSearchEntry>, query: String) {
+private fun SearchResult(result: RethinkConfigureSearchEntry, query: String, position: CardPosition) {
     val matchStyle = SpanStyle(color = MaterialTheme.colorScheme.primary)
-    Column {
-        results.forEachIndexed { index, result ->
-            val colors = configureTileColors(result.entry.accent)
-            val supporting = rethinkConfigureSearchSupporting(result, query)
-            RethinkListItem(
-                headline = result.entry.title,
-                headlineAnnotated = highlightConfigureQuery(result.entry.title, query, matchStyle),
-                supporting = supporting,
-                supportingAnnotated = highlightConfigureQuery(supporting, query, matchStyle),
-                position = cardPositionFor(index, results.lastIndex),
-                onClick = result.entry.onClick,
-                colors = rethinkListItemColors(defaultContainerColor = colors.fill),
-                showTrailingChevron = true,
-                leadingContent = { ConfigureIconWell(colors) { result.entry.icon() } },
-            )
-        }
-    }
+    val colors = configureTileColors(result.entry.accent)
+    val supporting = rethinkConfigureSearchSupporting(result, query)
+    RethinkListItem(
+        headline = result.entry.title,
+        headlineAnnotated = highlightConfigureQuery(result.entry.title, query, matchStyle),
+        supporting = supporting,
+        supportingAnnotated = highlightConfigureQuery(supporting, query, matchStyle),
+        position = position,
+        onClick = result.entry.onClick,
+        colors = rethinkListItemColors(defaultContainerColor = colors.fill),
+        showTrailingChevron = true,
+        leadingContent = { ConfigureIconWell(colors) { result.entry.icon() } },
+    )
 }
 
 private val ConfigureMaxWidth = 960.dp

@@ -17,7 +17,6 @@
     <string name="notification_action_resume_vpn">Fortsett</string>
     <string name="accessibility_service_description">Keepout bruker tilgjengelighetstjenesten for å oppdage og legge til brannmur for bakgrunnsprogrammer. Keepout hverken samler inn eller selger info.</string>
     <string name="orbot_status_arg_3">DNS og TCP</string>
-    <string name="slide_2_desc">Keepout lar deg holde øye med din nettverksaktivitet, omgå sensur på Internett, og legge til brannmur for programmer.</string>
     <string name="rdns_plus">RDNS Plus</string>
     <string name="notification_action_stop_vpn">Stopp</string>
     <string name="notification_action_dns_firewall_mode">DNS og brannmur</string>
@@ -284,7 +283,6 @@
     <string name="notif_download_success_content">Nedlastet.</string>
     <string name="cd_doh_dialog_resolver_url">Utledernettadresse</string>
     <string name="dns_connected_rethink_plus">Tilkoblet. %1$s svartelister i bruk.</string>
-    <string name="dc_dns_website_desc">Henter nettsideikon fra duckduckgo.com. Bruker ca. 350 MB plass.</string>
     <string name="download_update_dialog_message_success">Svarteliste nedlastet.</string>
     <string name="download_update_dialog_message">Last ned ny versjon av programmet fra nettsiden?</string>
     <string name="collecting_logs_progress_text">Loggfører …</string>
@@ -326,7 +324,6 @@
         <item quantity="other">%d oppslag stoppet allerede i DNS</item>
     </plurals>
     <string name="home_stopped_most">Stoppet oftest</string>
-    <string name="home_nothing_stopped">Ingenting er blokkert de siste 24 timene.</string>
     <string name="home_see_statistics">Statistikk</string>
     <string name="log_detail_protocol">Protokoll</string>
     <string name="log_detail_country">Land</string>

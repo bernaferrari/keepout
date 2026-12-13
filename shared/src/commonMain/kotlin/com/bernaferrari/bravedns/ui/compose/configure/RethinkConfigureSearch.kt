@@ -21,14 +21,15 @@ fun rethinkConfigureOnSearchOpenChange(
 fun rethinkConfigureFilterResults(
     searchEntries: List<RethinkConfigureSearchEntry>,
     query: String,
-    limit: Int = 12,
+    limit: Int = Int.MAX_VALUE,
 ): List<RethinkConfigureSearchEntry> {
     val normalized = query.normalizeConfigureQuery()
     if (normalized.isBlank()) return emptyList()
     return searchEntries
-        .filter { it.matchesQuery(normalized) }
+        .mapNotNull { entry -> entry.rank(normalized)?.let { it to entry } }
+        .sortedWith(compareBy({ it.first }, { it.second.entry.title }))
+        .map { it.second }
         .distinctBy(::rethinkConfigureSearchDedupKey)
-        .sortedBy { it.entry.title }
         .take(limit)
 }
 
@@ -36,14 +37,25 @@ fun rethinkConfigureFilterResults(
 fun rethinkConfigureSearchDedupKey(entry: RethinkConfigureSearchEntry): String =
     "${entry.entry.title}\u0000${entry.path}".normalizeConfigureQuery()
 
-fun String.normalizeConfigureQuery(): String = lowercase().trim().replace(Regex("\\s+"), " ")
+private val spaces = Regex("""\s+""")
 
-fun RethinkConfigureSearchEntry.matchesQuery(query: String): Boolean {
-    val needle = query.normalizeConfigureQuery()
-    if (needle.isEmpty()) return false
-    val e = entry
-    return listOf(e.title, e.subtitle.orEmpty(), path, e.keywords.joinToString(" "))
-        .any { it.normalizeConfigureQuery().contains(needle) }
+fun String.normalizeConfigureQuery(): String = lowercase().trim().replace(spaces, " ")
+
+fun RethinkConfigureSearchEntry.matchesQuery(query: String): Boolean = rank(query.normalizeConfigureQuery()) != null
+
+/** A setting named DNS must come before every child whose breadcrumb happens to contain DNS. */
+private fun RethinkConfigureSearchEntry.rank(needle: String): Int? {
+    if (needle.isBlank()) return null
+    val title = entry.title.normalizeConfigureQuery()
+    if (title == needle) return 0
+    if (title.startsWith(needle)) return 1
+    if (needle in title) return 2
+    val terms = needle.split(' ')
+    if (terms.all { it in title }) return 3
+    val detail = (entry.subtitle.orEmpty() + " " + entry.keywords.joinToString(" ")).normalizeConfigureQuery()
+    if (needle in detail) return 4
+    val all = "$title $detail ${path.normalizeConfigureQuery()}"
+    return if (terms.all { it in all }) 5 else null
 }
 
 /** Path, plus subtitle or a keyword when that is the only visible place the query matched. */
@@ -60,7 +72,13 @@ fun rethinkConfigureSearchSupporting(entry: RethinkConfigureSearchEntry, query: 
         return "$path · $subtitle"
     }
     val keyword = entry.entry.keywords.firstOrNull { it.normalizeConfigureQuery().contains(needle) }
-    return if (keyword != null) "$path · $keyword" else path
+    if (keyword != null) return "$path · $keyword"
+    val visible = "$title $path".lowercase()
+    val missing = needle.split(' ').filterNot { it in visible }
+    val hints = (listOf(subtitle) + entry.entry.keywords).filter { hint ->
+        missing.any { hint.contains(it, ignoreCase = true) }
+    }
+    return (listOf(path) + hints.distinct()).joinToString(" · ")
 }
 
 fun highlightConfigureQuery(text: String, query: String, matchStyle: SpanStyle): AnnotatedString {
@@ -78,6 +96,9 @@ fun highlightConfigureQuery(text: String, query: String, matchStyle: SpanStyle):
 fun configureQueryHighlightRanges(text: String, query: String): List<IntRange> {
     val needle = query.normalizeConfigureQuery()
     if (text.isEmpty() || needle.isEmpty()) return emptyList()
+    if (' ' in needle && !text.contains(needle, ignoreCase = true)) {
+        return needle.split(' ').distinct().flatMap { configureQueryHighlightRanges(text, it) }.sortedBy { it.first }
+    }
     val ranges = mutableListOf<IntRange>()
     var start = 0
     while (start <= text.length - needle.length) {

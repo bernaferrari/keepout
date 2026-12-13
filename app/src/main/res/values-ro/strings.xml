@@ -84,7 +84,6 @@
     <string name="lbl_peer" translatable="true">Pereche</string>
     <string name="lbl_split" translatable="true">Ramificat</string>
     <string name="memory_notification_text">Keepout nu dispune de suficientă memorie. Operațiunile sistemului ar putea fi limitate.</string>
-    <string name="slide_2_desc" translatable="true">Keepout e cea mai ușoară cale pentru monitorizarea activității din rețea, ocolirea cenzurii pe internet și protejarea aplicațiilor pe dispozitivul tău Android.</string>
     <string name="allow" translatable="true">permite</string>
     <string name="block" translatable="true">blochează</string>
     <string name="bypass_universal" translatable="true">ocolire universală</string>
@@ -267,7 +266,6 @@
     <string name="dc_local_block_heading" translatable="true">Liste de blocat de pe dispozitiv</string>
     <string name="hsf_pause_vpn_failure" translatable="true">Keepout nu poate fi pus în pauză deoarece e inactiv</string>
     <string name="dc_dns_website_heading" translatable="true">Arată icon-urile website-urilor în jurnalul DNS (experimental)</string>
-    <string name="dc_dns_website_desc" translatable="true">Colectează icon-uri de website de la nextdns.io și duckduckgo.com. Consumă până la 350Mb spațiu memorie</string>
     <string name="dc_proxy_dns_heading" translatable="true">Niciodată Proxy DNS</string>
     <string name="dc_proxy_dns_desc" translatable="true">Nu utiliza DNS peste proxy-uri permanente WireGuard, SOCKS5, HTTP.</string>
     <string name="dc_dns_leaks_heading" translatable="true">Previne scurgerile DNS</string>
@@ -700,7 +698,6 @@
         <item quantity="other">%d de interogări oprite la DNS</item>
     </plurals>
     <string name="home_stopped_most">Cele mai blocate</string>
-    <string name="home_nothing_stopped">Nimic nu a fost blocat în ultimele 24 de ore.</string>
     <string name="home_see_statistics">Statistici</string>
     <string name="log_detail_protocol">Protocol</string>
     <string name="log_detail_country">Țară</string>

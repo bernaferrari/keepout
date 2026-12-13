@@ -2,7 +2,6 @@
 <resources>
     <string name="app_name" translatable="false">Keepout</string>
     <string name="accessibility_service_description">Keepout използва услуга за достъпност, за да открива и защитава фонови приложения. Keepout не събира и не продава никаква информация.</string>
-    <string name="slide_2_desc">Keepout е най-лесният начин да наблюдавате мрежовата активност, да заобикаляте интернет цензурата и приложенията за защитна стена на вашето устройство с Android.</string>
     <string name="notification_content" description="Indicates what will happen if the user taps the notification.">Натисни за промяна на настройките за защита</string>
     <string name="pause_mode_notification_title">На пауза! Блокираните приложения ще продължат да бъдат защитени със защитна стена.</string>
     <string name="dns_mode_notification_title">Защитен! Свързан към Бърз и Сигурен DNS.</string>
@@ -193,7 +192,6 @@
         <item quantity="other">%d заявки, спрени на ниво DNS</item>
     </plurals>
     <string name="home_stopped_most">Най-често блокирани</string>
-    <string name="home_nothing_stopped">През последните 24 часа нищо не е блокирано.</string>
     <string name="home_see_statistics">Статистика</string>
     <string name="log_detail_protocol">Протокол</string>
     <string name="log_detail_country">Държава</string>

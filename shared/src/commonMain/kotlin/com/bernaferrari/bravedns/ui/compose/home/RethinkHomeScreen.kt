@@ -91,6 +91,8 @@ data class RethinkHomeUiState(
     val pauseTimed: Boolean = false,
     /** More than 15 minutes are left, so "−15 min" can't end the pause outright. */
     val pauseCanShorten: Boolean = false,
+    val startPending: Boolean = false,
+    val waiting: Boolean = false,
 )
 
 /** How long the hero's Pause menu pauses protection. */
@@ -114,7 +116,7 @@ data class RethinkHomeBanner(
 )
 
 /**
- * A one-off card under the hero (the first start's "You're protected", the deferred notification
+ * A one-off card after the activity summary (the first start's "You're protected", the deferred notification
  * ask): a primary action, an optional quiet one, and an optional dismiss.
  */
 data class RethinkHomeCard(
@@ -153,6 +155,7 @@ data class RethinkHomeStrings(
     val loggingOff: String = "Logging is off",
     val seeStatistics: String = "Statistics",
     val blockedCount: (Long) -> String = { "$it blocked" },
+    val formatCount: (Long) -> String = ::formatGrouped,
     val paused: String = "Paused",
     val pause: String = "Pause",
     val pauseFifteenMinutes: String = "15 minutes",
@@ -225,6 +228,7 @@ fun RethinkHomeScreen(
             }
             val activity: @Composable ColumnScope.() -> Unit = {
                 TodaySection(uiState, strings, onActivityClick)
+                card?.let { HomeCard(it) }
                 if (uiState.logsEnabled) {
                     StoppedMostSection(uiState.topBlocked, strings, onBlockedAppClick)
                 }
@@ -240,7 +244,6 @@ fun RethinkHomeScreen(
                         verticalArrangement = Arrangement.spacedBy(SharedDimensions.spacingXl),
                     ) {
                         banner?.let { HealthBanner(it) }
-                        card?.let { HomeCard(it) }
                         activity()
                     }
                 }
@@ -261,7 +264,6 @@ fun RethinkHomeScreen(
                     ) {
                         hero(Modifier.fillMaxWidth())
                         banner?.let { HealthBanner(it) }
-                        card?.let { HomeCard(it) }
                         activity()
                     }
                 }
@@ -277,6 +279,7 @@ private fun HomeStatus(strings: RethinkHomeStrings, state: ProtectionVisualState
             ProtectionVisualState.Protected -> strings.live
             ProtectionVisualState.Recovering -> status.ifBlank { strings.reconnecting }
             ProtectionVisualState.Paused -> strings.paused
+            ProtectionVisualState.Starting -> status
             ProtectionVisualState.Off -> strings.offline
         },
         colors = RethinkPillColors(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurface),
@@ -285,6 +288,7 @@ private fun HomeStatus(strings: RethinkHomeStrings, state: ProtectionVisualState
             ProtectionVisualState.Protected -> RethinkStatusColors.allowed
             ProtectionVisualState.Recovering -> MaterialTheme.colorScheme.error
             ProtectionVisualState.Paused -> MaterialTheme.colorScheme.secondary
+            ProtectionVisualState.Starting -> MaterialTheme.colorScheme.primary
             ProtectionVisualState.Off -> MaterialTheme.colorScheme.outline
         },
         modifier = modifier,

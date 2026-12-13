@@ -97,6 +97,19 @@ class RethinkConfigureSearchTest {
         assertTrue(rethinkConfigureShowsBrowse(searchOpen = open, query = query))
     }
 
+    @Test
+    fun directMatchesBeatAlphabeticalPathMatchesEvenWithALimit() {
+        val indirect = RethinkConfigureSearchEntry(apps, "DNS > Apps")
+        assertEquals(listOf("dns"), rethinkConfigureFilterResults(catalog + indirect, "dns", 1).map { it.entry.id })
+    }
+
+    @Test
+    fun wordsCanSpanTheSectionAndSettingInEitherOrder() {
+        assertEquals(listOf("dns"), rethinkConfigureFilterResults(catalog, "blocklist   protection").map { it.entry.id })
+        assertTrue(rethinkConfigureFilterResults(catalog, "blocklist apps").isEmpty())
+        assertEquals(listOf(0..2), configureQueryHighlightRanges("DNS", "protection dns"))
+    }
+
     private fun entry(
         id: String,
         title: String,

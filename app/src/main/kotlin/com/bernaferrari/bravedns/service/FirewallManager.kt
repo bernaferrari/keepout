@@ -17,6 +17,7 @@ package com.bernaferrari.bravedns.service
 
 import Logger
 import Logger.LOG_TAG_FIREWALL
+import androidx.sqlite.SQLiteException
 import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
@@ -448,15 +449,9 @@ object FirewallManager : KoinComponent {
         }
     }
 
-    suspend fun getPackageNameByAppName(appName: String?): String? {
-        mutex.withLock {
-            return appInfos.values().firstOrNull { it.appName == appName }?.packageName
-        }
-    }
-
-    suspend fun getAppNamesByUid(uid: Int): List<String> {
-        mutex.withLock {
-            return appInfos.get(uid).map { it.appName }
+    internal suspend fun appsForTraffic(uid: Int): List<TrafficAppIdentity> = mutex.withLock {
+        appInfos.get(uid).filter { it.tombstoneTs == 0L }.map {
+            TrafficAppIdentity(it.appName.ifBlank { it.packageName }, it.packageName)
         }
     }
 
@@ -471,9 +466,12 @@ object FirewallManager : KoinComponent {
     }
 
     suspend fun getAllAppsSortedByVpnPermission(context: Context): List<AppInfo> {
-        val allApps =
-            runCatching { db.getAppInfo() }
-                .getOrElse { getAppInfos().toList() }
+        val allApps = try {
+            db.getAppInfo()
+        } catch (e: SQLiteException) {
+            Logger.w(LOG_TAG_FIREWALL, "Using cached apps for proxy selection", e)
+            getAppInfos().toList()
+        }
         val packageManager = context.packageManager
 
         val appsWithVpnPermission = mutableListOf<AppInfo>()
@@ -501,10 +499,6 @@ object FirewallManager : KoinComponent {
 
         return appsWithVpnPermission.sortedBy { it.appName.lowercase() } +
                appsWithoutVpnPermission.sortedBy { it.appName.lowercase() }
-    }
-
-    suspend fun getAllAppNamesSortedByVpnPermission(context: Context): List<String> {
-        return getAllAppsSortedByVpnPermission(context).map { it.appName }
     }
 
     private fun PackageInfo.isVpnRelatedApp(pm: PackageManager): Boolean {
@@ -781,7 +775,12 @@ object FirewallManager : KoinComponent {
             }
         if (cacheSnapshot.isNotEmpty()) return cacheSnapshot
 
-        return runCatching { db.getAppInfo() }.getOrDefault(emptyList())
+        return try {
+            db.getAppInfo()
+        } catch (e: SQLiteException) {
+            Logger.w(LOG_TAG_FIREWALL, "Unable to load the app catalog", e)
+            emptyList()
+        }
     }
 
     // labels for spinner / toggle ui

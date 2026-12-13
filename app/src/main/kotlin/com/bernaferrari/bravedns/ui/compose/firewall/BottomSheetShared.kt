@@ -25,11 +25,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /** Android app-identity and mutation adapters for the shared rule-sheet renderers. */
-/** The uid's app names and the first one's package (for its icon); the package is null when unknown. */
+/** A group has no single app icon. */
 suspend fun fetchRuleSheetAppIdentity(uid: Int): Pair<List<String>, String?> {
-    val appNames = FirewallManager.getAppNamesByUid(uid)
-    val packageName = appNames.firstOrNull()?.let { FirewallManager.getPackageNameByAppName(it) }
-    return appNames to packageName?.takeIf { it.isNotEmpty() }
+    val apps = FirewallManager.appsForTraffic(uid).sortedBy { it.packageName }
+    return apps.map { it.name } to apps.singleOrNull()?.packageName
 }
 
 fun formatRuleSheetAppName(context: Context, appNames: List<String>): String? =

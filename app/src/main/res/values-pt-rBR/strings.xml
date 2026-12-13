@@ -145,7 +145,6 @@
     <string name="settings_autostart_bootup_desc">Ao ligar o dispositivo, inicie o Keepout se ele estava em execução antes de desligar.</string>
     <string name="isolate">isolar</string>
     <string name="txt_home">Início</string>
-    <string name="slide_2_desc">Keepout é a melhor maneira de monitorar as atividades da rede, ignorar a censura da internet e implementar um firewall para os aplicativos em seu dispositivo Android.</string>
     <string name="allow">permitir</string>
     <string name="bypass_universal">Ignorar todos</string>
     <string name="exclude">excluir</string>
@@ -269,7 +268,6 @@
     <string name="lbl_proceed">Continuar</string>
     <string name="hsf_vpn_prepare_failure">Permissão VPN ausente ou outro aplicativo está com a opção \"VPN Sempre Ativa\".</string>
     <string name="hsf_pause_vpn_failure">Não é possível pausar: Keepout não está ativo</string>
-    <string name="dc_dns_website_desc">Busca ícones de sites em nextdns.io e duckduckgo.com. Consome até 350 MB de espaço em disco</string>
     <string name="dc_dns_leaks_desc">Quando ativado, o Keepout captura todos os pacotes na porta 53 e os encaminha para um endpoint DNS configurado pelo usuário</string>
     <string name="dc_check_update_heading">Avisar sobre atualizações de listas de bloqueio</string>
     <string name="about_bug_report_desc">enviar por email</string>
@@ -653,7 +651,6 @@
         <item quantity="other">%d consultas barradas no DNS</item>
     </plurals>
     <string name="home_stopped_most">Mais bloqueados</string>
-    <string name="home_nothing_stopped">Nada foi bloqueado nas últimas 24 horas.</string>
     <string name="home_see_statistics">Estatísticas</string>
     <string name="log_detail_protocol">Protocolo</string>
     <string name="log_detail_country">País</string>

@@ -176,7 +176,6 @@
     <string name="dc_rethink_dns_radio">Rethink DNS</string>
     <string name="dc_entries">%1$s 個項目 »</string>
     <string name="dc_local_block_heading">本地攔截清單</string>
-    <string name="dc_dns_website_desc">由 nextdns.io 同 duckduckgo.com 拎網站圖示。大約佔用 350 MB 磁碟空間</string>
     <string name="dc_dns_leaks_heading">防止 DNS 洩漏</string>
     <string name="dc_dns_leaks_desc">如果啓用，Keepout 將捕獲埠 53 上嘅所有數據包，並將佢轉發去您設定嘅 DNS 端點</string>
     <string name="dc_check_update_heading">攔截清單更新時提示</string>
@@ -376,7 +375,6 @@
     <string name="brbs_restore_dialog_failure_positive">重新恢復</string>
     <string name="brbs_restore_complete_toast">恢復完，重啓緊 app……</string>
     <string name="accessibility_service_description">唔該比 Keepout 用無障礙服務，嚟偵測同攔截背景應用程式。Keepout 並唔會偷同埋賣您嘅任何資訊。</string>
-    <string name="slide_2_desc">Keepout 係而家喺 Android 裝置度最易用嘅監測網絡活動、繞過互聯網審查同攔截應用程式嘅防火牆軟件。</string>
     <string name="bypass_universal">無條件放行</string>
     <string name="exclude">排除</string>
     <string name="isolate">隔離</string>
@@ -626,7 +624,6 @@
         <item quantity="other">%d 次查詢喺 DNS 層被攔截</item>
     </plurals>
     <string name="home_stopped_most">攔截最多</string>
-    <string name="home_nothing_stopped">過去 24 小時冇攔截任何嘢。</string>
     <string name="home_see_statistics">統計</string>
     <string name="log_detail_protocol">通訊協定</string>
     <string name="log_detail_country">國家/地區</string>

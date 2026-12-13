@@ -66,7 +66,6 @@
     <string name="about_privacy_policy">Normativa de privacidad</string>
     <string name="about_connect">Contacto</string>
     <string name="accessibility_service_description">Keepout utiliza el servicio de accesibilidad para detectar y bloquear aplicaciones en segundo plano. Keepout no recopila ni vende ninguna información.</string>
-    <string name="slide_2_desc">Keepout es la forma más fácil de supervisar la actividad de la red, evitar la censura de Internet y controlar las aplicaciones de su dispositivo Android.</string>
     <string name="rdns_plus">RDNS Plus</string>
     <string name="allow">permitir</string>
     <string name="block">bloquear</string>
@@ -233,7 +232,6 @@
     <string name="brbs_backup_complete_toast">Copia de seguridad completa</string>
     <string name="settings_socks_forwarding_default_desc">Reenvía las conexiones al punto de acceso SOCKS5.</string>
     <string name="about_whats_new">Novedades en %1$s</string>
-    <string name="dc_dns_website_desc">Obtener los iconos del sitio web nextdns.io y duckduckgo.com. Consume hasta 350 mb de espacio en disco</string>
     <string name="settings_theme_dialog_themes_1">Fijado por el sistema</string>
     <string name="dns_crypt_relay_remove_dialog_title">¿Borrar el repetidor DNSCrypt\?</string>
     <string name="dns_crypt_relay_remove_success">Repetidor DNSCrypt borrado.</string>
@@ -664,7 +662,6 @@
         <item quantity="other">%d consultas detenidas en el DNS</item>
     </plurals>
     <string name="home_stopped_most">Los más bloqueados</string>
-    <string name="home_nothing_stopped">No se ha bloqueado nada en las últimas 24 horas.</string>
     <string name="home_see_statistics">Estadísticas</string>
     <string name="log_detail_protocol">Protocolo</string>
     <string name="log_detail_country">País</string>

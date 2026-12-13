@@ -63,7 +63,6 @@
     <string name="lbl_connect" translatable="true">සම්බන්ධ</string>
     <string name="lbl_criteria" translatable="true">නිර්ණායක</string>
     <string name="memory_notification_text">Keepout විසින් අඩු memory තත්ත්වයක් experience කරමින් ඇති නිසා පද්ධති ක්‍රියාවන් සීමිත විය හැක.</string>
-    <string name="slide_2_desc" translatable="true">ඔබගේ Android උපාංගයේ apps firewall කිරීමට, අන්තර්ජාල වාරණ bypass කිරීමට හා network ක්‍රියාකාරකම් ලේසියෙන්ම බලාගැනීමට ඇති ක්‍රමය වන්නේ Keepout යෙදුමයි.</string>
     <string name="dns_desc" translatable="true">Malware, trackers හා ads පාලනයට ඇති 190+ ලිස්ට් ප්‍රමාණයකින් ඔබට කැමති ආකාරයක් තෝරාගත හැක.</string>
     <string name="allow" translatable="true">අවසර දෙන්න</string>
     <string name="block" translatable="true">අවහිරය</string>
@@ -93,7 +92,6 @@
         <item quantity="other">සෙවීම් %d ක් DNS මට්ටමේදීම නැවැත්විණි</item>
     </plurals>
     <string name="home_stopped_most">වැඩිපුරම නැවැත්වූ</string>
-    <string name="home_nothing_stopped">පසුගිය පැය 24 තුළ කිසිවක් අවහිර කර නැත.</string>
     <string name="home_see_statistics">සංඛ්‍යාලේඛන</string>
     <string name="log_detail_protocol">ප්‍රොටෝකෝලය</string>
     <string name="log_detail_country">රට</string>

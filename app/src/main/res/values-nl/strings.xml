@@ -98,7 +98,6 @@
     <string name="settings_protocol_translation_dns_inactive">Schakel over naar DNS/DNS+Firewall modus om deze instelling in te schakelen</string>
     <string name="firewall_status_whitelisted">Omzeilt universele firewallregels</string>
     <string name="rdns_plus">RDNS Plus</string>
-    <string name="slide_2_desc">RethinkDNS is de eenvoudigste manier om netwerkactiviteiten te controleren, internetcensuur te omzeilen en firewall-apps op uw Android-toestel te gebruiken.</string>
     <string name="warning_title" description="Status indicator text shown in a warning notification.">Waarschuwing: RethinkDNS is gedeactiveerd</string>
     <string name="notification_content" description="Indicates what will happen if the user taps the notification.">Tik om de beveiligingsinstelling te wijzigen</string>
     <string name="settings_allow_bypass_heading">Omleiding toestaan</string>
@@ -141,7 +140,6 @@
     <string name="dc_custom_dns_radio">Andere DNS</string>
     <string name="dc_rethink_dns_radio">RethinkDNS</string>
     <string name="dc_local_block_heading">Blokkeringslijsten op het apparaat</string>
-    <string name="dc_dns_website_desc">Haalt website iconen op van duckduckgo.com. Verbruikt tot 350 mb aan schijfruimte</string>
     <string name="univ_firewall_rule_5">Blokkeren wanneer DNS wordt omzeild</string>
     <string name="about_app">app</string>
     <string name="about_privacy_policy">Privacybeleid</string>
@@ -430,7 +428,6 @@
         <item quantity="other">%d lookups al bij de DNS gestopt</item>
     </plurals>
     <string name="home_stopped_most">Meest gestopt</string>
-    <string name="home_nothing_stopped">Er is de afgelopen 24 uur niets geblokkeerd.</string>
     <string name="home_see_statistics">Statistieken</string>
     <string name="log_detail_protocol">Protocol</string>
     <string name="log_detail_country">Land</string>

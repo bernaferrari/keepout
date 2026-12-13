@@ -6,7 +6,6 @@
     <ID>ComplexCondition:BraveAutoStartReceiver.kt$BraveAutoStartReceiver$Intent.ACTION_REBOOT != intent.action &amp;&amp; Intent.ACTION_BOOT_COMPLETED != intent.action &amp;&amp; Intent.ACTION_USER_UNLOCKED != intent.action &amp;&amp; Intent.ACTION_MY_PACKAGE_REPLACED != intent.action</ID>
     <ID>ComplexCondition:ConnectionTrackerRow.kt$ct.duration == 0 &amp;&amp; ct.downloadBytes == 0L &amp;&amp; ct.uploadBytes == 0L &amp;&amp; ct.message.isEmpty()</ID>
     <ID>ComplexCondition:DnsEndpointShared.kt$isSelected &amp;&amp; !smartDnsEnabled &amp;&amp; (!requireTunnel || VpnController.hasTunnel())</ID>
-    <ID>ComplexCondition:DnsLogTracker.kt$DnsLogTracker$transaction.response.isNotEmpty() &amp;&amp; transaction.response != UNSPECIFIED_IP_IPV4 &amp;&amp; transaction.response != UNSPECIFIED_IP_IPV6 &amp;&amp; transaction.response != EMPTY_RESPONSE</ID>
     <ID>ComplexCondition:PurchaseDetailFactory.kt$PurchaseDetailFactory$years == 0 &amp;&amp; months == 0 &amp;&amp; weeks == 0 &amp;&amp; days == 0</ID>
     <ID>ComplexCondition:RefreshDatabase.kt$RefreshDatabase$latestRefreshTime &gt; 0 &amp;&amp; current - latestRefreshTime &lt; FULL_REFRESH_INTERVAL &amp;&amp; (action == ACTION_REFRESH_AUTO || action == ACTION_REFRESH_INTERACTIVE)</ID>
     <ID>ComplexCondition:SubscriptionPurchaseProcessor.kt$SubscriptionPurchaseProcessor$years == 0 &amp;&amp; months == 0 &amp;&amp; weeks == 0 &amp;&amp; days == 0</ID>
@@ -18,14 +17,12 @@
     <ID>CyclomaticComplexMethod:BillingEntitlementApi.kt$BillingEntitlementApi$private suspend fun executeAckWithRetry( caller: String, attempt: suspend (BillingApiFactory.BillingEnv) -&gt; BillingHttpResponse, ): Pair&lt;Boolean, String&gt;</ID>
     <ID>CyclomaticComplexMethod:BillingProductCatalog.kt$BillingProductCatalog$fun processProductList(pds: List&lt;ProductDetails&gt;)</ID>
     <ID>CyclomaticComplexMethod:BraveVPNService.kt$BraveVPNService$override fun flow( protocol: Int, _uid: Int, src: String?, dst: String?, realIps: String?, d: String?, possibleDomains: String?, blocklists: String?, isAlg: Boolean, ): Mark</ID>
-    <ID>CyclomaticComplexMethod:BraveVPNService.kt$BraveVPNService$suspend fun onNetworkConnected(networks: ConnectionMonitor.UnderlyingNetworks, forceRestart: Boolean = false)</ID>
     <ID>CyclomaticComplexMethod:BugReportZipper.kt$BugReportZipper$@RequiresApi(Build.VERSION_CODES.O) fun rezipAll(dir: File, file: File)</ID>
     <ID>CyclomaticComplexMethod:ConfigureRethinkBasicScreen.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun ConfigureRethinkBasicScreen( screenType: ConfigureRethinkScreenType, remoteName: String = "", remoteUrl: String = "", uid: Int = Constants.MISSING_UID, persistentState: PersistentState, appConfig: AppConfig, appDownloadManager: AppDownloadManager, rethinkEndpointViewModel: RethinkEndpointViewModel, remoteFileTagViewModel: RethinkRemoteFileTagViewModel, localFileTagViewModel: RethinkLocalFileTagViewModel, remoteBlocklistPacksMapViewModel: RemoteBlocklistPacksMapViewModel, localBlocklistPacksMapViewModel: LocalBlocklistPacksMapViewModel, onEditConfiguration: (ConfigureRethinkScreenType, String, String) -&gt; Unit = { _, _, _ -&gt; }, onBackClick: (() -&gt; Unit)? = null )</ID>
     <ID>CyclomaticComplexMethod:ConnectionFirewall.kt$ConnectionFirewall$suspend fun evaluate(request: ConnectionRequest): FirewallVerdict</ID>
     <ID>CyclomaticComplexMethod:ConnectionTracer.kt$ConnectionTracer$@RequiresApi(Build.VERSION_CODES.Q) suspend fun getUidQ( protocol: Int, srcIp: String, srcPort: Int, dstIp: String, dstPort: Int, retryCount: Int = 0 ): Int</ID>
     <ID>CyclomaticComplexMethod:CustomIpAndroid.kt$fun CustomIp.applyContentValues(values: ContentValues?)</ID>
     <ID>CyclomaticComplexMethod:DnsConnectionSettings.kt$DnsConnectionSettings$suspend fun onDnsChange(dt: DnsType)</ID>
-    <ID>CyclomaticComplexMethod:DnsLogTracker.kt$DnsLogTracker$suspend fun makeDnsLogObj(transaction: Transaction): DnsLog</ID>
     <ID>CyclomaticComplexMethod:FirewallManager.kt$FirewallManager$fun getLabelForStatus(firewallStatus: FirewallStatus, connectionStatus: ConnectionStatus, prevConnStatus: ConnectionStatus): Int</ID>
     <ID>CyclomaticComplexMethod:FirewallRuleset.kt$FirewallRuleset.Companion$fun getFirewallRule(ruleId: String): FirewallRuleset?</ID>
     <ID>CyclomaticComplexMethod:FirewallRuleset.kt$FirewallRuleset.Companion$fun shouldShowHint(rule: String?): Boolean</ID>
@@ -83,7 +80,6 @@
     <ID>ForbiddenComment:BraveVPNService.kt$BraveVPNService$// TODO: should we check for last unlock time here?</ID>
     <ID>ForbiddenComment:BraveVPNService.kt$BraveVPNService$// TODO: show alerts to user on such exceptions, in a separate ui?</ID>
     <ID>ForbiddenComment:BraveVPNService.kt$BraveVPNService.Companion$// TODO: should be different for IPv4 and IPv6, but for now it is same</ID>
-    <ID>ForbiddenComment:DnsLogTracker.kt$DnsLogTracker$// TODO: rdata should be either empty / 0.0.0.0 / ::0 / -- for block all</ID>
     <ID>ForbiddenComment:FirewallManager.kt$FirewallManager$// TODO: Use the package-manager API instead</ID>
     <ID>ForbiddenComment:GoDnsTransports.kt$GoDnsTransports$// TODO: #321 As of now there is no block free transport for dns types other than Rethink.</ID>
     <ID>ForbiddenComment:GoVpnAdapter.kt$GoVpnAdapter$// TODO: ideally the values required for transport, alg and rdns should be set in the</ID>
@@ -103,7 +99,6 @@
     <ID>ForbiddenComment:VpnTunAppPolicy.kt$VpnTunAppPolicy$// TODO: should allowFamily be set?</ID>
     <ID>ForbiddenComment:VpnTunRoutes.kt$VpnTunRoutes$// TODO: as of now, vpn lockdown mode is not handled, check if this is required</ID>
     <ID>ForbiddenComment:VpnTunRoutes.kt$VpnTunRoutes$// TODO: do we need to still exclude the routes in case of noRoutes?</ID>
-    <ID>FunctionParameterNaming:BraveVPNService.kt$BraveVPNService$_new: ConnectionMonitor.UnderlyingNetworks? = null</ID>
     <ID>ImplicitDefaultLocale:Utilities.kt$Utilities$String.format("%s (%s)", countryCode, ipAddress)</ID>
     <ID>LargeClass:BraveVPNService.kt$BraveVPNService : VpnServiceNetworkListenerBridge</ID>
     <ID>LargeClass:GoVpnAdapter.kt$GoVpnAdapter</ID>
@@ -140,7 +135,6 @@
     <ID>NestedBlockDepth:BubbleHelper.kt$BubbleHelper$@RequiresApi(Build.VERSION_CODES.Q) fun updateBubble( context: Context, blockedCount: Int, persistentState: PersistentState? = null )</ID>
     <ID>NestedBlockDepth:BugReportZipper.kt$BugReportZipper$@RequiresApi(Build.VERSION_CODES.O) fun rezipAll(dir: File, file: File)</ID>
     <ID>NestedBlockDepth:BugReportZipper.kt$BugReportZipper$@RequiresApi(Build.VERSION_CODES.R) fun dumpAppExit(aei: ApplicationExitInfo, file: File)</ID>
-    <ID>NestedBlockDepth:DnsLogTracker.kt$DnsLogTracker$suspend fun makeDnsLogObj(transaction: Transaction): DnsLog</ID>
     <ID>NestedBlockDepth:DownloadWatcher.kt$DownloadWatcher$private fun checkForDownload(context: Context, downloadIds: MutableList&lt;Long&gt;?): Int</ID>
     <ID>NestedBlockDepth:EnhancedBugReport.kt$EnhancedBugReport$@RequiresApi(Build.VERSION_CODES.O) fun addLogsToZipFile(context: Context)</ID>
     <ID>NestedBlockDepth:GoVpnAdapter.kt$GoVpnAdapter$suspend fun getRpnAddlInfo(id: String): RpnProxyManager.ActiveRpnAddlInfo?</ID>

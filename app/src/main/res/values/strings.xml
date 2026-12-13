@@ -157,7 +157,6 @@
     <string name="symbol_id" translatable="false">🆔</string>
 
 
-    <string name="slide_2_desc" translatable="true">Block ads and trackers for every app, and decide which apps can use the internet.</string>
 
 
 
@@ -593,7 +592,6 @@
 
 
     <string name="dc_dns_website_heading" translatable="true">Show website icon in DNS logs (experimental)</string>
-    <string name="dc_dns_website_desc" translatable="true">Fetches website icons from nextdns.io and duckduckgo.com. Uses up to 350 MB of storage.</string>
 
     <string name="dc_dns_leaks_heading" translatable="true">Prevent DNS leaks</string>
     <string name="dc_dns_leaks_desc" translatable="true">When enabled, Keepout captures all packets on port 53 and forwards it to a user-set DNS endpoint</string>
@@ -1479,7 +1477,6 @@
 
     <!-- Home Screen Labels -->
     <string name="lbl_start" translatable="true">Start</string>
-    <string name="lbl_stop" translatable="true">Stop</string>
     <string name="lbl_dns" translatable="true">DNS</string>
     <string name="lbl_download" translatable="true">Download</string>
     <string name="lbl_connections" translatable="true">Connections</string>
@@ -1742,7 +1739,6 @@
         <item quantity="other">%d lookups stopped at the DNS</item>
     </plurals>
     <string name="home_stopped_most">Stopped most</string>
-    <string name="home_nothing_stopped">Nothing blocked today</string>
     <string name="home_see_statistics">Statistics</string>
     <plurals name="home_blocked_count">
         <item quantity="one">%d blocked</item>

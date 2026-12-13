@@ -13,7 +13,6 @@
     <string name="title_about">Info</string>
     <string name="title_settings">Impostazioni</string>
     <string name="txt_home">Casa</string>
-    <string name="slide_2_desc">Keepout è il modo più semplice per monitorare l\'attività di rete, aggirare la censura di Internet e attivare un firewall per le app del tuo dispositivo Android.</string>
     <string name="rdns_plus">RDNS Plus</string>
     <string name="allow">consenti</string>
     <string name="bypass_universal">aggira regole universali</string>
@@ -214,7 +213,6 @@
     <string name="dc_entries">%1$s elementi »</string>
     <string name="dc_local_block_heading">Liste dei filtri sul dispositivo</string>
     <string name="dc_dns_website_heading">Mostra l\'icona dei siti web nel registro DNS (sperimentale)</string>
-    <string name="dc_dns_website_desc">Recupera icone dei siti web da nextdns.io e duckduckgo.com. Utilizza fino a 350 MB di spazio su disco</string>
     <string name="dc_dns_leaks_heading">Previeni aggiramenti del DNS</string>
     <string name="dc_dns_leaks_desc">Se abilitata, Keepout cattura i pacchetti sulla porta 53 e li invia invece all\'endpoint DNS scelto dall\'utente</string>
     <string name="dc_check_update_heading">Promemoria aggiornamenti liste dei filtri</string>
@@ -566,7 +564,6 @@
         <item quantity="other">%d richieste fermate al DNS</item>
     </plurals>
     <string name="home_stopped_most">Più bloccati</string>
-    <string name="home_nothing_stopped">Nessun blocco nelle ultime 24 ore.</string>
     <string name="home_see_statistics">Statistiche</string>
     <string name="log_detail_protocol">Protocollo</string>
     <string name="log_detail_country">Paese</string>

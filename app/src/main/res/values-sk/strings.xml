@@ -102,7 +102,6 @@
     <string name="status_failing" description="This text appears if the connection is currently not working correctly. [CHAR_LIMIT=NONE]" translatable="true">Zlyháva</string>
     <string name="lbl_sec" translatable="true">sekúnd</string>
     <string name="status_exposed" description="This is a large message in a scary color.  It indicates that DNS queries can be surveilled or modified in transit." translatable="true">Nechránené</string>
-    <string name="slide_2_desc" translatable="true">Keepout je najjednoduchší spôsob, ako monitorovať sieťovú aktivitu, obísť internetovú cenzúru a firewall na vašom zariadení so systémom Android.</string>
     <string name="universal_firewall_explanation" translatable="true">Aplikujte firewalové pravidlá na všetky aplikácie na základe udalostí zariadenia, napríklad firewall keď je zariadenie uzamknuté alebo keď sa konkrétna aplikácia nepoužíva.</string>
     <string name="untracked" translatable="true">nesleduj</string>
     <string name="alert_firewall_accessibility_explanation" translatable="true">Keepout využíva službu dostupnosti na sledovanie, ktoré aplikácie sa používajú (v popredí) a ktoré nepoužívajú (na pozadí).
@@ -199,7 +198,6 @@
         <item quantity="other">%d dopytov zastavených na úrovni DNS</item>
     </plurals>
     <string name="home_stopped_most">Najčastejšie blokované</string>
-    <string name="home_nothing_stopped">Za posledných 24 hodín nebolo nič zablokované.</string>
     <string name="home_see_statistics">Štatistiky</string>
     <string name="log_detail_protocol">Protokol</string>
     <string name="log_detail_country">Krajina</string>

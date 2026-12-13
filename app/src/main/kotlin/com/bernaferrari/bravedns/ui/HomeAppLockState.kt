@@ -13,7 +13,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 /** Authentication is process-local, never restored from saved UI state. */
 @Composable
 internal fun rememberAppUnlockState(authenticationRequired: () -> Boolean): MutableState<Boolean> {
-    val unlocked = remember { mutableStateOf(false) }
+    // Check before the first frame so an unlocked launch never draws the credential screen.
+    val unlocked = remember { mutableStateOf(!authenticationRequired()) }
     val currentCheck = rememberUpdatedState(authenticationRequired)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {

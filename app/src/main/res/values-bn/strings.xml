@@ -25,7 +25,6 @@
     <string name="dns_crypt_relay_remove_dialog_title">DNSCrypt রিলে মুছবেন\?</string>
     <string name="download_update_dialog_message_success">ব্লকলিস্ট ডাউনলোড সফল হয়েছে।</string>
     <string name="orbot_stop_dialog_title">ম্যানুয়াল হস্তক্ষেপ প্রয়োজন</string>
-    <string name="dc_dns_website_desc">duckduckgo.com থেকে ওয়েবসাইট আইকন নিয়ে আসে। ডিস্ক স্পেস 350 mb পর্যন্ত খরচ করে</string>
     <string name="about_bug_report">বাগ রিপোর্ট</string>
     <string name="about_telegram_link">https://telegram.me/rethinkdns</string>
     <string name="lbl_add">যোগ করুন</string>
@@ -211,7 +210,6 @@
     <string name="title_settings">পছন্দসমূহ</string>
     <string name="title_about">বিস্তারিত</string>
     <string name="accessibility_service_description">RethinkDNS ব্যাকগ্রাউন্ড অ্যাপ্লিকেশন সনাক্ত করতে এবং ফায়ারওয়াল করার জন্য অ্যাক্সেসিবিলিটি পরিষেবা ব্যবহার করে। RethinkDNS কোনো তথ্য সংগ্রহ বা বিক্রি করে না।</string>
-    <string name="slide_2_desc">RethinkDNS হল নেটওয়ার্ক কার্যকলাপ নিরীক্ষণ, ইন্টারনেট সেন্সরশিপ বাইপাস, এবং আপনার Android ডিভাইসে ফায়ারওয়াল অ্যাপ্লিকেশানগুলির সবচেয়ে সহজ উপায়৷</string>
     <string name="exclude">বাদ</string>
     <string name="warning_title" description="Status indicator text shown in a warning notification.">সতর্কতা: RethinkDNS নিষ্ক্রিয় করা হয়েছে</string>
     <string name="firewall_mode_notification_title">সুরক্ষিত ! ফায়ারওয়ালের সাথে সংযুক্ত।</string>
@@ -487,7 +485,6 @@
         <item quantity="other">%dটি লুকআপ DNS-এই আটকানো হয়েছে</item>
     </plurals>
     <string name="home_stopped_most">সবচেয়ে বেশি আটকানো</string>
-    <string name="home_nothing_stopped">গত ২৪ ঘণ্টায় কিছুই ব্লক করা হয়নি।</string>
     <string name="home_see_statistics">পরিসংখ্যান</string>
     <string name="log_detail_protocol">প্রোটোকল</string>
     <string name="log_detail_country">দেশ</string>

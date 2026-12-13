@@ -24,6 +24,7 @@ enum class HomeProtectionStatus {
 
 data class HomeScreenUiState(
     val isVpnActive: Boolean = false,
+    val startPending: Boolean = false,
     val networkLogsCount: Long = 0,
     val dnsLogsCount: Long = 0,
     val protectionStatus: HomeProtectionStatus? = null,

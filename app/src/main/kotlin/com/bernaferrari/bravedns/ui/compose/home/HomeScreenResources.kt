@@ -7,16 +7,21 @@
 package com.bernaferrari.bravedns.ui.compose.home
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import com.bernaferrari.bravedns.R
-import com.bernaferrari.bravedns.ui.compose.dns.DnsResolverStatus
 import com.bernaferrari.bravedns.ui.compose.common.AppIcon
+import com.bernaferrari.bravedns.ui.compose.dns.DnsResolverStatus
+import java.text.NumberFormat
 
 @Composable
 internal fun HomeScreenUiState.toCommonUiState() = RethinkHomeUiState(
     isVpnActive = isVpnActive,
+    startPending = startPending,
+    waiting = protectionStatus == HomeProtectionStatus.Waiting,
     networkLogsCount = networkLogsCount,
     dnsLogsCount = dnsLogsCount,
     protectionStatus = if (dnsDegraded) stringResource(R.string.home_dns_degraded) else protectionStatusLabel(protectionStatus),
@@ -71,7 +76,7 @@ private fun protectionStatusLabel(status: HomeProtectionStatus?): String {
         when (status) {
             HomeProtectionStatus.Protected -> R.string.home_protected
             HomeProtectionStatus.Failing -> R.string.home_reconnecting
-            HomeProtectionStatus.Waiting -> R.string.status_waiting
+            HomeProtectionStatus.Waiting -> R.string.lbl_starting
             HomeProtectionStatus.Exposed -> R.string.status_exposed
             HomeProtectionStatus.NoNetwork -> R.string.status_no_network
             HomeProtectionStatus.Paused -> R.string.home_paused
@@ -105,6 +110,7 @@ internal fun androidHomeStrings() = RethinkHomeStrings(
     loggingOff = stringResource(R.string.logs_disabled_title),
     seeStatistics = stringResource(R.string.home_see_statistics),
     blockedCount = blockedCountLabel(),
+    formatCount = homeCountFormatter(),
     paused = stringResource(R.string.home_paused),
     pause = stringResource(R.string.home_pause),
     pauseFifteenMinutes = stringResource(R.string.home_pause_15_minutes),
@@ -132,4 +138,11 @@ private fun stoppedAtDnsLabel(): (Long) -> String {
 private fun blockedCountLabel(): (Long) -> String {
     val resources = LocalResources.current
     return { count -> resources.getQuantityString(R.plurals.home_blocked_count, count.toInt(), count.toInt()) }
+}
+
+@Composable
+private fun homeCountFormatter(): (Long) -> String {
+    val locale = LocalConfiguration.current.locales[0]
+    val formatter = remember(locale) { NumberFormat.getIntegerInstance(locale) }
+    return { count -> formatter.format(count) }
 }

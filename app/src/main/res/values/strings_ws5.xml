@@ -85,6 +85,7 @@
     <string name="wireguard_empty_message">Send chosen apps through your own VPN server. Import its config file, scan its QR code or type it in.</string>
     <string name="proxy_orbot_explainer">Sends the apps you choose through Tor.</string>
     <!-- Short Settings tile labels; the screens keep their full titles. -->
+    <string name="settings_network_summary">Local traffic, network selection and IP versions</string>
     <string name="settings_tile_censorship">Censorship</string>
     <!-- Logs & diagnostics: the reachability test tool (its screen title too). -->
     <string name="diagnostics_connectivity_check">Connectivity check</string>

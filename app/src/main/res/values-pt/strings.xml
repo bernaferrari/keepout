@@ -4,7 +4,6 @@
     <string name="status_failing" description="This text appears if the connection is currently not working correctly. [CHAR_LIMIT=NONE]">Falha</string>
     <string name="status_dns_error">Erro de DNS</string>
     <string name="status_dns_server_down">Servidor DNS inativo</string>
-    <string name="slide_2_desc">Keepout é a forma mais fácil de monitorizar a atividade da rede, contornar a censura da Internet e bloquear, com a firewall, as aplicações no seu dispositivo Android.</string>
     <string name="warning_title" description="Status indicator text shown in a warning notification.">Aviso: Keepout foi desativado</string>
     <string name="exclude">excluir</string>
     <string name="pause_mode_notification_title">Pausado! As aplicações bloqueadas continuarão a ser controladas.</string>
@@ -175,7 +174,6 @@
     <string name="settings_allow_bypass_desc">Permitir que as aplicações acedam a todas as redes disponíveis. Estas aplicações podem ignorar o túnel VPN Keepout a pedido. Algumas aplicações de conferência de áudio/vídeo, como o Zoom e o Meet, podem exigir isto para funcionarem corretamente.</string>
     <string name="settings_autostart_bootup_heading">Arranque automático ao ligar (experimental)</string>
     <string name="dc_dns_website_heading">Mostrar ícone do site nos registos DNS (experimental)</string>
-    <string name="dc_dns_website_desc">Obtém ícones do sites em nextdns.io e duckduckgo.com. Utiliza, no máximo, 350 MB de espaço</string>
     <string name="about_bug_report_desc">reportar por email</string>
     <string name="about_bug_report_dialog_positive_btn">Enviar e-mail</string>
     <string name="about_bug_no_log_dialog_message">Não foi possível obter os registos de falhas. Deseja reportar manualmente o seu erro?</string>
@@ -636,7 +634,6 @@
         <item quantity="other">%d consultas travadas no DNS</item>
     </plurals>
     <string name="home_stopped_most">Mais bloqueados</string>
-    <string name="home_nothing_stopped">Nada foi bloqueado nas últimas 24 horas.</string>
     <string name="home_see_statistics">Estatísticas</string>
     <string name="log_detail_protocol">Protocolo</string>
     <string name="log_detail_country">País</string>

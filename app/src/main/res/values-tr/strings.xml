@@ -16,7 +16,6 @@
     <string name="isolate">koru</string>
     <string name="rdns_plus">RDNS Plus</string>
     <string name="exclude">hariç tut</string>
-    <string name="slide_2_desc">Keepout, Android aygıtınızda ağ etkinliğini izlemenin, İnternet sansürünü ve güvenlik duvarı uygulamalarını atlamanın en kolay yoludur.</string>
     <string name="allow">izin ver</string>
     <string name="pause_mode_notification_title">Duraklatıldı! Engellenen uygulamalar güvenlik duvarıyla korunmaya devam edecek.</string>
     <string name="status_waiting" description="This text appears during the connection process if Intra needs user permission or the phone is offline.">Bekliyor</string>
@@ -371,7 +370,6 @@
     <string name="settings_http_proxy_error_text2">Kapı Geçersiz</string>
     <string name="settings_network_all_networks_desc">Etkinleştirildiğinde, Keepout internete bağlanmak için mevcut tüm ağları kullanır. Değilse, Android tarafından aktif olarak kabul edilen ağı kullanır.</string>
     <string name="firewall_status_whitelisted">Evrensel güvenlik duvarı kurallarını atlar</string>
-    <string name="dc_dns_website_desc">Web sitesi simgelerini nextdns.io ve duckduckgo.com adresinden alır. 350 mb\'a kadar disk alanı tüketir</string>
     <string name="about_bug_no_log_dialog_message">Kilitlenme günlükleri alınamadı. Hatanızı manuel olarak bildirmek ister misiniz?</string>
     <string name="about_faq">SSS\'leri Görüntüle</string>
     <string name="about_web">Bağlantılar</string>
@@ -730,7 +728,6 @@
         <item quantity="other">%d sorgu DNS\'te durduruldu</item>
     </plurals>
     <string name="home_stopped_most">En çok engellenenler</string>
-    <string name="home_nothing_stopped">Son 24 saatte hiçbir şey engellenmedi.</string>
     <string name="home_see_statistics">İstatistikler</string>
     <string name="log_detail_protocol">Protokol</string>
     <string name="log_detail_country">Ülke</string>

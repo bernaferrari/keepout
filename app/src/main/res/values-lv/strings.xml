@@ -44,7 +44,6 @@
         <item quantity="other">%d pieprasījumi apturēti DNS līmenī</item>
     </plurals>
     <string name="home_stopped_most">Visbiežāk bloķēti</string>
-    <string name="home_nothing_stopped">Pēdējo 24 stundu laikā nekas netika bloķēts.</string>
     <string name="home_see_statistics">Statistika</string>
     <string name="log_detail_protocol">Protokols</string>
     <string name="log_detail_country">Valsts</string>

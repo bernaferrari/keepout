@@ -15,7 +15,6 @@
     <string name="always_on_dialog_lockdown_stop_message">Keepout запускає VPN у режимі Блокування. Його зупинка призведе до втрати підключення до Інтернету для цього профілю користувача. Ви все одно хочете продовжити\?</string>
     <string name="private_dns_dialog_heading">Вимкнути Приватний DNS</string>
     <string name="accessibility_service_description">Keepout використовує службу спеціальних можливостей для виявлення та блокування фонових застосунків. Keepout не збирає та не продає жодної інформації.</string>
-    <string name="slide_2_desc">Keepout - це найпростіший спосіб моніторингу мережевої активності, обходу інтернет-цензури та брандмауерів на вашому Android пристрої.</string>
     <string name="rdns_plus">RDNS Plus</string>
     <string name="allow">дозволити</string>
     <string name="bypass_universal">універсальний обхід</string>
@@ -529,7 +528,6 @@
     <string name="logs_card_duration" translatable="true">за %1$s</string>
     <string name="hsf_notification_permission_failure" translatable="true">Увімкніть дозволи на сповіщення у меню Налаштувань</string>
     <string name="dc_dns_website_heading" translatable="true">Показувати іконки вебсайтів в журналах DNS (експериментально)</string>
-    <string name="dc_dns_website_desc" translatable="true">Отримання іконок вебсайтів з nextdns.io та duckduckgo.com. Займє до 350 Мб постійної пам\'яті пристрою</string>
     <string name="dc_dns_leaks_heading" translatable="true">Запобігання витоку DNS даних</string>
     <string name="dns_proxy_name" translatable="true">Ім\'я проксі</string>
     <string name="dns_proxy_ip_address" translatable="true">IP адреса</string>
@@ -713,7 +711,6 @@
         <item quantity="other">%d запиту зупинено на рівні DNS</item>
     </plurals>
     <string name="home_stopped_most">Найчастіше блокувалися</string>
-    <string name="home_nothing_stopped">За останні 24 години нічого не заблоковано.</string>
     <string name="home_see_statistics">Статистика</string>
     <string name="log_detail_protocol">Протокол</string>
     <string name="log_detail_country">Країна</string>

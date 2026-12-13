@@ -26,7 +26,6 @@
     <string name="lbl_fast" translatable="true">rychlé</string>
     <string name="lbl_add" translatable="true">Přidat</string>
     <string name="lbl_save" translatable="true">Uložit</string>
-    <string name="slide_2_desc" translatable="true">Keepout je nejjednodušší způsob, jak monitorovat síťovou aktivitu, obejít internetovou cenzuru a firewallovat aplikace na vašem zařízení Android.</string>
     <string name="lbl_status" translatable="true">Stav</string>
     <string name="lbl_remove" translatable="true">Odebrat</string>
     <string name="accessibility_service_description" translatable="true">Keepout používá službu zpřístupnění (Accessibility service) k detekci a firewallování aplikací běžících na pozadí. Keepout neshromažďuje ani neprodává žádné informace.</string>
@@ -245,7 +244,6 @@
     <string name="dc_local_block_heading" translatable="true">Blokovací seznamy v zařízení</string>
     <string name="dc_proxy_dns_heading" translatable="true">Nikdy neproxyovat DNS</string>
     <string name="dc_proxy_dns_desc" translatable="true">Nepoužívat proxy pro DNS při Always-on WireGuard, SOCKS5, HTTP proxyně.</string>
-    <string name="dc_dns_website_desc" translatable="true">Stahuje ikony webů z nextdns.io a duckduckgo.com. Může spotřebovat až 350 MB diskového prostoru</string>
     <string name="dc_dns_leaks_heading" translatable="true">Zamezit únikům DNS</string>
     <string name="dc_dns_leaks_desc" translatable="true">Je-li zapnuto, Keepout zachytává všechny pakety na portu 53 a přesměrovává je na uživatelsky zvolené DNS</string>
     <string name="dc_check_update_heading" translatable="true">Upozornit na aktualizaci blokovacích seznamů</string>
@@ -609,7 +607,6 @@
         <item quantity="other">%d dotazů zastaveno na úrovni DNS</item>
     </plurals>
     <string name="home_stopped_most">Nejčastěji blokované</string>
-    <string name="home_nothing_stopped">Za posledních 24 hodin nebylo nic zablokováno.</string>
     <string name="home_see_statistics">Statistiky</string>
     <string name="log_detail_protocol">Protokol</string>
     <string name="log_detail_country">Země</string>

@@ -12,7 +12,6 @@
     <string name="untracked">ٹریک نہیں کیا گیا</string>
     <string name="warning_title" description="Status indicator text shown in a warning notification.">انتباہ:ریتھینک ڈی این ایس کو غیر فعال کر دیا گیا ہے</string>
     <string name="txt_home">گھر</string>
-    <string name="slide_2_desc">ریتھینک ڈی این ایس نیٹ ورک کی سرگرمیوں کی نگرانی کرنے، انٹرنیٹ سنسرشپ کو نظرانداز کرنے، اور آپ کے Android ڈیوائس پر فائر وال ایپس کا سب سے آسان طریقہ ہے۔</string>
     <string name="status_waiting" description="This text appears during the connection process if Intra needs user permission or the phone is offline.">منتظر</string>
     <string name="status_failing" description="This text appears if the connection is currently not working correctly. [CHAR_LIMIT=NONE]">ناکام</string>
     <string name="accessibility_service_description">ریتھینک ڈی این ایس پس منظر کی ایپلی کیشنز کا پتہ لگانے اور فائر وال کرنے کے لیے قابل رسائی سروس کا استعمال کرتا ہے۔ ریتھینک ڈی این ایس کوئی معلومات اکٹھا یا فروخت نہیں کرتا ہے۔</string>
@@ -30,7 +29,6 @@
         <item quantity="other">%d درخواستیں DNS پر روک دی گئیں</item>
     </plurals>
     <string name="home_stopped_most">سب سے زیادہ بلاک</string>
-    <string name="home_nothing_stopped">پچھلے 24 گھنٹوں میں کچھ بلاک نہیں ہوا۔</string>
     <string name="home_see_statistics">اعدادوشمار</string>
     <string name="log_detail_protocol">پروٹوکول</string>
     <string name="log_detail_country">ملک</string>

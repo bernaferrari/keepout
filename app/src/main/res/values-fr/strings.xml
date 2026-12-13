@@ -49,7 +49,6 @@
     <string name="dns_mode_notification_title">Protégé ! Connecté via un DNS rapide et sécurisé.</string>
     <string name="notification_action_dns_firewall_mode">DNS + Pare-feu</string>
     <string name="always_on_dialog_stop_message">Le paramètre VPN permanent est activé pour RethinkDNS. Êtes-vous sûr de vouloir arrêter RethinkDNS \?</string>
-    <string name="slide_2_desc">Keepout est le moyen le plus simple pour surveiller l’activité réseau, contourner la censure sur Internet et mettre en place un pare-feu sur votre appareil Android.</string>
     <string name="accessibility_service_description">Keepout utilise le service d’accessibilité pour détecter et filtrer les applications en arrière-plan. Keepout ne collecte ni ne vend aucune information.</string>
     <string name="doh_custom_url_remove_dialog_title">Supprimer le point de terminaison DoH ?</string>
     <string name="refresh_complete"><!-- use dc_refresh_toast --> Resynchronisation de la liste des applications terminée.</string>
@@ -300,7 +299,6 @@
     <string name="cd_dns_crypt_relay_heading">Relais</string>
     <string name="ctbs_dialog_negative_btn">Retour</string>
     <string name="about_settings_app_info">Infos sur l’appli</string>
-    <string name="dc_dns_website_desc">Récupère les icônes de sites Web à partir de nextdns.io et duckduckgo.com. Consomme jusqu’à 350 mb d’espace disque</string>
     <string name="dns_proxy_desc_no_app">%1$s:%2$s</string>
     <string name="update_complete_snack_message">Nouvelle version téléchargée.</string>
     <string name="firewall_rule_block_app">Appli bloquée</string>
@@ -734,7 +732,6 @@
         <item quantity="other">%d requêtes arrêtées au niveau du DNS</item>
     </plurals>
     <string name="home_stopped_most">Les plus bloqués</string>
-    <string name="home_nothing_stopped">Rien n’a été bloqué ces dernières 24 heures.</string>
     <string name="home_see_statistics">Statistiques</string>
     <string name="log_detail_protocol">Protocole</string>
     <string name="log_detail_country">Pays</string>

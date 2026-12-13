@@ -35,7 +35,6 @@
     <string name="untracked">неотслеживаемый</string>
     <string name="local_blocklist_redownload">Актуально!</string>
     <string name="accessibility_service_description">Keepout использует службу специальных возможностей для обнаружения и блокирования фоновых приложений. Keepout не собирает и не продает какую-либо информацию.</string>
-    <string name="slide_2_desc">RethinkDNS — это самый простой способ обходить интернет-цензуру, отслеживать и блокировать сетевую активность приложений на вашем Android устройстве.</string>
     <string name="title_about">О приложении</string>
     <string name="status_waiting" description="This text appears during the connection process if Intra needs user permission or the phone is offline.">Ожидание</string>
     <string name="status_dns_server_down">DNS-сервер не работает</string>
@@ -252,7 +251,6 @@
     <string name="about_twitter">Twitter</string>
     <string name="hsf_notification_permission_failure">Включить разрешение на уведомления на экране Настройки</string>
     <string name="dc_check_update_heading">Уведомление об обновлении списка блокировки</string>
-    <string name="dc_dns_website_desc">Получает иконки сайтов с nextdns.io и duckduckgo.com. Потребляет до 350 мб дискового пространства</string>
     <string name="dc_local_block_heading">Списки блокировки на устройстве</string>
     <string name="dc_dns_leaks_heading">Предотвращение утечек DNS</string>
     <string name="about_bug_no_log_dialog_positive_btn">Отправить письмо</string>
@@ -732,7 +730,6 @@
         <item quantity="other">%d запроса остановлено на уровне DNS</item>
     </plurals>
     <string name="home_stopped_most">Чаще всего блокировались</string>
-    <string name="home_nothing_stopped">За последние 24 часа ничего не заблокировано.</string>
     <string name="home_see_statistics">Статистика</string>
     <string name="log_detail_protocol">Протокол</string>
     <string name="log_detail_country">Страна</string>

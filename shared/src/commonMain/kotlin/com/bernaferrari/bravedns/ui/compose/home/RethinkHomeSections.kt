@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -138,8 +139,8 @@ internal fun TodaySection(uiState: RethinkHomeUiState, strings: RethinkHomeStrin
             Column(Modifier.padding(SharedDimensions.spacingXl), verticalArrangement = Arrangement.spacedBy(SharedDimensions.spacingLg)) {
                 Text(strings.connections, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(SharedDimensions.spacingLg)) {
-                    TodayMetric(formatGrouped(uiState.allowedToday), strings.allowed, RethinkStatusColors.allowed, MaterialSymbols.Filled.CheckCircle, Modifier.weight(1f))
-                    TodayMetric(formatGrouped(uiState.blockedToday), strings.blocked, RethinkStatusColors.blocked, MaterialSymbols.Filled.DoNotDisturbOn, Modifier.weight(1f))
+                    TodayMetric(strings.formatCount(uiState.allowedToday), strings.allowed, RethinkStatusColors.allowed, MaterialSymbols.Filled.CheckCircle, Modifier.weight(1f))
+                    TodayMetric(strings.formatCount(uiState.blockedToday), strings.blocked, RethinkStatusColors.blocked, MaterialSymbols.Filled.DoNotDisturbOn, Modifier.weight(1f))
                 }
                 SplitBar(uiState.allowedToday, uiState.blockedToday)
                 // DNS lookups are a separate count from the connections above: its own labelled
@@ -174,6 +175,10 @@ private fun TodayMetric(value: String, label: String, color: Color, icon: ImageV
         Text(
             value,
             style = MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = "tnum"),
+            autoSize = TextAutoSize.StepBased(
+                minFontSize = MaterialTheme.typography.titleSmall.fontSize,
+                maxFontSize = MaterialTheme.typography.displaySmall.fontSize,
+            ),
             fontWeight = FontWeight.Bold,
             color = color,
             maxLines = 1,

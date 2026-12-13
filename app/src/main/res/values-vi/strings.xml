@@ -31,7 +31,6 @@
     <string name="custom_url_error_invalid_url" translatable="true">URL không hợp lệ</string>
     <string name="conn_track_clear_logs_title" translatable="true">Xóa tất cả nhật ký mạng?</string>
     <string name="ssv_see_more" translatable="true">Hiển thị tất cả</string>
-    <string name="slide_2_desc" translatable="true">RethinkDNS là cách dễ nhất để giám sát hoạt động mạng, vượt qua kiểm duyệt Internet và các ứng dụng tường lửa trên thiết bị Android của bạn.</string>
     <string name="rdns_plus" translatable="true">RDNS Plus</string>
     <string name="hybrid_mode_notification_title" translatable="true">Được bảo vệ! Đã kết nối với DNS + Tường lửa.</string>
     <string name="status_waiting" description="This text appears during the connection process if Intra needs user permission or the phone is offline." translatable="true">Đang chờ</string>
@@ -355,7 +354,6 @@
     <string name="collecting_logs_progress_text" translatable="true">Đang bắt giữ…</string>
     <string name="cd_dns_crypt_relay_heading" translatable="true">Chuyển tiếp</string>
     <string name="univ_firewall_rule_9" translatable="true">Chặn ở mạng có đồng hồ đo (di động)</string>
-    <string name="dc_dns_website_desc" translatable="true">Lấy các biểu tượng trang web từ nextdns.io và duckduckgo.com. Sử dụng lên tới 350 mb bộ nhớ máy</string>
     <string name="about_bug_report_desc" translatable="true">gửi email nhật kí sự cố</string>
     <string name="cd_dns_proxy_mode_external" translatable="true">Bên ngoài</string>
     <string name="cd_dnscrypt_relay_heading" translatable="true">Chuyển tiếp</string>
@@ -525,7 +523,6 @@
         <item quantity="other">%d truy vấn bị chặn ngay tại DNS</item>
     </plurals>
     <string name="home_stopped_most">Bị chặn nhiều nhất</string>
-    <string name="home_nothing_stopped">Không có gì bị chặn trong 24 giờ qua.</string>
     <string name="home_see_statistics">Thống kê</string>
     <string name="log_detail_protocol">Giao thức</string>
     <string name="log_detail_country">Quốc gia</string>

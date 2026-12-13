@@ -78,7 +78,6 @@
     <string name="dc_block_heading" translatable="true">กฎ</string>
     <string name="dc_other_dns_heading" translatable="true">พิมพ์</string>
     <string name="dc_custom_dns_radio" translatable="true">DNS อื่น ๆ</string>
-    <string name="dc_dns_website_desc" translatable="true">ดึงไอคอนเว็บไซต์จาก nextdns.io และ duckduckgo.com ใช้พื้นที่ดิสก์สูงสุด 350 MB</string>
     <string name="about_mozilla" translatable="true">Rethink ได้รับการสนับสนุนโดย Mozilla Builders, FOSS United Foundation, OSOM Products Inc.</string>
     <string name="about_settings_vpn_profile" translatable="true">โปรไฟล์ VPN</string>
     <string name="about_twitter" translatable="true">ติดตามเราบน Twitter</string>
@@ -554,7 +553,6 @@
     <string name="lbl_persistent_keepalive" translatable="true">การรักษาข้อมูลอย่างต่อเนื่อง</string>
     <string name="lbl_allowed_ips" translatable="true">IP ที่ได้รับอนุญาต</string>
     <string name="lbl_optional" translatable="true">(ไม่จำเป็น)</string>
-    <string name="slide_2_desc" translatable="true">Keepout เป็นวิธีที่ง่ายที่สุดในการตรวจสอบกิจกรรมเครือข่าย หลีกเลี่ยงการเซ็นเซอร์อินเทอร์เน็ตและแอปไฟร์วอลล์บนอุปกรณ์ Android ของคุณ</string>
     <string name="exclude_apps_from_proxy">ข้ามแอปจากพร็อกซีทั้งหมด</string>
     <string name="exclude_apps_from_proxy_failure_toast">แอปนี้ข้ามพร็อกซี</string>
     <string name="rt_filter_parent_selected" translatable="true">เลือกแล้ว</string>
@@ -612,7 +610,6 @@
         <item quantity="other">หยุดคำขอไว้ที่ DNS %d รายการ</item>
     </plurals>
     <string name="home_stopped_most">ถูกบล็อกมากที่สุด</string>
-    <string name="home_nothing_stopped">ไม่มีอะไรถูกบล็อกใน 24 ชั่วโมงที่ผ่านมา</string>
     <string name="home_see_statistics">สถิติ</string>
     <string name="log_detail_protocol">โปรโตคอล</string>
     <string name="log_detail_country">ประเทศ</string>

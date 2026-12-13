@@ -263,6 +263,25 @@ class FirewallManagerTest : KoinTest {
         assertNull(FirewallManager.getAppInfoByUid(testUid1, "test.uninstalled"))
     }
 
+    @Test
+    fun sharedTrafficUsesOneStableGroupLabelAndNoIndividualPackage() = runTest {
+        val sibling = AppInfo(packageName = "test.sibling", appName = "Sibling", uid = testUid1)
+        FirewallManager.GlobalVariable.appInfos.put(testUid1, sibling)
+        val owner = trafficAppIdentity(context, testUid1)
+        assertEquals(context.getString(R.string.ctbs_app_other_apps, "Test App 1", "1"), owner.name)
+        assertEquals(com.bernaferrari.bravedns.util.Constants.EMPTY_PACKAGE_NAME, owner.packageName)
+        assertEquals(owner, FirewallManager.appsForTraffic(testUid1).reversed().trafficOwner(context))
+    }
+
+    @Test
+    fun identicalDisplayNamesDoNotMixPackagesAndRemovedSiblingsAreIgnored() = runTest {
+        val uid = 24680
+        val apps = FirewallManager.GlobalVariable.appInfos
+        apps.put(uid, AppInfo(packageName = "different.pkg", appName = "Test App 1", uid = uid))
+        apps.put(uid, AppInfo(packageName = "old.pkg", appName = "Old", uid = uid, tombstoneTs = 123L))
+        assertEquals(TrafficAppIdentity("Test App 1", "different.pkg"), trafficAppIdentity(context, uid))
+    }
+
     // Test appId method
     @Test
     fun testAppId_mainUserOnly() {
@@ -801,8 +820,7 @@ class FirewallManagerTest : KoinTest {
             FirewallManager.isUidSystemApp(testUid1)
             FirewallManager.getAppInfoByUid(testUid1)
             FirewallManager.getAppInfoByPackage("com.test.app1")
-            FirewallManager.getPackageNameByAppName("Test App 1")
-            FirewallManager.getAppNamesByUid(testUid1)
+            FirewallManager.appsForTraffic(testUid1)
             FirewallManager.getPackageNamesByUid(testUid1)
             FirewallManager.getAppNameByUid(testUid1)
             FirewallManager.getCategoriesForSystemApps()

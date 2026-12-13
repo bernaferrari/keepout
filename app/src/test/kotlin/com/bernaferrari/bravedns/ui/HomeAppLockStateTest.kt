@@ -26,6 +26,16 @@ class HomeAppLockStateTest {
     val composeRule = createAndroidComposeRule<TestDialogActivity>()
 
     @Test
+    fun disabledLockStartsOnHomeWithoutAnUnlockPrompt() {
+        composeRule.setContent {
+            val unlocked = rememberAppUnlockState { false }
+            Text(if (unlocked.value) "unlocked" else "locked")
+        }
+        composeRule.onNodeWithText("unlocked").assertIsDisplayed()
+        composeRule.onNodeWithText("locked").assertDoesNotExist()
+    }
+
+    @Test
     fun returningAfterTimeoutRelocksSession() {
         val owner = Owner()
         var expired = false
@@ -59,6 +69,7 @@ class HomeAppLockStateTest {
             Text(if (unlocked.value) "unlocked" else "locked")
             Button(onClick = { unlocked.value = true }) { Text("authenticate") }
         }
+        composeRule.onNodeWithText("locked").assertIsDisplayed()
         composeRule.onNodeWithText("authenticate").performClick()
         composeRule.onNodeWithText("unlocked").assertIsDisplayed()
         restoration.emulateSavedInstanceStateRestore()

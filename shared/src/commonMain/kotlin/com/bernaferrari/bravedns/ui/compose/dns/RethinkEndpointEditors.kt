@@ -35,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
+import com.bernaferrari.bravedns.ui.compose.settings.ProxyDialogAppOption
 import com.bernaferrari.bravedns.ui.compose.theme.RethinkModalBottomSheet
 import com.bernaferrari.bravedns.ui.compose.theme.RethinkFormActionRow
 import com.bernaferrari.bravedns.ui.compose.theme.RethinkFormTextField
@@ -59,7 +60,7 @@ data class RethinkDnsProxyEditorStrings(
 
 data class RethinkDnsProxyEditorInput(
     val name: String,
-    val appName: String,
+    val packageName: String,
     val ipAddress: String,
     val port: String,
     val excludeApps: Boolean,
@@ -184,7 +185,7 @@ fun RethinkODoHEndpointEditor(
 /** Shared DNS-proxy form; Android retains its app list, VPN settings intent, and database update. */
 @Composable
 fun RethinkDnsProxyEndpointEditor(
-    appNames: List<String>,
+    apps: List<ProxyDialogAppOption>,
     defaultName: String,
     defaultIpAddress: String,
     initialExcludeApps: Boolean,
@@ -194,7 +195,7 @@ fun RethinkDnsProxyEndpointEditor(
     onSubmit: (RethinkDnsProxyEditorInput) -> String?,
     onDismiss: () -> Unit,
 ) {
-    var selectedAppIndex by remember(appNames) { mutableStateOf(0) }
+    var selectedApp by remember(apps) { mutableStateOf(apps.first()) }
     var appMenuExpanded by remember { mutableStateOf(false) }
     var name by remember(defaultName) { mutableStateOf(defaultName) }
     var ipAddress by remember(defaultIpAddress) { mutableStateOf(defaultIpAddress) }
@@ -210,7 +211,7 @@ fun RethinkDnsProxyEndpointEditor(
             error = onSubmit(
                 RethinkDnsProxyEditorInput(
                     name,
-                    appNames.getOrNull(selectedAppIndex).orEmpty(),
+                    selectedApp.packageName,
                     ipAddress,
                     port,
                     excludeApps,
@@ -223,10 +224,10 @@ fun RethinkDnsProxyEndpointEditor(
             Text(strings.app, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(0.3f))
             Spacer(Modifier.width(SharedDimensions.spacingSm))
             Box(Modifier.weight(0.7f)) {
-                TextButton(onClick = { appMenuExpanded = true }) { Text(appNames.getOrNull(selectedAppIndex).orEmpty()) }
+                TextButton(onClick = { appMenuExpanded = true }) { Text(selectedApp.label) }
                 DropdownMenu(expanded = appMenuExpanded, onDismissRequest = { appMenuExpanded = false }) {
-                    appNames.forEachIndexed { index, appName ->
-                        DropdownMenuItem(text = { Text(appName) }, onClick = { selectedAppIndex = index; appMenuExpanded = false })
+                    apps.forEach { app ->
+                        DropdownMenuItem(text = { Text(app.label) }, onClick = { selectedApp = app; appMenuExpanded = false })
                     }
                 }
             }

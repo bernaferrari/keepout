@@ -234,7 +234,6 @@
     <string name="brbs_restore_dialog_failure_message">Nepavyko atkurti. Bandyti dar kartą?</string>
     <string name="brbs_restore_dialog_failure_positive">Bandyti iš atkurti naujo</string>
     <string name="brbs_backup_complete_toast">Atsarginės kopijos kūrimas baigtas</string>
-    <string name="slide_2_desc">RethinkDNS yra lengviausias būdas stebėti tinklo veiklą, apeiti interneto cenzūrą ir ugniasienės programėles jūsų Android įrenginyje.</string>
     <string name="rdns_plus">RDNS Plus</string>
     <string name="allow">leisti</string>
     <string name="status_exposed" description="This is a large message in a scary color.  It indicates that DNS queries can be surveilled or modified in transit.">Neapsaugota</string>
@@ -305,7 +304,6 @@
     <string name="about_docs">Skaityti dokumentaciją</string>
     <string name="about_twitter">Sekti mus Twitter</string>
     <string name="dc_local_block_heading">Įrenginyje esantys blokavimo sąrašai</string>
-    <string name="dc_dns_website_desc">Paima svetainių piktogramas iš duckduckgo.com. Sunaudoja iki 350 mb disko vietos</string>
     <string name="about_bug_report_desc">siųsti el. paštu gedimų žurnalus</string>
     <string name="about_app_update_check">Tikrinti ar yra atnaujinimų</string>
     <string name="about_dialog_positive_button">Pirmyn</string>
@@ -449,7 +447,6 @@
         <item quantity="other">%d užklausų sustabdyta DNS lygmeniu</item>
     </plurals>
     <string name="home_stopped_most">Dažniausiai blokuota</string>
-    <string name="home_nothing_stopped">Per pastarąsias 24 valandas nieko neužblokuota.</string>
     <string name="home_see_statistics">Statistika</string>
     <string name="log_detail_protocol">Protokolas</string>
     <string name="log_detail_country">Šalis</string>

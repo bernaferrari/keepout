@@ -67,6 +67,7 @@ private object AppIconCache {
     /** Loads (off the main thread) and caches the icon; null when the package has none. */
     suspend fun load(context: Context, packageName: String, appName: String?): ImageBitmap? {
         get(packageName)?.let { return it }
+        if (packageName == Constants.EMPTY_PACKAGE_NAME) return null
         if (packageName.isBlank() || Utilities.isNonApp(packageName) || appName == Constants.UNKNOWN_APP) {
             return null
         }

@@ -92,7 +92,6 @@
     <string name="firewall_rule_block_app">Aplikasi Diblokir</string>
     <string name="firewall_rule_block_udp_ntp">UDP Diblokir</string>
     <string name="firewall_rule_exempt_orbot_setup">Pengaturan Orbot</string>
-    <string name="dc_dns_website_desc">Mengambil ikon situs web dari nextdns.io dan duckduckgo.com. Mengonsumsi ruang penyimpanan hingga 350 mb</string>
     <string name="bsct_app_info">Info Aplikasi</string>
     <string name="network_log_app_name_unknown">Tidak diketahui</string>
     <string name="category_name_non_app_sys">Layanan Sistem</string>
@@ -192,7 +191,6 @@
     <string name="system_dns_connection_failure">Tidak dapat menentukan server DNS saat ini</string>
     <string name="lbbs_search">Cari domain di dalam daftar blokir</string>
     <string name="notif_download_content_title">Mengunduh Daftar Blokir Lokal</string>
-    <string name="slide_2_desc">Keepout adalah cara termudah untuk memantau aktivitas jaringan, melewati penyensoran jaringan, dan mem-firewall aplikasi di perangkat Anda.</string>
     <string name="settings_ip_text_ipv46">Otomatis</string>
     <string name="hs_download_negative_default">Ingatkan saya nanti</string>
     <string name="lbbs_configure">Atur</string>
@@ -729,7 +727,6 @@
         <item quantity="other">%d kueri dihentikan di DNS</item>
     </plurals>
     <string name="home_stopped_most">Paling banyak diblokir</string>
-    <string name="home_nothing_stopped">Tidak ada yang diblokir dalam 24 jam terakhir.</string>
     <string name="home_see_statistics">Statistik</string>
     <string name="log_detail_protocol">Protokol</string>
     <string name="log_detail_country">Negara</string>

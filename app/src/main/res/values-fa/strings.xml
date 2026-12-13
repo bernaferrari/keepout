@@ -17,7 +17,6 @@
     <string name="other_dns_list_tab1">DoH</string>
     <string name="universal_firewall_explanation">قوانین دیوار آتش را بر روی همه برنامه ها بر اساس رویدادهای دستگاه اعمال کنید، به عنوان مثال، دیوار آتش زمانی که دستگاه قفل است یا زمانی که یک برنامه خاص در حال استفاده نیست.</string>
     <string name="accessibility_service_description">RethinkDNS از سرویس دسترس پذیری برای شناسایی و فایروال برنامه های پس زمینه استفاده می کند. RethinkDNS هیچ اطلاعاتی را جمع آوری یا نمی فروشد.</string>
-    <string name="slide_2_desc">RethinkDNS ساده ترین راه برای نظارت بر فعالیت شبکه، دور زدن سانسور اینترنت و برنامه های فایروال در دستگاه اندرویدی شما است.</string>
     <string name="dns_mode_info_title">DNS</string>
     <string name="block">مسدود کردن</string>
     <string name="status_dns_server_down">سرور DNS در دسترس نیست</string>
@@ -295,7 +294,6 @@
     <string name="about_bug_no_log_dialog_title" translatable="true">گزارش اشکال</string>
     <string name="about_whats_new" translatable="true">چه چیزهایی در %1$s جدید است</string>
     <string name="about_mozilla" translatable="true">Rethink توسط Mozilla Builders، بنیاد FOSS United و FLOSS/fund پشتیبانی می‌شود.</string>
-    <string name="dc_dns_website_desc" translatable="true">آیکون‌های وب‌سایت را از nextdns.io و duckduckgo.com دریافت می‌کند. تا ۳۵۰ مگابایت از فضای دیسک را اشغال می‌کند</string>
     <string name="firewall_status_whitelisted" translatable="true">قوانین فراگیر فایروال را دور می‌زند</string>
     <string name="dc_other_dns_heading" translatable="true">نوع</string>
     <string name="about_github" translatable="true">مشارکت در گیت‌هاب</string>
@@ -484,7 +482,6 @@
         <item quantity="other">%d درخواست در سطح DNS متوقف شد</item>
     </plurals>
     <string name="home_stopped_most">بیشترین مسدودشده‌ها</string>
-    <string name="home_nothing_stopped">در ۲۴ ساعت گذشته چیزی مسدود نشده است.</string>
     <string name="home_see_statistics">آمار</string>
     <string name="log_detail_protocol">پروتکل</string>
     <string name="log_detail_country">کشور</string>

@@ -18,21 +18,15 @@ package com.bernaferrari.bravedns.service
 import Logger
 import Logger.LOG_TAG_FIREWALL
 import android.content.Context
-import com.bernaferrari.bravedns.R
 import com.bernaferrari.bravedns.data.ConnTrackerMetaData
 import com.bernaferrari.bravedns.data.ConnectionSummary
 import com.bernaferrari.bravedns.database.ConnectionTracker
 import com.bernaferrari.bravedns.database.ConnectionTrackerRepository
 import com.bernaferrari.bravedns.database.RethinkLog
 import com.bernaferrari.bravedns.database.RethinkLogRepository
-import com.bernaferrari.bravedns.util.AndroidUidConfig
-import com.bernaferrari.bravedns.util.Constants.Companion.EMPTY_PACKAGE_NAME
-import com.bernaferrari.bravedns.util.Constants.Companion.INVALID_UID
 import com.bernaferrari.bravedns.util.IPUtil
-import com.bernaferrari.bravedns.util.Utilities
 import com.bernaferrari.bravedns.util.Utilities.getCountryCode
 import com.bernaferrari.bravedns.util.Utilities.getFlag
-import com.bernaferrari.bravedns.util.Utilities.getPackageInfoForUid
 import com.bernaferrari.bravedns.util.Utilities.isUnspecifiedIp
 import inet.ipaddr.HostName
 import inet.ipaddr.IPAddressString
@@ -64,7 +58,6 @@ internal constructor(
         connTracker.rpid = connTrackerMetaData.rpid
         connTracker.synack = connTrackerMetaData.synack
         connTracker.duration = connTrackerMetaData.duration
-        connTracker.blockedByRule = connTrackerMetaData.blockedByRule
         connTracker.message = connTrackerMetaData.message
 
         val serverAddress = convertIpV6ToIpv4IfNeeded(connTrackerMetaData.destIP)
@@ -73,10 +66,9 @@ internal constructor(
         val countryCode: String? = getCountryCode(serverAddress, ctx)
         connTracker.flag = getFlag(countryCode)
 
-        // returns pair of appName and packageName
-        val appNamePackagePair = fetchAppPackageName(connTracker.uid)
-        connTracker.appName = appNamePackagePair.first
-        connTracker.packageName = appNamePackagePair.second
+        val owner = trafficAppIdentity(ctx, connTracker.uid)
+        connTracker.appName = owner.name
+        connTracker.packageName = owner.packageName
 
         return connTracker
     }
@@ -108,7 +100,7 @@ internal constructor(
         rlog.flag = getFlag(countryCode)
 
         // no need to use package name for rethink logs
-        rlog.appName = fetchAppPackageName(rlog.uid).first
+        rlog.appName = trafficAppIdentity(ctx, rlog.uid).name
 
         return rlog
     }
@@ -171,54 +163,5 @@ internal constructor(
             Logger.w(LOG_TAG_FIREWALL, "err while converting IP to InetAddress: $ip", e)
         }
         return null
-    }
-
-    private suspend fun fetchAppPackageName(uid: Int): Pair<String, String> {
-        if (uid == INVALID_UID) {
-            return Pair(ctx.getString(R.string.network_log_app_name_unknown), EMPTY_PACKAGE_NAME)
-        }
-
-        val cachedPkgs = FirewallManager.getPackageNamesByUid(uid)
-
-        val pkgs = cachedPkgs.ifEmpty {
-            // query the package manager for the package name
-            getPackageInfoForUid(ctx, uid)?.toList() ?: emptyList()
-        }
-
-        val appName: String =
-            if (pkgs.isNotEmpty()) {
-                appNameForUidOrPackage(uid, pkgs.firstOrNull() ?: EMPTY_PACKAGE_NAME)
-            } else { // For UNKNOWN or Non-App.
-                val androidUidConfig = AndroidUidConfig.fromFileSystemUid(uid)
-                Logger.i(
-                    LOG_TAG_FIREWALL,
-                    "android-uid for $uid is uid: ${androidUidConfig.uid}, n: ${androidUidConfig.name}"
-                )
-
-                if (androidUidConfig.uid == INVALID_UID) {
-                    ctx.getString(R.string.network_log_app_name_unnamed, uid.toString())
-                } else {
-                    androidUidConfig.name
-                }
-            }
-        return Pair(appName, pkgs.firstOrNull() ?: EMPTY_PACKAGE_NAME)
-    }
-
-    private suspend fun appNameForUidOrPackage(uid: Int, packageName: String): String {
-        var appName = FirewallManager.getAppNameByUid(uid)
-
-        if (appName.isNullOrEmpty()) {
-            val appInfo = Utilities.getApplicationInfo(ctx, packageName) ?: return ""
-
-            Logger.i(LOG_TAG_FIREWALL, "app, $appName, not tracked by FirewallManager")
-            appName = try {
-                ctx.packageManager.getApplicationLabel(appInfo).toString()
-            } catch (_: android.content.pm.PackageManager.NameNotFoundException) {
-                ctx.getString(R.string.network_log_app_name_unnamed, uid.toString())
-            } catch (_: android.content.res.Resources.NotFoundException) {
-                ctx.getString(R.string.network_log_app_name_unnamed, uid.toString())
-            }
-        }
-        return appName
     }
 }

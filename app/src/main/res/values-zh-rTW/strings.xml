@@ -4,7 +4,6 @@
     <string name="title_about">關於</string>
     <string name="title_settings">設定</string>
     <string name="txt_home">首頁</string>
-    <string name="slide_2_desc">Keepout 是現 Android 裝置上最易使用的監測網路活動、繞過網路審查與攔截應用程式的防火牆軟體。</string>
     <string name="accessibility_service_description">請授權 Keepout 使用無障礙服務，以偵測並攔截背景應用程式。 Keepout 並不會竊取或販賣您的任何資訊。</string>
     <string name="rdns_plus">RDNS Plus</string>
     <string name="bypass_universal">無條件放行</string>
@@ -274,7 +273,6 @@
     <string name="dc_entries">%1$s 條目 »</string>
     <string name="dc_local_block_heading">本機攔截清單</string>
     <string name="dc_dns_website_heading">於 DNS 日誌中展示網站圖示（實驗性）</string>
-    <string name="dc_dns_website_desc">從 nextdns.io 與 duckduckgo.com 獲取網站圖示。約佔用 350 MB 磁碟空間</string>
     <string name="dc_dns_leaks_desc">若啟用， Keepout 將捕獲埠 53 上的所有封包，並將其轉送至您設定的 DNS 端點</string>
     <string name="dc_check_update_heading">攔截清單更新時提示</string>
     <string name="about_bug_report_desc">寄出傳送崩潰日誌</string>
@@ -650,7 +648,6 @@
         <item quantity="other">%d 次查詢在 DNS 層被攔截</item>
     </plurals>
     <string name="home_stopped_most">攔截最多</string>
-    <string name="home_nothing_stopped">過去 24 小時內沒有攔截任何內容。</string>
     <string name="home_see_statistics">統計</string>
     <string name="log_detail_protocol">通訊協定</string>
     <string name="log_detail_country">國家/地區</string>
